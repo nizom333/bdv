@@ -207,10 +207,7 @@ func (m *Model) saveAccount(a agent.Account, name string, hidden bool) bool {
 // вида — её команда сразу по новому шаблону.
 func (m *Model) saveDefaultTemplate(v string, spec bool) bool {
 	if v == "" {
-		v = agent.DefaultCommand
-		if spec {
-			v = agent.DefaultSpecCommand
-		}
+		v = agent.DefaultTemplate(spec)
 	}
 	if agent.CheckText(v) != nil {
 		m.ag.note = warn(m.t.AgentUnsafe)

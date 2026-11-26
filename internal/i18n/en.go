@@ -92,7 +92,7 @@ var en = &Catalog{
 	AgentLoading:         "looking for sessions…",
 	AgentNoSessions:      "no open sessions",
 	AgentKeys:            "↑↓ select · Enter send · c copy · n new · o open · e command · s settings · r refresh · Esc close",
-	AgentKeysShort:       "Enter send · c copy · n new · o open · e command · s settings · Esc",
+	AgentKeysShort:       "Enter send · c copy · n new · e command · s settings · Esc",
 	AgentEditKeys:        "Enter this time · Ctrl+S save as default · Esc cancel",
 	AgentNewHintFmt:      "Enter starts claude --bg in %s",
 	AgentSessHintFmt:     "Enter types the command into the session · %s",

@@ -18,6 +18,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/nizom333/bdv/internal/agent"
+	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
 )
 
@@ -218,7 +219,8 @@ func (m *Model) initAgent() {
 		input: in,
 		accs:  m.o.Agents.Accounts(),
 	}
-	if iss.IssueType == "epic" {
+	if iss.IssueType == "epic" && !bd.IsTemplate(*iss) {
+		// Эпик — спека; шаблон-эпик (формула) — нет.
 		m.ag.epic, m.ag.tpl = true, cfg.SpecTemplate()
 	}
 	if err := m.o.Agents.ConfigErr(); err != nil {
@@ -507,10 +509,7 @@ func (m *Model) agentEditKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if v == "" {
-			v = agent.DefaultCommand
-			if m.ag.epic {
-				v = agent.DefaultSpecCommand
-			}
+			v = agent.DefaultTemplate(m.ag.epic)
 		}
 		if msg.String() == "ctrl+s" {
 			if !m.saveDefaultTemplate(v, m.ag.epic) {
@@ -985,13 +984,10 @@ func (m Model) agentRowLine(i, w int) string {
 	stSt, viaSt := plain, plain
 	if r.kind == rowSess {
 		name = card.CleanLine(r.s.Name)
-		switch {
-		case r.s.Route.Kind == agent.Background:
-			mark, status = "○ ", m.t.AgentBackground
-		case r.s.Busy:
-			mark, status, stSt = "◐ ", m.t.AgentBusy, card.StatusStyle("in_progress")
-		default:
-			mark, status, stSt = "● ", m.t.AgentIdle, card.StatusStyle("closed")
+		st := m.sessStatus(r.s)
+		mark, status, stSt = st.mark, st.word, st.style
+		if r.s.Route.Kind == agent.Background {
+			stSt = plain // строка фоновой приглушена целиком
 		}
 		via = m.viaText(r.s.Route.Kind, shortVia)
 		if !r.s.Route.Kind.Typeable() && r.s.Route.Kind != agent.Background {

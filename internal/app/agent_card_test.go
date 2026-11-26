@@ -56,3 +56,36 @@ func TestAgentCopyIsNotRecorded(t *testing.T) {
 	}
 	h.wantNoCard("Session")
 }
+
+// Список карточки, запрошенный до отправки, пришёл после неё: он не перекрывает
+// свежий (иначе только что запущенная сессия была бы «closed» до следующего опроса).
+func TestAgentCardIgnoresListFromBeforeSend(t *testing.T) {
+	f := newFakeAgents()
+	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "ep.1", Account: accMain.Dir, SessionID: "gone", Name: "old"}}
+	now := fixedNow
+	h := agentHarness(t, f, func(o *Options) { o.Now = func() time.Time { return now } })
+	all := f.listing.Sessions
+	f.listing.Sessions = all[:3] // фоновой proj-bg ещё нет
+	h.holdAg = true
+	now = now.Add(time.Minute)
+	h.keys("r") // запрос списка для старой записи — задержан
+	stale := h.held
+	h.held = nil
+	h.holdAg = false
+	f.listing.Sessions = all
+	f.launched = agent.Launched{ID: "bg-proj-bg", Name: "proj-bg"}
+	h.keys("a", "g", "enter")
+	h.wantCard("Session proj-bg · main · background")
+	h.held = stale
+	h.release()
+	h.wantCard("Session proj-bg · main · background")
+}
+
+// Сессия, куда не вписать, в карточке — «только копия».
+func TestAgentCardCopyOnlySession(t *testing.T) {
+	f := newFakeAgents()
+	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "ep.1", Account: accOffice.Dir, SessionID: "ghost", Name: "ghost"}}
+	h := agentHarness(t, f)
+	h.keys("r")
+	h.wantCard("Session ghost · office · free ⧉ copy only")
+}

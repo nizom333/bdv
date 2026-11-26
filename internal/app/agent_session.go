@@ -25,11 +25,13 @@ type liveList struct {
 	at      time.Time
 	l       agent.Listing
 	pending bool
+	gen     int // поколение запроса: ответ старого (до отправки) отбрасывается
 }
 
 // agentLiveMsg — список сессий аккаунта dir для карточки.
 type agentLiveMsg struct {
 	dir string
+	gen int
 	l   agent.Listing
 }
 
@@ -40,8 +42,9 @@ func (m *Model) record(d agent.Dispatch) tea.Cmd {
 	}
 	// Не записалось — карточка просто не покажет сессию; отправка уже сделана.
 	_ = m.o.Agents.Record(d)
-	if ll, ok := m.live[d.Account]; ok && !ll.pending {
-		delete(m.live, d.Account)
+	if ll, ok := m.live[d.Account]; ok {
+		// Список и запрос в пути — до отправки: устарели. Поколение отбросит ответ.
+		m.live[d.Account] = liveList{gen: ll.gen + 1}
 	}
 	m.refreshCard()
 	return m.ensureSessionLive(d.Issue)
@@ -85,21 +88,38 @@ func (m *Model) ensureSessionLive(id string) tea.Cmd {
 	}
 	ll.pending = true
 	m.live[acc.Dir] = ll
-	ag, root := m.o.Agents, m.ctx
+	ag, root, gen := m.o.Agents, m.ctx, ll.gen
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, agentListTimeout)
 		defer cancel()
-		return agentLiveMsg{dir: acc.Dir, l: ag.List(ctx, []agent.Account{acc})}
+		return agentLiveMsg{dir: acc.Dir, gen: gen, l: ag.List(ctx, []agent.Account{acc})}
 	}
 }
 
 func (m *Model) onAgentLive(msg agentLiveMsg) tea.Cmd {
-	if m.live == nil {
-		m.live = map[string]liveList{}
+	if ll, ok := m.live[msg.dir]; !ok || ll.gen != msg.gen {
+		return nil
 	}
-	m.live[msg.dir] = liveList{at: m.o.Now(), l: msg.l}
+	m.live[msg.dir] = liveList{at: m.o.Now(), l: msg.l, gen: msg.gen}
 	m.refreshCard()
 	return nil
+}
+
+// sessStatus — состояние сессии на экране: значок, слово и цвет как у задач
+// (свободна — зелёная, как closed; занята — жёлтая, как in_progress; фоновая серая).
+type sessStatus struct {
+	mark, word string
+	style      lipgloss.Style
+}
+
+func (m Model) sessStatus(s agent.Session) sessStatus {
+	switch {
+	case s.Route.Kind == agent.Background:
+		return sessStatus{"○ ", m.t.AgentBackground, faintSt}
+	case s.Busy:
+		return sessStatus{"◐ ", m.t.AgentBusy, card.StatusStyle("in_progress")}
+	}
+	return sessStatus{"● ", m.t.AgentIdle, card.StatusStyle("closed")}
 }
 
 // sessionLine — строка «Session …» карточки задачи id; "" — bdv её никуда не отправлял.
@@ -124,19 +144,13 @@ func (m Model) sessionLine(id string) string {
 		if !d.Matches(x) {
 			continue
 		}
-		var st lipgloss.Style
-		word := m.t.AgentIdle
-		switch {
-		case x.Route.Kind == agent.Background:
-			st, word = faintSt, m.t.AgentBackground
-		case x.Busy:
-			st, word = card.StatusStyle("in_progress"), m.t.AgentBusy
-		default:
-			st = card.StatusStyle("closed")
-		}
-		s += " · " + st.Render(word)
-		if k := x.Route.Kind; k.Typeable() {
+		st := m.sessStatus(x)
+		s += " · " + st.style.Render(st.word)
+		switch k := x.Route.Kind; {
+		case k.Typeable():
 			s += " → " + k.Label()
+		case k != agent.Background:
+			s += " " + faintSt.Render(m.t.AgentViaClipboard)
 		}
 		return s
 	}

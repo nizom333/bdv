@@ -90,7 +90,7 @@ type harness struct {
 	holdSet  bool // ответы чтения настроек задерживаются в held
 	holdSave bool // ответы bd config set/unset с экрана настроек задерживаются в held
 	holdTab  bool // ответы чтений вкладок Memory и Formulas задерживаются в held
-	holdAg   bool // ответы списка сессий Claude Code задерживаются в held
+	holdAg   bool // ответы списков сессий Claude Code (окно и карточка) задерживаются в held
 	quit     bool
 	copied   []string     // что модель отдала в Options.Copy (подмена по умолчанию)
 	term     bytes.Buffer // что модель написала в терминал мимо Bubble Tea (Options.Term)
@@ -206,7 +206,7 @@ func (h *harness) run(cmd tea.Cmd) {
 			return
 		}
 		h.send(msg)
-	case agentListMsg:
+	case agentListMsg, agentLiveMsg:
 		if h.holdAg {
 			h.held = append(h.held, msg)
 			return

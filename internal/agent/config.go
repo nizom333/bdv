@@ -49,7 +49,7 @@ func ConfigPath(getenv func(string) string, home string) string {
 // Template — шаблон команды с умолчанием.
 func (c Config) Template() string {
 	if strings.TrimSpace(c.Command) == "" {
-		return DefaultCommand
+		return DefaultTemplate(false)
 	}
 	return c.Command
 }
@@ -57,9 +57,17 @@ func (c Config) Template() string {
 // SpecTemplate — шаблон для эпика с умолчанием.
 func (c Config) SpecTemplate() string {
 	if strings.TrimSpace(c.SpecCommand) == "" {
-		return DefaultSpecCommand
+		return DefaultTemplate(true)
 	}
 	return c.SpecCommand
+}
+
+// DefaultTemplate — шаблон bdv по умолчанию: для эпика (spec) — DefaultSpecCommand.
+func DefaultTemplate(spec bool) string {
+	if spec {
+		return DefaultSpecCommand
+	}
+	return DefaultCommand
 }
 
 // Expand подставляет в шаблон полный id, короткий id и заголовок задачи.
