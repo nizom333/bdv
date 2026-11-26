@@ -106,6 +106,7 @@ var ru = &Catalog{
 	AgentCopiedFmt:       "⧉ %s скопирована · вставьте в %s",
 	AgentWhyDraft:        "в её поле ввода есть текст",
 	AgentWhyNoPrompt:     "поле ввода не видно",
+	AgentUnsafe:          "команда не может начинаться с «-» и содержать управляющие символы",
 	AgentNoEnterFmt:      "%s вписана в %s — нажмите там Enter",
 	AgentNotConfirmedFmt: "Herdr не подтвердил отправку в %s — проверьте сессию",
 	AgentSendFailedFmt:   "не отправлено: %s",

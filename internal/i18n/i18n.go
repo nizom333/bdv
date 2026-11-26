@@ -172,6 +172,7 @@ type Catalog struct {
 	AgentCopiedFmt       string // команда, сессия
 	AgentWhyDraft        string // почему скопировано: черновик
 	AgentWhyNoPrompt     string // почему скопировано: поле ввода не видно
+	AgentUnsafe          string // команда с управляющими символами или ведущим «-»
 	AgentNoEnterFmt      string // команда вписана, Enter не нажался: команда, сессия
 	AgentNotConfirmedFmt string // Herdr не ответил: сессия
 	AgentSendFailedFmt   string

@@ -106,6 +106,7 @@ var en = &Catalog{
 	AgentCopiedFmt:       "⧉ %s copied · paste into %s",
 	AgentWhyDraft:        "its input has text",
 	AgentWhyNoPrompt:     "its input is not visible",
+	AgentUnsafe:          "the command must not start with \"-\" or contain control characters",
 	AgentNoEnterFmt:      "%s typed into %s — press Enter there",
 	AgentNotConfirmedFmt: "Herdr did not confirm sending to %s — check the session",
 	AgentSendFailedFmt:   "not sent: %s",

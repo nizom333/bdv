@@ -183,9 +183,10 @@ func (m *Model) initAgent() {
 	in.CharLimit = 300
 	in.Cursor.SetMode(cursor.CursorStatic)
 	m.ag = agentState{
-		open:  true,
-		issue: iss.ID,
-		short: strings.TrimPrefix(iss.ID, m.prefix),
+		open: true,
+		// id из данных bd: без управляющих символов, они ушли бы в терминал сессии.
+		issue: card.CleanLine(iss.ID),
+		short: card.CleanLine(strings.TrimPrefix(iss.ID, m.prefix)),
 		title: card.CleanLine(iss.Title),
 		tpl:   cfg.Template(),
 		input: in,
@@ -458,6 +459,10 @@ func (m *Model) agentEnter() tea.Cmd {
 	case rowSess:
 		if r.s.Route.Kind == agent.Background {
 			// В фоновую сессию не вписать: команда — в буфер, сессия открывается.
+			if agent.CheckText(m.ag.cmd()) != nil {
+				m.ag.note = errorSt.Render("⚠ " + m.t.AgentUnsafe)
+				return nil
+			}
 			if err := m.o.Copy(m.ag.cmd()); err != nil {
 				m.ag.note = errorSt.Render("⚠ " + m.t.CopyFailed(oneLine(err)))
 				return nil
@@ -556,6 +561,8 @@ func (m *Model) onAgentSent(msg agentSentMsg) tea.Cmd {
 			s += " · " + why
 		}
 		return m.showToast(s, agentToastFor)
+	case errors.Is(msg.err, agent.ErrUnsafeText):
+		return m.showToast(errorSt.Render("⚠ "+m.t.AgentUnsafe), agentToastFor)
 	case errors.Is(msg.err, agent.ErrNoEnter):
 		return m.showToast(m.t.AgentNoEnter(cmd, card.CleanLine(msg.s.Name)), agentToastFor)
 	case errors.Is(msg.err, agent.ErrNotConfirmed):
@@ -582,6 +589,9 @@ func (m *Model) onAgentLaunched(msg agentLaunchedMsg) tea.Cmd {
 		return nil
 	}
 	m.ag = agentState{}
+	if errors.Is(msg.err, agent.ErrUnsafeText) {
+		return m.showToast(errorSt.Render("⚠ "+m.t.AgentUnsafe), agentToastFor)
+	}
 	if msg.err != nil {
 		return m.showToast(errorSt.Render("⚠ "+m.t.AgentLaunchFailed(oneLine(msg.err))), agentToastFor)
 	}

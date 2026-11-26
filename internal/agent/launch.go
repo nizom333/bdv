@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os/exec"
 	"regexp"
+	"strings"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -15,12 +16,28 @@ type Launched struct {
 	Name string
 }
 
+// unsafeName — символы, недопустимые в имени сессии: имя идёт аргументом -n.
+var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+// SessionName — имя сессии из id задачи: только A-Z a-z 0-9 . _ -, без «-» по краям.
+func SessionName(id string) string {
+	n := strings.Trim(unsafeName.ReplaceAllString(id, "-"), "-")
+	if n == "" {
+		return "bdv-task"
+	}
+	return n
+}
+
 // bgRe — строка claude --bg: «backgrounded · <id> · <name>».
 var bgRe = regexp.MustCompile(`backgrounded\s*·\s*(\S+)\s*·\s*(.+)`)
 
 // Launch запускает фоновую сессию аккаунта acc в папке dir с именем name и начальным
 // промптом text (слэш-команда в нём выполняется как команда).
 func (s *Service) Launch(ctx context.Context, acc Account, dir, name, text string) (Launched, error) {
+	if err := CheckText(text); err != nil {
+		return Launched{}, err
+	}
+	name = SessionName(name)
 	out, err := s.run(ctx, Command{
 		Name: "claude", Args: []string{"--bg", "-n", name, text},
 		Env: acc.Env(s.baseEnv()), Dir: dir,

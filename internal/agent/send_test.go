@@ -186,3 +186,34 @@ func TestSendEnterFailedIsNotFallback(t *testing.T) {
 		t.Fatalf("iterm err = %v, want ErrNoEnter", err)
 	}
 }
+
+func TestUnsafeTextIsNeverSent(t *testing.T) {
+	// id задачи приходит из данных bd: перевод строки или ESC в нём сработали бы в
+	// терминале как нажатия клавиш, ведущий «-» — как флаг hc или claude.
+	for _, text := range []string{"/implement x\n/rm -rf", "/implement \x1b[2Jx", "--dangerously-skip-permissions", "/implement x\r", ""} {
+		f := newFakeRun()
+		f.out["tmux -S /tmp/tmux-501/default capture-pane -p -e -t %3"] = screenEmpty
+		for _, sess := range []Session{tmuxSess, herdrSess, itermSess} {
+			if err := newService(f).Send(context.Background(), sess, text); !errors.Is(err, ErrUnsafeText) {
+				t.Fatalf("Send(%q) via %v = %v, want ErrUnsafeText", text, sess.Route, err)
+			}
+		}
+		if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", text); !errors.Is(err, ErrUnsafeText) {
+			t.Fatalf("Launch(%q) = %v", text, err)
+		}
+		if len(f.calls) != 0 {
+			t.Fatalf("commands ran for %q: %v", text, f.called(""))
+		}
+	}
+}
+
+func TestLaunchSanitizesName(t *testing.T) {
+	f := newFakeRun()
+	f.out["claude --bg -n nexus-app-rus.1 /implement x"] = "backgrounded · aa · nexus-app-rus.1\n"
+	if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "--nexus app/rus.1\x1b", "/implement x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.called("claude"); !slices.Equal(got, []string{"claude --bg -n nexus-app-rus.1 /implement x"}) {
+		t.Fatalf("calls = %v", got)
+	}
+}

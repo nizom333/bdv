@@ -369,3 +369,15 @@ func TestAgentNarrowFits(t *testing.T) {
 		h.wantView("Send ep.1", "proj-free")
 	}
 }
+
+func TestAgentUnsafeTemplateIsRefused(t *testing.T) {
+	// Шаблон, начинающийся с «-», не уходит ни в сессию, ни в буфер.
+	f := newFakeAgents()
+	f.sendErr = agent.ErrUnsafeText
+	h := agentHarness(t, f)
+	h.keys("a", "enter")
+	if len(h.copied) != 0 {
+		t.Fatalf("copied = %v", h.copied)
+	}
+	h.wantStatus("the command must not start with")
+}

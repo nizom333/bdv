@@ -48,9 +48,31 @@ const defaultHerdrWait = 10 * time.Second
 // pasteSettle — пауза между вставкой и Enter: Claude Code должен принять вставку.
 const pasteSettle = 300 * time.Millisecond
 
+// ErrUnsafeText — текст нельзя вписывать в терминал или передавать аргументом:
+// управляющие символы (перевод строки, ESC сработали бы как нажатия клавиш) или
+// ведущий «-» (программа прочла бы его как флаг).
+var ErrUnsafeText = errors.New("command has control characters or starts with '-'")
+
+// CheckText — проверка текста команды до любой отправки или запуска.
+func CheckText(text string) error {
+	if strings.TrimSpace(text) == "" || strings.HasPrefix(text, "-") {
+		return ErrUnsafeText
+	}
+	for _, r := range text {
+		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
+			return ErrUnsafeText
+		}
+	}
+	return nil
+}
+
 // Send вписывает text в поле ввода сессии и отправляет Enter. Ошибки: *Fallback —
-// скопировать в буфер; ErrNotConfirmed — неизвестно, дошло ли.
+// скопировать в буфер; ErrNotConfirmed — неизвестно, дошло ли; ErrUnsafeText —
+// текст не отправляется никуда.
 func (s *Service) Send(ctx context.Context, sess Session, text string) error {
+	if err := CheckText(text); err != nil {
+		return err
+	}
 	switch sess.Route.Kind {
 	case Tmux:
 		return s.sendTmux(ctx, sess.Route, text)
