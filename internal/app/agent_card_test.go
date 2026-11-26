@@ -87,7 +87,7 @@ func TestAgentCardCopyOnlySession(t *testing.T) {
 	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "ep.1", Account: accOffice.Dir, SessionID: "ghost", Name: "ghost"}}
 	h := agentHarness(t, f)
 	h.keys("r")
-	h.wantCard("Session ghost · office · free ⧉ copy only")
+	h.wantCard("Session ghost · office · free · Desktop")
 }
 
 // Автообновление списка задач не запускает claude agents: строку Session обновляют

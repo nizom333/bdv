@@ -164,8 +164,9 @@ Sessiya qatorida ortiqcha soʻz yoʻq: belgi holatni rang bilan koʻrsatadi (yas
 
 - `Herdr`, `tmux`, `iTerm2`: bdv buyruqni sessiyaning kiritish maydoniga yozadi va Enter bosadi. Terminal sessiya jarayonining muhitidan aniqlanadi, hech narsani sozlash shart emas. Agar maydonda allaqachon matn boʻlsa yoki u koʻrinmasa (dialog ochiq), bdv yozmaydi: buyruqni nusxalaydi va sababini aytadi.
 - `background` / `фон`: `Enter` buyruqni nusxalaydi va sessiyani `claude attach` orqali ochadi, `o` shunchaki ochadi.
+- `Desktop`, `Ghostty`, `Terminal`, …: bdv yoza olmaydigan sessiya qayerda ishlayotgani (Claude Desktop va undan ochilgan sessiyalar yoki tmux, Herdr va iTerm2 siz terminal): `Enter` buyruqni nusxalaydi va qayerga qoʻyishni aytadi.
 
-Yozib boʻlmaydigan terminallardagi sessiyalar (Ghostty, Warp, Terminal.app, Claude Desktop) roʻyxatda yoʻq: `c` istalgan qatorda buyruqni nusxalaydi. `o` fon sessiyasini (`claude attach`, orqaga — `Ctrl+Z`) yoki Herdr terminalidagi sessiyani (`hc attach`, orqaga — `Ctrl+\`) toʻgʻridan-toʻgʻri bdv terminalida ochadi. Sichqoncha ham ishlaydi: gʻildirak tanlovni suradi, bosish qatorni tanlaydi, unga ikkinchi bosish yuboradi.
+Roʻyxatga loyiha papkasi va uning ichki papkalari (worktree, ichki paketlar) kiradi. `c` istalgan qatorda buyruqni nusxalaydi. `o` fon sessiyasini (`claude attach`, orqaga — `Ctrl+Z`) yoki Herdr terminalidagi sessiyani (`hc attach`, orqaga — `Ctrl+\`) toʻgʻridan-toʻgʻri bdv terminalida ochadi. Sichqoncha ham ishlaydi: gʻildirak tanlovni suradi, bosish qatorni tanlaydi, unga ikkinchi bosish yuboradi.
 
 **Yangi sessiya** qatorida `Enter` (yoki istalgan qatorda `n`) loyiha papkasida `claude --bg -n <id> "<buyruq>"` ni ishga tushiradi; akkaunt shu qatorda `← main →` koʻrinishida turadi, `←` `→` uni almashtiradi. Xabar yangi sessiyani ochish uchun `o` ni taklif qiladi. `A` xuddi shuni darhol, oxirgi marta tanlangan akkaunt bilan qiladi. `e` shablonni shu yuborish uchun oʻzgartiradi (`{id}`, `{short}`, `{title}`); tahrir paytida `Ctrl+S` uni standart sifatida saqlaydi.
 

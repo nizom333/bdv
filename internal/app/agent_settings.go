@@ -257,7 +257,7 @@ func warn(s string) string { return errorSt.Render("⚠ " + s) }
 // agentSettingsLines — тело окна настроек: файл настроек, видимые h строк списка
 // (с разделителями секций), разделитель, подсказка (при правке — поле ввода) и клавиши.
 // iw — ширина внутри рамки, tw — ширина текста с отступом.
-func (m Model) agentSettingsLines(iw, tw, h int) []string {
+func (m Model) agentSettingsLines(iw, tw, h int, air bool) []string {
 	c := m.ag.conf
 	nw := m.settingsNameW()
 	plain := lipgloss.NewStyle()
@@ -308,7 +308,11 @@ func (m Model) agentSettingsLines(iw, tw, h int) []string {
 	if m.ag.editing {
 		keys = m.t.AgentSaveKeys
 	}
-	return append(body, sep(""), indent+fit(hint, tw), indent+keyLine(keys, tw))
+	body = append(body, sep(""), indent+fit(hint, tw))
+	if air {
+		body = append(body, "") // подсказка и клавиши не слипаются
+	}
+	return append(body, indent+keyLine(keys, tw))
 }
 
 // settingsNameW — ширина колонки имени в настройках.

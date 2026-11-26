@@ -93,6 +93,7 @@ var ru = &Catalog{
 	AgentEditKeys:        "Enter на этот раз · Ctrl+S сохранить по умолчанию · Esc отмена",
 	AgentNewHintFmt:      "новая фоновая сессия в %s",
 	AgentSessHint:        "Enter впишет команду",
+	AgentCopyHintFmt:     "Enter скопирует команду — вставьте её в %s",
 	AgentHerdrHint:       "Enter впишет · o откроет здесь, Ctrl+\\ назад",
 	AgentBusyHint:        "Enter — команда встанет в очередь",
 	AgentBgHint:          "Enter скопирует и откроет (вставьте команду) · Ctrl+Z назад",

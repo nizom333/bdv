@@ -155,6 +155,7 @@ type Catalog struct {
 	AgentEditKeys        string // клавиши правки шаблона
 	AgentNewHintFmt      string // что сделает Enter на «новая сессия»: папка
 	AgentSessHint        string // Enter на сессии, куда вписать
+	AgentCopyHintFmt     string // Enter на сессии, куда не вписать: где она работает
 	AgentTaskHere        string // в выбранную сессию эта задача уже отправлялась
 	AgentCommandSection  string // секция команды окна
 	AgentSessionsSection string // секция сессий окна
@@ -524,6 +525,9 @@ func (c *Catalog) AgentSent(cmd, sess, via string) string {
 func (c *Catalog) AgentCopied(cmd, sess string) string {
 	return fmt.Sprintf(c.AgentCopiedFmt, cmd, sess)
 }
+
+// AgentCopyHint — Enter на сессии, куда не вписать (Claude Desktop, Ghostty…).
+func (c *Catalog) AgentCopyHint(app string) string { return fmt.Sprintf(c.AgentCopyHintFmt, app) }
 
 // AgentCopiedOnly — команда скопирована (c на строке «новая сессия»).
 func (c *Catalog) AgentCopiedOnly(cmd string) string { return fmt.Sprintf(c.AgentCopiedOnlyFmt, cmd) }

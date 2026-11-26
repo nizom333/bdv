@@ -12,7 +12,8 @@ import (
 )
 
 // routeKeys — переменные окружения, по которым определяется терминал сессии.
-var routeKeys = []string{"TMUX", "TMUX_PANE", "HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "ITERM_SESSION_ID"}
+var routeKeys = []string{"TMUX", "TMUX_PANE", "HC_TERMINAL_ID", "HC_TERMINAL_SOCKET", "ITERM_SESSION_ID",
+	"CLAUDE_CODE_ENTRYPOINT", "TERM_PROGRAM"}
 
 // psEnvRe — переменная из routeKeys в выводе ps -E: окружение идёт после командной
 // строки через пробел; значения адресов пробелов не содержат.

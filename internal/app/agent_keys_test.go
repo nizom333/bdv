@@ -141,13 +141,14 @@ func TestAgentWindowShowsTaskSessions(t *testing.T) {
 		"+ New session ← main →",
 		"▸ ● proj-free main Herdr", // запись другого проекта не видна
 		"● rh-free office Herdr bl",
+		"● ghost office Desktop",
 		"◐ proj-busy main tmux ep.1",
 		"○ proj-bg main background",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("list:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	h.keys("j", "j")
+	h.keys("j", "j", "j")
 	h.wantView("busy · this task is here · Enter queues the command")
 }
 
@@ -186,5 +187,26 @@ func TestAgentKeysWithoutLabelsWhenTiny(t *testing.T) {
 	box := strings.Join(h.agentBox(), "\n")
 	if !strings.Contains(box, "Enter") || !strings.Contains(box, "Esc") {
 		t.Fatalf("keys line lost Enter or Esc:\n%s", box)
+	}
+}
+
+// Сессия Claude Desktop (в том числе дочерняя) в списке: подпись — Desktop, Enter
+// копирует команду и говорит, куда вставить.
+func TestAgentDesktopSessionCopies(t *testing.T) {
+	f := newFakeAgents()
+	f.sendErr = &agent.Fallback{Reason: agent.ReasonNoTerminal}
+	h := agentHarness(t, f)
+	h.keys("a", "j", "j")
+	h.wantView("▸ ● ghost", "Enter copies the command — paste it in Desktop")
+}
+
+// Заголовок задачи в шапке целиком: не влезает — переносится, а не обрезается.
+func TestAgentHeaderShowsFullTitle(t *testing.T) {
+	h := agentHarness(t, newFakeAgents())
+	h.send(tea.WindowSizeMsg{Width: 28, Height: 40})
+	h.keys("a")
+	box := h.agentBox()
+	if !strings.Contains(box[0], "Карточка") || strings.Contains(box[0], "Записи") || !strings.Contains(box[1], "Записи") {
+		t.Fatalf("title not wrapped:\n%s", strings.Join(box, "\n"))
 	}
 }

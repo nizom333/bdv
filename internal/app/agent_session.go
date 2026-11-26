@@ -150,7 +150,7 @@ func (m Model) sessionLine(id string) string {
 		case k.Typeable():
 			s += " → " + k.Label()
 		case k != agent.Background:
-			s += " " + faintSt.Render(m.t.AgentViaClipboard)
+			s += faintSt.Render(" · " + m.appName(x.Route))
 		}
 		return s
 	}

@@ -128,6 +128,12 @@ func sess(name, cwd string, acc agent.Account, k agent.RouteKind, busy bool) age
 	return s
 }
 
+// desktop — сессия в Claude Desktop: вписать нельзя, только скопировать.
+func desktop(s agent.Session) agent.Session {
+	s.Route.App = "Desktop"
+	return s
+}
+
 func newFakeAgents() *fakeAgents {
 	return &fakeAgents{
 		accs: []agent.Account{accMain, accOffice},
@@ -136,7 +142,7 @@ func newFakeAgents() *fakeAgents {
 			sess("proj-busy", "/p/proj", accMain, agent.Tmux, true),
 			sess("proj-free", "/p/proj/sub", accMain, agent.Herdr, false),
 			sess("proj-bg", "/p/proj", accMain, agent.Background, false),
-			sess("ghost", "/p/proj", accOffice, agent.Clipboard, false),
+			desktop(sess("ghost", "/p/proj", accOffice, agent.Clipboard, false)),
 			sess("rh-free", "/p/proj", accOffice, agent.Herdr, false),
 		}},
 		launched: agent.Launched{ID: "d85d", Name: "ep.1"},
@@ -196,7 +202,7 @@ func (h *harness) agentList() []string {
 			in = true
 		case sep && in:
 			return out
-		case in:
+		case in && strings.TrimSpace(l) != "": // пустые — воздух вокруг списка
 			out = append(out, strings.Join(strings.Fields(l), " "))
 		}
 	}
@@ -214,13 +220,14 @@ func TestAgentWindowListsSessions(t *testing.T) {
 		"+ New session ← main →",
 		"▸ ● proj-free main Herdr",
 		"● rh-free office Herdr",
+		"● ghost office Desktop", // Claude Desktop: вписать нельзя, Enter копирует
 		"◐ proj-busy main tmux",
 		"○ proj-bg main background",
 	}
 	if got := h.agentList(); !slices.Equal(got, want) {
 		t.Fatalf("list:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	h.wantNoView("other-free", "ghost")
+	h.wantNoView("other-free")
 	// Подсказка: состояние словом и что сделает Enter.
 	h.wantView("free · Enter types · o opens it here, Ctrl+\\ back")
 }
@@ -354,7 +361,7 @@ func TestAgentEditTemplate(t *testing.T) {
 func TestAgentBackgroundEnterCopiesAndOpens(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
-	h.keys("a", "j", "j", "j")
+	h.keys("a", "j", "j", "j", "j")
 	h.wantView("background · Enter copies and opens it (paste the command)")
 	h.keys("enter")
 	if !slices.Equal(h.copied, []string{"/implement ep.1"}) || !slices.Equal(f.opened, []string{"/h/.claude|claude attach bg-proj-bg"}) {
@@ -373,7 +380,7 @@ func TestAgentOpenSessions(t *testing.T) {
 		t.Fatalf("attached = %v", f.opened)
 	}
 	h.wantNoView("Claude Code")
-	h.keys("a", "j", "j")
+	h.keys("a", "j", "j", "j")
 	h.wantView("▸ ◐ proj-busy")
 	h.keys("o")
 	h.wantView("o opens only background and Herdr sessions")
@@ -456,7 +463,7 @@ func TestAgentUnsafeTemplateOnBackgroundRow(t *testing.T) {
 	h := agentHarness(t, f)
 	h.keys("a", "e", "ctrl+u")
 	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-x {id}"), Paste: true})
-	h.keys("enter", "j", "j", "j")
+	h.keys("enter", "j", "j", "j", "j")
 	h.wantView("○ proj-bg")
 	h.keys("enter")
 	if len(h.copied) != 0 || len(f.opened) != 0 {

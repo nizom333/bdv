@@ -93,6 +93,7 @@ var en = &Catalog{
 	AgentEditKeys:        "Enter this time · Ctrl+S save as default · Esc cancel",
 	AgentNewHintFmt:      "new background session in %s",
 	AgentSessHint:        "Enter types the command",
+	AgentCopyHintFmt:     "Enter copies the command — paste it in %s",
 	AgentHerdrHint:       "Enter types · o opens it here, Ctrl+\\ back",
 	AgentBusyHint:        "Enter queues the command",
 	AgentBgHint:          "Enter copies and opens it (paste the command) · Ctrl+Z back",

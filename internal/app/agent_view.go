@@ -37,16 +37,30 @@ const indent = "   "
 // padR — поле справа от текста окна.
 const padR = 2
 
-// agentHeader — шапка окна: задача (значок статуса, короткий id, заголовок) и, если
-// bdv её уже отправлял, куда: «↳ сессия · состояние».
-func (m Model) agentHeader() []string {
+// maxTitleLines — сколько строк заголовка задачи показывает шапка: дальше «…».
+const maxTitleLines = 4
+
+// agentHeader — шапка окна шириной текста tw: задача (значок статуса, короткий id и
+// заголовок целиком, с переносом) и, если bdv её уже отправлял, куда: «↳ сессия ·
+// состояние».
+func (m Model) agentHeader(tw int) []string {
 	icon := card.StatusStyle(m.ag.status).Render(card.StatusIcon(m.ag.status))
-	lines := []string{indent + icon + " " + faintSt.Render(m.ag.short) + "  " + boldSt.Render(m.ag.title)}
+	lead := 2 + ansi.StringWidth(m.ag.short) + 2 // «◐ 05la  »
+	tab := indent + strings.Repeat(" ", lead)
+	words := strings.Split(ansi.Wrap(m.ag.title, max(10, tw-lead), ""), "\n")
+	if len(words) > maxTitleLines {
+		words = words[:maxTitleLines]
+		words[maxTitleLines-1] = ansi.Truncate(words[maxTitleLines-1]+" …", max(10, tw-lead), "…")
+	}
+	lines := []string{indent + icon + " " + faintSt.Render(m.ag.short) + "  " + boldSt.Render(words[0])}
+	for _, w := range words[1:] {
+		lines = append(lines, tab+boldSt.Render(w))
+	}
 	d, ok := m.dispatched(m.ag.issue)
 	if !ok {
 		return lines
 	}
-	s := indent + "  " + faintSt.Render("↳ "+card.CleanLine(d.Name))
+	s := tab + faintSt.Render("↳ "+card.CleanLine(d.Name))
 	for _, x := range m.ag.list.Sessions {
 		if d.Matches(x) {
 			st := m.sessStatus(x)
@@ -61,13 +75,57 @@ func (m Model) agentHeader() []string {
 	return append(lines, s)
 }
 
-// agentChrome — строк окна вне прокручиваемого списка (с рамкой).
-func (m Model) agentChrome() int {
+// agentGeom — размеры окна: ширина целиком (с рамкой) по содержимому, не шире экрана
+// без полей; ширина внутри рамки и текста с отступом; шапка; высота списка; air —
+// пустые строки вокруг списка и между подсказкой и клавишами (воздух), пока по высоте
+// помещается.
+type agentGeom struct {
+	bw, iw, tw, listH int
+	air               bool
+	head              []string
+}
+
+func (m Model) agentGeom() agentGeom {
+	want, n := m.agentWant(), len(m.ag.rows)
 	if m.ag.conf.open {
-		return 6 // рамка, файл настроек, разделитель, подсказка, клавиши, рамка
+		want, n = m.settingsWidth(), m.ag.conf.lines()
 	}
-	// Рамка, шапка, «Команда», команда, «Сессии», разделитель, подсказка, клавиши, рамка.
-	return len(m.agentHeader()) + 8
+	g := agentGeom{bw: min(m.width-4, want+2)}
+	if g.bw < 30 {
+		g.bw = m.width
+	}
+	g.iw = max(1, g.bw-2)
+	g.tw = max(1, g.iw-len(indent)-padR)
+	if !m.ag.conf.open {
+		g.head = m.agentHeader(g.tw)
+	}
+	// Сначала с воздухом и полями экрана; не помещается — без воздуха; потом без полей.
+	for _, try := range []struct {
+		air    bool
+		margin int
+	}{{true, 2}, {false, 2}, {false, 0}} {
+		g.air = try.air
+		room := m.height - try.margin - m.chromeOf(g)
+		if room >= min(n, 3) || try.margin == 0 {
+			g.listH = max(1, min(n, room))
+			break
+		}
+	}
+	return g
+}
+
+// chromeOf — строк окна вне прокручиваемого списка (с рамкой) при размерах g.
+func (m Model) chromeOf(g agentGeom) int {
+	air := 0
+	if g.air {
+		air = 1
+	}
+	if m.ag.conf.open {
+		return 6 + air // рамка, файл, разделитель, подсказка, [воздух], клавиши, рамка
+	}
+	// Рамка, шапка, «Команда», команда, «Сессии», [воздух], [воздух], разделитель,
+	// подсказка, [воздух], клавиши, рамка.
+	return len(g.head) + 8 + 3*air
 }
 
 // agentRegionTop — строк окна над первой строкой списка (с верхней рамкой): для мыши.
@@ -75,27 +133,18 @@ func (m Model) agentRegionTop() int {
 	if m.ag.conf.open {
 		return 2
 	}
-	return len(m.agentHeader()) + 4
+	g := m.agentGeom()
+	top := len(g.head) + 4
+	if g.air {
+		top++
+	}
+	return top
 }
 
-// agentBox — ширина окна целиком (с рамкой) по содержимому, не шире экрана без полей,
-// и высота списка.
+// agentBox — ширина окна целиком и высота списка.
 func (m Model) agentBox() (bw, listH int) {
-	want, n := m.agentWant(), len(m.ag.rows)
-	if m.ag.conf.open {
-		want, n = m.settingsWidth(), m.ag.conf.lines()
-	}
-	bw = min(m.width-4, want+2)
-	if bw < 30 {
-		bw = m.width
-	}
-	// Поля сверху и снизу — пока помещается; низко окно занимает всю высоту.
-	room := m.height - 2 - m.agentChrome()
-	if room < min(n, 3) {
-		room = m.height - m.agentChrome()
-	}
-	listH = max(1, min(n, room))
-	return bw, listH
+	g := m.agentGeom()
+	return g.bw, g.listH
 }
 
 // agentWant — ширина текста окна (без рамки) по содержимому: не уже 52 и не шире 90;
@@ -204,29 +253,37 @@ func (m Model) agentView() string {
 
 // agentLines — окно в рамке.
 func (m Model) agentLines() []string {
-	bw, listH := m.agentBox()
-	iw := max(1, bw-2)
-	tw := max(1, iw-len(indent)-padR) // ширина текста строк с отступом
+	g := m.agentGeom()
 	if m.ag.conf.open {
-		return frame(m.t.AgentSettingsTitle, m.agentSettingsLines(iw, tw, listH), bw, true)
+		return frame(m.t.AgentSettingsTitle, m.agentSettingsLines(g.iw, g.tw, g.listH, g.air), g.bw, true)
 	}
-	body := m.agentHeader()
-	body = append(body, sep(m.t.AgentCommandSection), m.agentCmdLine(tw), sep(m.t.AgentSessionsSection))
-	cols := m.agentCols(iw) // одни на все строки: в них поиск по записям отправок
-	for i := m.ag.offset; i < len(m.ag.rows) && i < m.ag.offset+listH; i++ {
-		body = append(body, m.agentRowLine(i, iw, cols))
+	body := append([]string{}, g.head...)
+	body = append(body, sep(m.t.AgentCommandSection), m.agentCmdLine(g.tw), sep(m.t.AgentSessionsSection))
+	if g.air {
+		body = append(body, "")
+	}
+	cols := m.agentCols(g.iw) // одни на все строки: в них поиск по записям отправок
+	for i := m.ag.offset; i < len(m.ag.rows) && i < m.ag.offset+g.listH; i++ {
+		body = append(body, m.agentRowLine(i, g.iw, cols))
+	}
+	if g.air {
+		body = append(body, "")
 	}
 	keys := m.t.AgentKeys
 	if m.ag.editing {
 		keys = m.t.AgentEditKeys
 	}
-	body = append(body, sep(""), indent+fit(m.agentHint(), tw), indent+keyLine(keys, tw))
+	body = append(body, sep(""), indent+fit(m.agentHint(), g.tw))
+	if g.air {
+		body = append(body, "")
+	}
+	body = append(body, indent+keyLine(keys, g.tw))
 	for i, l := range body {
 		if !strings.HasPrefix(l, sepMark) {
-			body[i] = ansi.Truncate(l, iw, "…")
+			body[i] = ansi.Truncate(l, g.iw, "…")
 		}
 	}
-	return frame(m.t.AgentTitle, body, bw, true)
+	return frame(m.t.AgentTitle, body, g.bw, true)
 }
 
 // agentCmdLine — «❯ команда»; при правке — шаблон в поле ввода.
@@ -269,7 +326,7 @@ func (m Model) agentCols(w int) agentColumns {
 		}
 		accs[r.acc.Dir] = true
 		c.name = max(c.name, ansi.StringWidth(card.CleanLine(r.s.Name)))
-		c.via = max(c.via, ansi.StringWidth(m.viaText(r.s.Route.Kind, false)))
+		c.via = max(c.via, ansi.StringWidth(m.viaText(r.s.Route, false)))
 		if t, ok := m.sessionTask(r.s); ok {
 			c.task = max(c.task, ansi.StringWidth(t))
 		}
@@ -361,7 +418,7 @@ func (m Model) agentRowLine(i, iw int, c agentColumns) string {
 		}
 		segs = append(segs, seg{"  " + fit(acc, c.acc), faintSt})
 	}
-	segs = append(segs, seg{"  " + fit(m.viaText(r.s.Route.Kind, c.shortVia), c.via), faintSt})
+	segs = append(segs, seg{"  " + fit(m.viaText(r.s.Route, c.shortVia), c.via), faintSt})
 	if c.task > 0 {
 		t, _ := m.sessionTask(r.s)
 		tst := faintSt
@@ -388,18 +445,32 @@ func (m Model) accsDistinctIn3() bool {
 	return true
 }
 
-// viaText — колонка доставки: «Herdr», «tmux», «iTerm2», у фоновой — «фон»; short —
-// значок для узкого экрана: H, t, i, ○. Сессий без доставки в окне нет.
-func (m Model) viaText(k agent.RouteKind, short bool) string {
+// viaText — колонка доставки: «Herdr», «tmux», «iTerm2», у фоновой — «фон», у сессии,
+// куда не вписать, — где она работает («Desktop», «Ghostty»); short — значок для
+// узкого экрана: H, t, i, ○, ⧉.
+func (m Model) viaText(r agent.Route, short bool) string {
+	k := r.Kind
 	switch {
 	case k == agent.Background && short:
 		return "○"
 	case k == agent.Background:
 		return m.t.AgentBackground
+	case !k.Typeable() && short:
+		return "⧉"
+	case !k.Typeable():
+		return m.appName(r)
 	case short:
 		return k.Label()[:1]
 	}
 	return k.Label()
+}
+
+// appName — где работает сессия, в которую не вписать; неизвестно — «только копия».
+func (m Model) appName(r agent.Route) string {
+	if r.App != "" {
+		return card.CleanLine(r.App)
+	}
+	return m.t.AgentViaClipboard
 }
 
 // agentHint — строка под списком: идёт отправка, сообщение или что сделает Enter;
@@ -427,6 +498,8 @@ func (m Model) agentHint() string {
 		switch {
 		case r.s.Route.Kind == agent.Background:
 			text = m.t.AgentBgHint
+		case !r.s.Route.Kind.Typeable():
+			text = m.t.AgentCopyHint(m.appName(r.s.Route))
 		case r.s.Busy:
 			text = m.t.AgentBusyHint
 		case r.s.Route.Kind == agent.Herdr:

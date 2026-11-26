@@ -228,3 +228,32 @@ func TestExecRunHonoursDeadlineWithOrphan(t *testing.T) {
 		t.Fatalf("execRun took %v", d)
 	}
 }
+
+// Сессия, куда не вписать, знает, где работает: Claude Desktop (его дочерние сессии
+// тоже в claude agents) или приложение терминала — окно пишет это вместо «буфер».
+func TestListAppOfCopyOnlySessions(t *testing.T) {
+	f := newFakeRun()
+	f.out["claude agents --json"] = `[
+ {"pid":104,"cwd":"/p","kind":"interactive","sessionId":"s4","name":"ghostty-one","status":"idle"},
+ {"pid":105,"cwd":"/p","kind":"interactive","sessionId":"s5","name":"desk","status":"busy"},
+ {"pid":106,"cwd":"/p","kind":"interactive","sessionId":"s6","name":"term","status":"idle"}]`
+	s := newService(f)
+	env := s.Environ
+	s.Environ = func(ctx context.Context, pid int) (map[string]string, error) {
+		switch pid {
+		case 105:
+			return map[string]string{"CLAUDE_CODE_ENTRYPOINT": "claude-desktop"}, nil
+		case 106:
+			return map[string]string{"TERM_PROGRAM": "Apple_Terminal"}, nil
+		}
+		return env(ctx, pid)
+	}
+	var got []string
+	for _, x := range s.List(context.Background(), []Account{mainAcc}).Sessions {
+		got = append(got, x.Name+"="+x.Route.App)
+	}
+	slices.Sort(got)
+	if want := []string{"desk=Desktop", "ghostty-one=Ghostty", "term=Terminal"}; !slices.Equal(got, want) {
+		t.Fatalf("apps = %v, want %v", got, want)
+	}
+}

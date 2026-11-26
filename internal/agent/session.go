@@ -138,6 +138,9 @@ type Route struct {
 	Target string
 	// Socket — сокет tmux или Herdr, из окружения процесса сессии.
 	Socket string
+	// App — где работает сессия, в которую не вписать: «Desktop» (Claude Desktop и его
+	// дочерние сессии), «Ghostty», «Terminal»…; "" — неизвестно.
+	App string
 }
 
 func (r Route) String() string {
@@ -274,7 +277,7 @@ func (s *Service) usable(r Route) Route {
 	}
 	if prog := r.Kind.Program(); prog != "" {
 		if _, err := look(prog); err != nil {
-			return Route{}
+			return Route{App: r.App}
 		}
 	}
 	return r
@@ -283,6 +286,33 @@ func (s *Service) usable(r Route) Route {
 // routeOf — способ доставки по окружению процесса: от самого внутреннего терминала
 // (tmux внутри Herdr — это tmux) к внешнему.
 func routeOf(env map[string]string) Route {
+	r := routeOfTerminal(env)
+	r.App = appOf(env)
+	return r
+}
+
+// terminalApps — TERM_PROGRAM → имя приложения на экране.
+var terminalApps = map[string]string{
+	"ghostty": "Ghostty", "Apple_Terminal": "Terminal", "vscode": "VS Code",
+	"WarpTerminal": "Warp", "iTerm.app": "iTerm2", "WezTerm": "WezTerm",
+}
+
+// appOf — где работает сессия: Claude Desktop или приложение терминала.
+func appOf(env map[string]string) string {
+	if env["CLAUDE_CODE_ENTRYPOINT"] == "claude-desktop" {
+		return "Desktop"
+	}
+	if p := env["TERM_PROGRAM"]; p != "" {
+		if a, ok := terminalApps[p]; ok {
+			return a
+		}
+		return p
+	}
+	return ""
+}
+
+// routeOfTerminal — способ доставки по окружению процесса.
+func routeOfTerminal(env map[string]string) Route {
 	if pane := env["TMUX_PANE"]; pane != "" && env["TMUX"] != "" {
 		sock, _, _ := strings.Cut(env["TMUX"], ",")
 		return Route{Kind: Tmux, Target: pane, Socket: sock}

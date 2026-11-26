@@ -266,9 +266,9 @@ func inProject(cwd, root string) bool {
 }
 
 // agentRows строит строки окна: «Новая сессия», ошибки аккаунтов, сессии этого
-// проекта. Сессии вне проекта и те, куда bdv не вписать (только копия — её даёт c на
-// любой строке), не показываются. Курсор остаётся на той же строке, а пока человек его
-// не двигал — встаёт на лучшую (agentBest).
+// проекта (и его подпапок: worktree, вложенные пакеты). Сессии других проектов не
+// показываются. Курсор остаётся на той же строке, а пока человек его не двигал —
+// встаёт на лучшую (agentBest).
 func (m *Model) agentRows() {
 	prev := ""
 	if m.ag.cursor < len(m.ag.rows) {
@@ -280,8 +280,7 @@ func (m *Model) agentRows() {
 	}
 	var mine []agent.Session
 	for _, s := range m.ag.list.Sessions {
-		in := inProject(s.Cwd, m.projectDir()) || inProject(s.Cwd, m.ag.realRoot)
-		if in && s.Route.Kind != agent.Clipboard {
+		if inProject(s.Cwd, m.projectDir()) || inProject(s.Cwd, m.ag.realRoot) {
 			mine = append(mine, s)
 		}
 	}
