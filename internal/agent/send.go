@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 )
@@ -122,7 +123,10 @@ func (s *Service) sendHerdr(ctx context.Context, r Route, text string) error {
 	}
 	hctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
-	env := s.baseEnv()
+	// Без адреса своего терминала: изнутри Herdr hc send подписывает текст
+	// (<hc from="t1x">…</hc>), и слэш-команда доходит до Claude сообщением, а не
+	// командой. Без подписи текст вписывается как есть (проверено вживую).
+	env := dropEnv(s.baseEnv(), "HC_TERMINAL_ID", "HC_SCOPE")
 	if r.Socket != "" {
 		env = setEnv(env, "HC_TERMINAL_SOCKET", r.Socket)
 	}
@@ -183,13 +187,19 @@ func (s *Service) sendITerm(ctx context.Context, r Route, text string) error {
 }
 
 func setEnv(env []string, k, v string) []string {
-	out := make([]string, 0, len(env)+1)
+	return append(dropEnv(env, k), k+"="+v)
+}
+
+// dropEnv — env без переменных keys.
+func dropEnv(env []string, keys ...string) []string {
+	out := make([]string, 0, len(env))
 	for _, kv := range env {
-		if !strings.HasPrefix(kv, k+"=") {
+		k, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(keys, k) {
 			out = append(out, kv)
 		}
 	}
-	return append(out, k+"="+v)
+	return out
 }
 
 // promptMark — знак строки ввода Claude Code.

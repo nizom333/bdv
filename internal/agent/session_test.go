@@ -107,7 +107,8 @@ func newService(f *fakeRun) *Service {
 			}
 			return nil, fmt.Errorf("no process %d", pid)
 		},
-		BaseEnv: []string{"PATH=/bin", "CLAUDE_CONFIG_DIR=/leftover"},
+		// bdv сам запущен в терминале Herdr: его адрес есть в окружении.
+		BaseEnv: []string{"PATH=/bin", "CLAUDE_CONFIG_DIR=/leftover", "HC_TERMINAL_ID=t1x", "HC_SCOPE=83-9d"},
 		// Все программы терминалов «установлены»; отсутствие — отдельный тест.
 		LookPath: func(n string) (string, error) { return "/bin/" + n, nil },
 		Sleep:    func(time.Duration) {},

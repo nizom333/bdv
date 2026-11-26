@@ -103,6 +103,13 @@ func TestSendHerdr(t *testing.T) {
 	if !slices.Contains(c.Env, "HC_TERMINAL_SOCKET=/s/herdr.sock") {
 		t.Fatalf("hc env lacks the session socket: %v", c.Env)
 	}
+	// Изнутри терминала Herdr hc send подписывает текст (<hc from="t1x">…</hc>), и
+	// слэш-команда приходит в Claude сообщением, а не командой (проверено вживую).
+	for _, kv := range c.Env {
+		if strings.HasPrefix(kv, "HC_TERMINAL_ID=") || strings.HasPrefix(kv, "HC_SCOPE=") {
+			t.Fatalf("hc send must run without the sender's terminal identity: %s", kv)
+		}
+	}
 }
 
 func TestSendHerdrTimeoutIsNotFallback(t *testing.T) {
