@@ -164,7 +164,7 @@ A session line has no extra words: the icon shows its state in colour (green `�
 
 - `Herdr`, `tmux`, `iTerm2`: bdv types the command into the session's input and presses Enter. The terminal is found from the session process's environment, so no setup is needed. If the input already has text in it, or it is not visible (a dialog is open), bdv does not type: it copies the command and says why.
 - `background`: `Enter` copies the command and opens the session with `claude attach`, `o` just opens it.
-- `Desktop`, `Ghostty`, `Terminal`, …: where a session bdv can't type into runs (Claude Desktop and the sessions it spawns, or a terminal without tmux, Herdr or iTerm2): `Enter` copies the command and says where to paste it.
+- `Desktop`, `Ghostty`, `Terminal`, …: where a session bdv can't type into runs (Claude Desktop and the sessions it spawns, or a terminal without tmux, Herdr or iTerm2): `Enter` copies the command and says where to paste it. Sessions that Claude Desktop started from another session are listed under it, as a tree (`├`, `└`), the way Desktop shows them; bdv reads that link from Desktop's own session files (`~/Library/Application Support/Claude/claude-code-sessions/`), since `claude agents` does not report it.
 
 The list covers the project folder and its subfolders (worktrees, nested packages). `c` copies the command on any line. `o` opens a background session (`claude attach`, `Ctrl+Z` comes back) or a session in a Herdr terminal (`hc attach`, `Ctrl+\` comes back) right in bdv's terminal. The mouse works too: the wheel moves the selection, a click selects a line, a second click on it sends.
 

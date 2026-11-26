@@ -69,6 +69,10 @@ type agentRow struct {
 	acc  agent.Account
 	s    agent.Session
 	text string
+	// depth — вложенность дочерней сессии Claude Desktop (0 — верхний уровень); last —
+	// последняя среди братьев: «└», а не «├».
+	depth int
+	last  bool
 }
 
 func (r agentRow) selectable() bool { return r.kind == rowNew || r.kind == rowSess }
@@ -284,12 +288,7 @@ func (m *Model) agentRows() {
 			mine = append(mine, s)
 		}
 	}
-	slices.SortStableFunc(mine, func(a, b agent.Session) int {
-		return cmp.Or(cmp.Compare(a.Rank(), b.Rank()), cmp.Compare(a.Name, b.Name))
-	})
-	for _, s := range mine {
-		rows = append(rows, agentRow{kind: rowSess, acc: s.Account, s: s})
-	}
+	rows = append(rows, sessionTree(mine)...)
 	switch {
 	case len(mine) > 0:
 	case m.ag.loading:
@@ -313,6 +312,56 @@ func (m *Model) agentRows() {
 		m.ag.cursor = m.agentBest()
 	}
 	m.agentScroll()
+}
+
+// sessionTree — строки сессий: верхний уровень и под каждой сессией её дочерние
+// (Claude Desktop, Session.Parent), внутри уровня — свободные выше, дальше по имени.
+// Сессия открыта дважды (в терминале и в Desktop) — дети под строкой Desktop: их
+// запустил Desktop.
+func sessionTree(ss []agent.Session) []agentRow {
+	by := func(a, b agent.Session) int {
+		return cmp.Or(cmp.Compare(a.Rank(), b.Rank()), cmp.Compare(a.Name, b.Name))
+	}
+	slices.SortStableFunc(ss, by)
+	// Родитель для детей: строка сессии Parent, у Desktop — приоритет.
+	host := map[string]int{}
+	for i, s := range ss {
+		if j, ok := host[s.SessionID]; !ok || (s.Route.App == "Desktop" && ss[j].Route.App != "Desktop") {
+			host[s.SessionID] = i
+		}
+	}
+	kids := map[int][]int{}
+	var roots []int
+	for i, s := range ss {
+		if p, ok := host[s.Parent]; ok && s.Parent != "" && p != i {
+			kids[p] = append(kids[p], i)
+		} else {
+			roots = append(roots, i)
+		}
+	}
+	var rows []agentRow
+	done := map[int]bool{}
+	var walk func(i, depth int, last bool)
+	walk = func(i, depth int, last bool) {
+		if done[i] {
+			return // связи по кругу не зацикливают
+		}
+		done[i] = true
+		s := ss[i]
+		rows = append(rows, agentRow{kind: rowSess, acc: s.Account, s: s, depth: depth, last: last})
+		for n, k := range kids[i] {
+			walk(k, depth+1, n == len(kids[i])-1)
+		}
+	}
+	for _, i := range roots {
+		walk(i, 0, false)
+	}
+	for i := range ss { // осиротевшие циклом — тоже в списке
+		if !done[i] {
+			walk(i, 0, false)
+		}
+	}
+	return rows
 }
 
 // agentBest — строка курсора по умолчанию: первая свободная сессия проекта, иначе

@@ -210,3 +210,30 @@ func TestAgentHeaderShowsFullTitle(t *testing.T) {
 		t.Fatalf("title not wrapped:\n%s", strings.Join(box, "\n"))
 	}
 }
+
+// Дочерние сессии Claude Desktop — под родителем, деревом, как в Desktop. Родитель
+// открыт и в терминале (та же сессия) — дети под строкой Desktop.
+func TestAgentDesktopChildrenNested(t *testing.T) {
+	f := newFakeAgents()
+	f.accs = []agent.Account{accMain}
+	orch := sess("orch", "/p/proj", accMain, agent.Herdr, false)
+	orchDesk := desktop(sess("orch", "/p/proj", accMain, agent.Clipboard, false))
+	orchDesk.PID = 2
+	sec := desktop(sess("sec", "/p/proj", accMain, agent.Clipboard, true))
+	sec.Parent = "orch"
+	perf := desktop(sess("perf", "/p/proj/.claude/worktrees/perf", accMain, agent.Clipboard, false))
+	perf.Parent = "orch"
+	f.listing = agent.Listing{Sessions: []agent.Session{sec, orch, perf, orchDesk}}
+	h := agentHarness(t, f)
+	h.keys("a")
+	want := []string{
+		"+ New session",
+		"▸ ● orch Herdr",
+		"● orch Desktop",
+		"├ ● perf Desktop",
+		"└ ◐ sec Desktop",
+	}
+	if got := h.agentList(); !slices.Equal(got, want) {
+		t.Fatalf("list:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}

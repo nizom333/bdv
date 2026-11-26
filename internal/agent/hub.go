@@ -21,6 +21,7 @@ type Hub struct {
 // NewHub читает настройки bdv (битый файл — умолчания и LoadErr).
 func NewHub(getenv func(string) string, home string) *Hub {
 	h := &Hub{Service: &Service{}, path: ConfigPath(getenv, home), home: home, dispDir: DispatchDir(getenv, home)}
+	h.DesktopDir = DesktopDir(getenv, home)
 	h.Reload()
 	return h
 }

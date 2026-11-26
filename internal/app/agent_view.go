@@ -408,9 +408,18 @@ func (m Model) agentRowLine(i, iw int, c agentColumns) string {
 	if r.s.Route.Kind == agent.Background && !sel {
 		base = base.Faint(true)
 	}
-	// Имя занимает всё место до колонок: они прижаты вправо, как «‹ аккаунт ›».
-	nameW := max(4, iw-len(indent)-2-c.right()-padR) // cur — «▸», байт больше ширины
-	segs := []seg{{cur, plain}, {st.mark, st.style}, {fit(card.CleanLine(r.s.Name), nameW), plain}}
+	// Дочерняя сессия Desktop — с линией дерева перед значком.
+	tree := ""
+	if r.depth > 0 {
+		tree = strings.Repeat("  ", r.depth-1) + "├ "
+		if r.last {
+			tree = strings.Repeat("  ", r.depth-1) + "└ "
+		}
+	}
+	// Имя занимает всё место до колонок: они прижаты вправо, как «← аккаунт →».
+	// len(indent), а не len(cur): в «▸» байт больше ширины.
+	nameW := max(4, iw-len(indent)-2-ansi.StringWidth(tree)-c.right()-padR)
+	segs := []seg{{cur, plain}, {tree, faintSt}, {st.mark, st.style}, {fit(card.CleanLine(r.s.Name), nameW), plain}}
 	if c.acc > 0 {
 		acc := m.accName(r.acc)
 		if c.shortAcc {

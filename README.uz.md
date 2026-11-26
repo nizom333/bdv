@@ -164,7 +164,7 @@ Sessiya qatorida ortiqcha soʻz yoʻq: belgi holatni rang bilan koʻrsatadi (yas
 
 - `Herdr`, `tmux`, `iTerm2`: bdv buyruqni sessiyaning kiritish maydoniga yozadi va Enter bosadi. Terminal sessiya jarayonining muhitidan aniqlanadi, hech narsani sozlash shart emas. Agar maydonda allaqachon matn boʻlsa yoki u koʻrinmasa (dialog ochiq), bdv yozmaydi: buyruqni nusxalaydi va sababini aytadi.
 - `background` / `фон`: `Enter` buyruqni nusxalaydi va sessiyani `claude attach` orqali ochadi, `o` shunchaki ochadi.
-- `Desktop`, `Ghostty`, `Terminal`, …: bdv yoza olmaydigan sessiya qayerda ishlayotgani (Claude Desktop va undan ochilgan sessiyalar yoki tmux, Herdr va iTerm2 siz terminal): `Enter` buyruqni nusxalaydi va qayerga qoʻyishni aytadi.
+- `Desktop`, `Ghostty`, `Terminal`, …: bdv yoza olmaydigan sessiya qayerda ishlayotgani (Claude Desktop va undan ochilgan sessiyalar yoki tmux, Herdr va iTerm2 siz terminal): `Enter` buyruqni nusxalaydi va qayerga qoʻyishni aytadi. Claude Desktop boshqa sessiyadan ochgan sessiyalar uning ostida daraxt koʻrinishida (`├`, `└`) turadi, xuddi Desktop dagidek; bu bogʻlanishni bdv Desktop sessiya fayllaridan oʻqiydi (`~/Library/Application Support/Claude/claude-code-sessions/`), chunki `claude agents` uni bermaydi.
 
 Roʻyxatga loyiha papkasi va uning ichki papkalari (worktree, ichki paketlar) kiradi. `c` istalgan qatorda buyruqni nusxalaydi. `o` fon sessiyasini (`claude attach`, orqaga — `Ctrl+Z`) yoki Herdr terminalidagi sessiyani (`hc attach`, orqaga — `Ctrl+\`) toʻgʻridan-toʻgʻri bdv terminalida ochadi. Sichqoncha ham ishlaydi: gʻildirak tanlovni suradi, bosish qatorni tanlaydi, unga ikkinchi bosish yuboradi.
 
