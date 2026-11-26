@@ -80,6 +80,9 @@ func (m Model) View() string {
 	if m.help {
 		return m.helpView()
 	}
+	if m.ag.open {
+		return m.agentView()
+	}
 	return m.mainView()
 }
 

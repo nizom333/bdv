@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"golang.org/x/term"
 
+	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/app"
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/i18n"
@@ -35,6 +36,7 @@ type config struct {
 	Help, Version bool
 	Lang          i18n.Lang // язык интерфейса: определяется в run по окружению
 	Project       string    // имя проекта для верхней строки: определяется в run, см. projectName
+	ProjectDir    string    // корень проекта (папка с .beads): там запускаются сессии Claude Code
 	// InitAllowed — можно предлагать bd init: --db, BEADS_DIR и BEADS_DB не заданы,
 	// база создаётся в текущей папке InitDir. Определяется в run.
 	InitAllowed bool
@@ -134,10 +136,23 @@ func canonPath(p string) string {
 	return filepath.Clean(p)
 }
 
-// projectName — имя папки, в которой лежит .beads. Путь берётся из --db, BEADS_DIR
-// или BEADS_DB: если в нём есть компонент .beads, имя — папка перед ним, иначе
-// родитель пути. Без них .beads ищется от cwd вверх. Не определилось — "".
+// projectName — имя папки, в которой лежит .beads (projectDir). Не определилось — "".
 func projectName(c config, getenv func(string) string, cwd string) string {
+	dir := projectDir(c, getenv, cwd)
+	if dir == "" {
+		return ""
+	}
+	name := filepath.Base(dir)
+	if name == string(filepath.Separator) || name == "." {
+		return ""
+	}
+	return name
+}
+
+// projectDir — папка, в которой лежит .beads. Путь берётся из --db, BEADS_DIR
+// или BEADS_DB: если в нём есть компонент .beads, папка — перед ним, иначе
+// родитель пути. Без них .beads ищется от cwd вверх. Не определилось — "".
+func projectDir(c config, getenv func(string) string, cwd string) string {
 	p := c.DB
 	for _, k := range []string{"BEADS_DIR", "BEADS_DB"} {
 		if p == "" {
@@ -149,7 +164,7 @@ func projectName(c config, getenv func(string) string, cwd string) string {
 		if !ok {
 			return ""
 		}
-		// Имя — по пути пользователя, как после bd init (папка InitDir = cwd).
+		// Путь пользователя, как после bd init (папка InitDir = cwd).
 		p = userBeads(found, cwd)
 	}
 	if !filepath.IsAbs(p) {
@@ -166,11 +181,7 @@ func projectName(c config, getenv func(string) string, cwd string) string {
 			break
 		}
 	}
-	name := filepath.Base(dir)
-	if name == string(filepath.Separator) || name == "." {
-		return ""
-	}
-	return name
+	return dir
 }
 
 // noBeadsError — .beads не найден от cwd вверх (а --db, BEADS_DIR и BEADS_DB пусты).
@@ -258,6 +269,7 @@ func run(args []string, getenv func(string) string, lookPath func(string) (strin
 		c.StartNoDB = true
 	}
 	c.Project = projectName(c, getenv, cwd)
+	c.ProjectDir = projectDir(c, getenv, cwd)
 	if err := start(c); err != nil {
 		fmt.Fprintf(stderr, "bdv: %v\n", err)
 		return 1
@@ -289,6 +301,7 @@ func appOptions(c config, src app.Source, style string) app.Options {
 		InitAllowed:   c.InitAllowed,
 		InitDir:       c.InitDir,
 		StartNoDB:     c.StartNoDB,
+		ProjectDir:    c.ProjectDir,
 	}
 }
 
@@ -299,7 +312,14 @@ func startTUI(c config) error {
 	tty := term.IsTerminal(int(os.Stdout.Fd()))
 	style := markdownStyle(tty, tty && lipgloss.HasDarkBackground())
 	src := bd.NewClient("bd", c.DB)
-	m := app.New(appOptions(c, src, style))
+	o := appOptions(c, src, style)
+	if agent.Available() {
+		if home, err := os.UserHomeDir(); err == nil {
+			o.Agents = agent.NewHub(os.Getenv, home)
+			o.Home = home
+		}
+	}
+	m := app.New(o)
 	final, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 	// Корневой контекст отменяется всегда: при выходе по сигналу quit не вызывался.
 	// Функция отмены общая у всех копий модели, поэтому без итоговой модели (ошибка

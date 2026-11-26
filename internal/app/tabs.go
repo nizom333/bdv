@@ -515,6 +515,10 @@ func (m Model) hints() []string {
 	right := m.t.SearchHint + " · " + m.t.HelpHint
 	if m.selectedIssue() != nil {
 		right = m.t.SearchHint + " · " + m.t.CommentHint + " · " + m.t.HelpHint
+		if m.o.Agents != nil {
+			// Без claude клавиша a только скажет, что его нет: подсказка не нужна.
+			right = m.t.SearchHint + " · " + m.t.CommentHint + " · " + m.t.AgentHint + " · " + m.t.HelpHint
+		}
 	}
 	return []string{tabs + right, right, m.t.HelpHint}
 }

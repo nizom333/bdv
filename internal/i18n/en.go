@@ -75,6 +75,50 @@ var en = &Catalog{
 	CommentFailedFmt:  "comment not added: %s",
 	CommentTimeoutFmt: "%s; may have been saved — check comments before resending",
 
+	AgentHint:            "a agent",
+	AgentTitleFmt:        "Send %s",
+	AgentCommand:         "Command:",
+	AgentTemplate:        "Template:",
+	AgentEdit:            "e edit",
+	AgentPlaceholders:    "{id} {short} {title}",
+	AgentNewSession:      "+ New session",
+	AgentMainAccount:     "main",
+	AgentThisProjectFmt:  "This project (%s)",
+	AgentOthers:          "Other sessions",
+	AgentOpenSessions:    "Open sessions",
+	AgentIdle:            "free",
+	AgentBusy:            "busy",
+	AgentBackground:      "background",
+	AgentLoading:         "looking for sessions…",
+	AgentNoSessions:      "no open sessions",
+	AgentKeys:            "↑↓ select · Enter send · o open · e command · r refresh · Esc close",
+	AgentEditKeys:        "Enter this time · Ctrl+S save as default · Esc cancel",
+	AgentNewHintFmt:      "Enter starts claude --bg in %s",
+	AgentSessHintFmt:     "Enter types the command into the session · %s",
+	AgentBusyHint:        "busy: the command will wait in its queue",
+	AgentClipHint:        "this terminal can't be typed into: Enter copies the command",
+	AgentBgHint:          "background: Enter copies the command and opens the session — paste it there",
+	AgentViaClipboard:    "clipboard",
+	AgentViaOpen:         "o open",
+	AgentSending:         "sending…",
+	AgentLaunching:       "starting…",
+	AgentSentFmt:         "✓ %s → %s (%s)",
+	AgentCopiedFmt:       "⧉ %s copied · paste into %s",
+	AgentWhyDraft:        "its input has text",
+	AgentWhyNoPrompt:     "its input is not visible",
+	AgentNoEnterFmt:      "%s typed into %s — press Enter there",
+	AgentNotConfirmedFmt: "Herdr did not confirm sending to %s — check the session",
+	AgentSendFailedFmt:   "not sent: %s",
+	AgentLaunchedFmt:     "✓ new session %s (%s) · o open",
+	AgentLaunchFailedFmt: "session not started: %s",
+	AgentAttachFailedFmt: "session not opened: %s",
+	AgentPastedHint:      "the command is in the clipboard",
+	AgentUnavailable:     "claude is not in PATH",
+	AgentPickTask:        "select a task",
+	AgentOpenOnlyBg:      "only background sessions open from here",
+	AgentConfigFailedFmt: "bdv settings: %s",
+	AgentSavedTemplate:   "template saved",
+
 	TimedOutFmt: "bd did not respond in %s s",
 	DecimalSep:  ".",
 
@@ -203,13 +247,13 @@ var en = &Catalog{
 		}},
 		{"Search", []HelpKey{
 			{"/", "open, filters as you type"},
-			{"Enter", "pin"},
-			{"Esc", "clear"},
+			{"Enter / Esc", "pin / clear"},
 		}},
-		{"Comment", []HelpKey{
+		{"Comment · agent", []HelpKey{
 			{"m", "write a comment"},
 			{"Ctrl+S", "send"},
 			{"Esc", "close, keep draft"},
+			{"a / A", "agent: pick / new"},
 		}},
 		{"No database", []HelpKey{
 			{"i", "bd init, then y"},
@@ -254,6 +298,7 @@ Comment:     m write · Ctrl+S send · Esc close, draft kept
 Global:      Tab focus · r refresh · c closed · e events · p groups · R ready only (no open blockers) · ? help · q/Ctrl+C quit
 Tabs:        [ ] switch Tasks · Specs · Decisions · Memory · Formulas · r in Memory and Formulas reloads the tab
              c and / work in Specs and Decisions; R, p and e only in Tasks; 1-9 in a spec card open the ticket in Tasks
+Agent:       a Claude Code sessions: Enter send · o open background · e command · A new session at once
 Copy:        y copy ID · Y title · D description · M card as markdown
 Mouse:       wheel moves cursor or scrolls · S mouse capture on/off
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)

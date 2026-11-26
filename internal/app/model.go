@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"time"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -68,6 +69,15 @@ type Options struct {
 	InitTimeout time.Duration // 0 → 120s: предел на bd init
 	// StartNoDB — main не нашёл .beads: старт сразу на экране без базы, без первого bd list.
 	StartNoDB bool
+	// Agents — сессии Claude Code для клавиш a и A; nil — claude не найден.
+	Agents Agents
+	// Exec отдаёт терминал внешней программе (claude attach); nil → tea.ExecProcess.
+	Exec func(*exec.Cmd, tea.ExecCallback) tea.Cmd
+	// Home — домашняя папка: пути в окне агента сокращаются до ~; "" — не сокращать.
+	Home string
+	// ProjectDir — корень проекта (папка с .beads): там запускаются новые сессии;
+	// "" — InitDir.
+	ProjectDir string
 	// Term — куда писать сырые последовательности терминала, которых нет в командах
 	// Bubble Tea v1 (alternate scroll, DECSET 1007); nil → os.Stdout.
 	Term io.Writer
@@ -218,6 +228,10 @@ type Model struct {
 	// Экран настроек bd (settings.go).
 	set settingsState
 
+	// Окно отправки задачи в сессию Claude Code (agent.go).
+	ag   agentState
+	last *lastLaunch // последняя запущенная фоновая сессия: o открывает её
+
 	// Вкладки (tabs.go). Поля дерева выше (rows, cursor, offset, selected, opts.Query,
 	// preSearch) принадлежат активной вкладке; состояние остальных лежит в views.
 	tab   tab
@@ -238,6 +252,9 @@ func New(o Options) Model {
 	}
 	if o.Copy == nil {
 		o.Copy = clip.Copy
+	}
+	if o.Exec == nil {
+		o.Exec = tea.ExecProcess
 	}
 	if o.Term == nil {
 		o.Term = os.Stdout
@@ -325,6 +342,14 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onComments(msg)
 	case addCommentMsg:
 		return m.onAddComment(msg)
+	case agentListMsg:
+		return m.onAgentList(msg)
+	case agentSentMsg:
+		return m.onAgentSent(msg)
+	case agentLaunchedMsg:
+		return m.onAgentLaunched(msg)
+	case agentAttachedMsg:
+		return m.onAgentAttached(msg)
 	case initMsg:
 		return m.onInit(msg)
 	case settingsMsg:

@@ -140,6 +140,51 @@ type Catalog struct {
 	// Таймаут отправки: текст таймаута и предупреждение, что bd мог успеть записать.
 	CommentTimeoutFmt string
 
+	// Отправка задачи в сессию Claude Code (клавиши a и A).
+	AgentHint            string // подсказка клавиши a справа в статус-строке
+	AgentTitleFmt        string // заголовок окна: id задачи
+	AgentCommand         string // подпись строки команды
+	AgentTemplate        string // подпись строки шаблона при правке
+	AgentEdit            string // подсказка e справа от команды
+	AgentPlaceholders    string // подсказка справа от шаблона при правке
+	AgentNewSession      string // строка «новая сессия»
+	AgentMainAccount     string // имя основного аккаунта без имени из настроек
+	AgentThisProjectFmt  string // секция сессий в папке проекта: имя проекта
+	AgentOthers          string // секция остальных сессий
+	AgentOpenSessions    string // секция сессий, когда в проекте их нет
+	AgentIdle            string
+	AgentBusy            string
+	AgentBackground      string
+	AgentLoading         string // список ещё собирается
+	AgentNoSessions      string // открытых сессий нет
+	AgentKeys            string // клавиши окна
+	AgentEditKeys        string // клавиши правки шаблона
+	AgentNewHintFmt      string // что сделает Enter на «новая сессия»: папка
+	AgentSessHintFmt     string // Enter на сессии: папка сессии
+	AgentBusyHint        string
+	AgentClipHint        string
+	AgentBgHint          string
+	AgentViaClipboard    string // колонка доставки: буфер
+	AgentViaOpen         string // колонка доставки фоновой: o открыть
+	AgentSending         string
+	AgentLaunching       string
+	AgentSentFmt         string // команда, сессия, способ
+	AgentCopiedFmt       string // команда, сессия
+	AgentWhyDraft        string // почему скопировано: черновик
+	AgentWhyNoPrompt     string // почему скопировано: поле ввода не видно
+	AgentNoEnterFmt      string // команда вписана, Enter не нажался: команда, сессия
+	AgentNotConfirmedFmt string // Herdr не ответил: сессия
+	AgentSendFailedFmt   string
+	AgentLaunchedFmt     string // имя сессии, аккаунт
+	AgentLaunchFailedFmt string
+	AgentAttachFailedFmt string
+	AgentPastedHint      string // после attach фоновой: команда была в буфере
+	AgentUnavailable     string // claude нет в PATH
+	AgentPickTask        string // a без выбранной задачи
+	AgentOpenOnlyBg      string // o на интерактивной сессии
+	AgentConfigFailedFmt string // ошибка файла настроек bdv
+	AgentSavedTemplate   string // шаблон сохранён по умолчанию
+
 	// Ошибки bd.
 	TimedOutFmt string // секунды строкой с DecimalSep
 	DecimalSep  string
@@ -448,3 +493,58 @@ func (c *Catalog) ErrExtraArg(a string) string { return fmt.Sprintf(c.ErrExtraAr
 
 // ErrNoBeads — каталог .beads не найден от dir вверх.
 func (c *Catalog) ErrNoBeads(dir string) string { return fmt.Sprintf(c.ErrNoBeadsFmt, dir) }
+
+// AgentTitle — заголовок окна отправки задачи id.
+func (c *Catalog) AgentTitle(id string) string { return fmt.Sprintf(c.AgentTitleFmt, id) }
+
+// AgentThisProject — секция сессий в папке проекта.
+func (c *Catalog) AgentThisProject(p string) string { return fmt.Sprintf(c.AgentThisProjectFmt, p) }
+
+// AgentNewHint — Enter на «новая сессия»: в какой папке запустится claude --bg.
+func (c *Catalog) AgentNewHint(dir string) string { return fmt.Sprintf(c.AgentNewHintFmt, dir) }
+
+// AgentSessHint — Enter на сессии: её папка.
+func (c *Catalog) AgentSessHint(dir string) string { return fmt.Sprintf(c.AgentSessHintFmt, dir) }
+
+// AgentSent — команда вписана в сессию.
+func (c *Catalog) AgentSent(cmd, sess, via string) string {
+	return fmt.Sprintf(c.AgentSentFmt, cmd, sess, via)
+}
+
+// AgentCopied — команда скопирована для сессии.
+func (c *Catalog) AgentCopied(cmd, sess string) string {
+	return fmt.Sprintf(c.AgentCopiedFmt, cmd, sess)
+}
+
+// AgentNoEnter — команда вписана в сессию, но Enter не нажался.
+func (c *Catalog) AgentNoEnter(cmd, sess string) string {
+	return fmt.Sprintf(c.AgentNoEnterFmt, cmd, sess)
+}
+
+// AgentNotConfirmed — Herdr не подтвердил отправку в сессию.
+func (c *Catalog) AgentNotConfirmed(sess string) string {
+	return fmt.Sprintf(c.AgentNotConfirmedFmt, sess)
+}
+
+// AgentSendFailed — отправка не удалась.
+func (c *Catalog) AgentSendFailed(msg string) string { return fmt.Sprintf(c.AgentSendFailedFmt, msg) }
+
+// AgentLaunched — запущена фоновая сессия.
+func (c *Catalog) AgentLaunched(name, acc string) string {
+	return fmt.Sprintf(c.AgentLaunchedFmt, name, acc)
+}
+
+// AgentLaunchFailed — claude --bg не запустил сессию.
+func (c *Catalog) AgentLaunchFailed(msg string) string {
+	return fmt.Sprintf(c.AgentLaunchFailedFmt, msg)
+}
+
+// AgentAttachFailed — claude attach не открыл сессию.
+func (c *Catalog) AgentAttachFailed(msg string) string {
+	return fmt.Sprintf(c.AgentAttachFailedFmt, msg)
+}
+
+// AgentConfigFailed — файл настроек bdv не прочитан или не записан.
+func (c *Catalog) AgentConfigFailed(msg string) string {
+	return fmt.Sprintf(c.AgentConfigFailedFmt, msg)
+}

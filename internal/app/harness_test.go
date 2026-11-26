@@ -226,7 +226,7 @@ var namedKeys = map[string]tea.KeyType{
 	"down": tea.KeyDown, "up": tea.KeyUp, "left": tea.KeyLeft, "right": tea.KeyRight,
 	"enter": tea.KeyEnter, "tab": tea.KeyTab, "esc": tea.KeyEsc,
 	"pgdown": tea.KeyPgDown, "pgup": tea.KeyPgUp, "ctrl+c": tea.KeyCtrlC, "backspace": tea.KeyBackspace,
-	"ctrl+s": tea.KeyCtrlS,
+	"ctrl+s": tea.KeyCtrlS, "ctrl+u": tea.KeyCtrlU,
 }
 
 func (h *harness) keys(ks ...string) {

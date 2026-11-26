@@ -75,6 +75,50 @@ var ru = &Catalog{
 	CommentFailedFmt:  "комментарий не добавлен: %s",
 	CommentTimeoutFmt: "%s; возможно, сохранён — проверьте комментарии перед повторной отправкой",
 
+	AgentHint:            "a агент",
+	AgentTitleFmt:        "Отправить %s",
+	AgentCommand:         "Команда:",
+	AgentTemplate:        "Шаблон:",
+	AgentEdit:            "e изменить",
+	AgentPlaceholders:    "{id} {short} {title}",
+	AgentNewSession:      "+ Новая сессия",
+	AgentMainAccount:     "основной",
+	AgentThisProjectFmt:  "Этот проект (%s)",
+	AgentOthers:          "Другие",
+	AgentOpenSessions:    "Открытые сессии",
+	AgentIdle:            "свободна",
+	AgentBusy:            "занята",
+	AgentBackground:      "фон",
+	AgentLoading:         "ищу сессии…",
+	AgentNoSessions:      "открытых сессий нет",
+	AgentKeys:            "↑↓ выбор · Enter отправить · o открыть · e команда · r обновить · Esc закрыть",
+	AgentEditKeys:        "Enter на этот раз · Ctrl+S сохранить по умолчанию · Esc отмена",
+	AgentNewHintFmt:      "Enter запустит claude --bg в %s",
+	AgentSessHintFmt:     "Enter впишет команду в сессию · %s",
+	AgentBusyHint:        "занята: команда встанет в очередь",
+	AgentClipHint:        "в этот терминал не вписать: Enter скопирует команду",
+	AgentBgHint:          "фоновая: Enter скопирует команду и откроет сессию — вставьте её там",
+	AgentViaClipboard:    "буфер",
+	AgentViaOpen:         "o открыть",
+	AgentSending:         "отправляю…",
+	AgentLaunching:       "запускаю…",
+	AgentSentFmt:         "✓ %s → %s (%s)",
+	AgentCopiedFmt:       "⧉ %s скопирована · вставьте в %s",
+	AgentWhyDraft:        "в её поле ввода есть текст",
+	AgentWhyNoPrompt:     "поле ввода не видно",
+	AgentNoEnterFmt:      "%s вписана в %s — нажмите там Enter",
+	AgentNotConfirmedFmt: "Herdr не подтвердил отправку в %s — проверьте сессию",
+	AgentSendFailedFmt:   "не отправлено: %s",
+	AgentLaunchedFmt:     "✓ новая сессия %s (%s) · o открыть",
+	AgentLaunchFailedFmt: "сессия не запущена: %s",
+	AgentAttachFailedFmt: "сессия не открылась: %s",
+	AgentPastedHint:      "команда в буфере обмена",
+	AgentUnavailable:     "claude не найден в PATH",
+	AgentPickTask:        "выберите задачу",
+	AgentOpenOnlyBg:      "отсюда открываются только фоновые сессии",
+	AgentConfigFailedFmt: "настройки bdv: %s",
+	AgentSavedTemplate:   "шаблон сохранён",
+
 	TimedOutFmt: "bd не ответил за %s с",
 	DecimalSep:  ",",
 
@@ -204,13 +248,13 @@ var ru = &Catalog{
 		}},
 		{"Поиск", []HelpKey{
 			{"/", "открыть, фильтр сразу"},
-			{"Enter", "закрепить"},
-			{"Esc", "сбросить"},
+			{"Enter / Esc", "закрепить / сбросить"},
 		}},
-		{"Комментарий", []HelpKey{
+		{"Комментарий · агент", []HelpKey{
 			{"m", "написать комментарий"},
 			{"Ctrl+S", "отправить"},
 			{"Esc", "закрыть, черновик цел"},
+			{"a / A", "агент: окно / сразу"},
 		}},
 		{"Нет базы", []HelpKey{
 			{"i", "bd init, затем y"},
@@ -255,6 +299,7 @@ var ru = &Catalog{
 Глобально:  Tab фокус · r обновить · c закрытые · e события · p группы · R только готовые (без открытых блокеров) · ? справка · q/Ctrl+C выход
 Вкладки:    [ ] переключают Задачи · Спеки · Решения · Память · Формулы · r в Памяти и Формулах перечитывает вкладку
             c и / работают в Спеках и Решениях; R, p и e — только в Задачах; 1-9 в карточке спеки открывают тикет в Задачах
+Агент:      a окно сессий Claude Code: Enter отправить · o открыть фоновую · e команда · A сразу новая сессия
 Копирование: y копировать ID · Y заголовок · D описание · M карточку как markdown
 Мышь:       колесо — курсор или прокрутка · S перехват мыши вкл/выкл
             выделить текст: Shift+мышь (Ghostty, iTerm2), Fn+мышь (Terminal.app)

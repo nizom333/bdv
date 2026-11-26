@@ -24,6 +24,13 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		// Экран настроек забирает все клавиши: клавиши дерева не действуют.
 		return m.settingsKey(msg)
 	}
+	if m.ag.open {
+		// Окно отправки агенту забирает все клавиши, кроме Ctrl+C.
+		if msg.String() == "ctrl+c" {
+			return m.quit()
+		}
+		return m.agentKey(msg)
+	}
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !m.typing {
 		if msg.Paste {
 			// Вставленный текст вне ввода — не команды.
@@ -76,6 +83,14 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.toggleMouse()
 	case "m":
 		return m.openComment()
+	case "a":
+		return m.openAgent()
+	case "A":
+		return m.quickLaunch()
+	case "o":
+		if cmd, ok := m.openLaunched(); ok {
+			return cmd
+		}
 	case ",":
 		return m.openSettings()
 	case "c":
@@ -308,7 +323,7 @@ func (m *Model) detailKey(k string) {
 // При открытом поле комментария, экране настроек и выключенном перехвате (S) мышь ничего не делает:
 // события, пришедшие до того, как терминал выключил режим, отбрасываются.
 func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
-	if m.mouseOff || m.forest == nil || m.help || m.commenting || m.set.open || msg.Action != tea.MouseActionPress {
+	if m.mouseOff || m.forest == nil || m.help || m.commenting || m.set.open || m.ag.open || msg.Action != tea.MouseActionPress {
 		return nil
 	}
 	var d int
