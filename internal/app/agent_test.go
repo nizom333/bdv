@@ -42,8 +42,14 @@ func (f *fakeAgents) Record(d agent.Dispatch) error {
 	f.records = append(f.records, d)
 	return nil
 }
-func (f *fakeAgents) Dispatched(project, issue string) (agent.Dispatch, bool) {
-	return agent.FindDispatch(f.records, project, issue)
+func (f *fakeAgents) Dispatches(project string) []agent.Dispatch {
+	var out []agent.Dispatch
+	for _, d := range f.records {
+		if d.Project == project {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 var (
@@ -131,6 +137,7 @@ func newFakeAgents() *fakeAgents {
 			sess("proj-free", "/p/proj/sub", accMain, agent.Herdr, false),
 			sess("proj-bg", "/p/proj", accMain, agent.Background, false),
 			sess("ghost", "/p/proj", accOffice, agent.Clipboard, false),
+			sess("rh-free", "/p/proj", accOffice, agent.Herdr, false),
 		}},
 		launched: agent.Launched{ID: "d85d", Name: "ep.1"},
 	}
@@ -160,7 +167,7 @@ func (h *harness) agentBox() []string {
 	for y, l := range ls {
 		pl := []rune(ansi.Strip(l))
 		x0 := slices.Index(pl, '╭')
-		if x0 < 0 || !strings.Contains(string(pl[x0:]), "Send ") {
+		if x0 < 0 || !strings.Contains(string(pl[x0:]), "Claude Code") {
 			continue
 		}
 		x1 := x0 + slices.Index(pl[x0:], '╮')
@@ -178,14 +185,20 @@ func (h *harness) agentBox() []string {
 	return nil
 }
 
-// agentList — строки списка окна: после строки команды и пустой, до пустой.
+// agentList — строки списка окна: между разделителем «Sessions» и следующим.
 func (h *harness) agentList() []string {
 	var out []string
-	for _, l := range h.agentBox()[2:] {
-		if strings.TrimSpace(l) == "" {
-			break
+	in := false
+	for _, l := range h.agentBox() {
+		sep := strings.HasPrefix(l, "─")
+		switch {
+		case sep && strings.Contains(l, "Sessions"):
+			in = true
+		case sep && in:
+			return out
+		case in:
+			out = append(out, strings.Join(strings.Fields(l), " "))
 		}
-		out = append(out, strings.Join(strings.Fields(l), " "))
 	}
 	return out
 }
@@ -194,40 +207,31 @@ func TestAgentWindowListsSessions(t *testing.T) {
 	h := agentHarness(t, newFakeAgents())
 	h.wantStatus("m comment · a agent · ? help")
 	h.keys("a")
-	h.wantView("Send ep.1", "Command: /implement ep.1", "e edit")
+	h.wantView("Claude Code", "Карточка Записи", "❯ /implement ep.1", "─ Command", "─ Sessions")
+	// Только сессии этого проекта, куда можно вписать (и фоновые); аккаунт —
+	// колонкой, раз сессии разных аккаунтов; состояние — значком.
 	want := []string{
-		"New session main",
-		"New session office",
-		"── This project (proj) ──",
-		"▸ ● proj-free main free → Herdr",
-		"● ghost office free ⧉ copy only",
-		"◐ proj-busy main busy → tmux",
-		"○ proj-bg main background o open",
-		"── Other sessions ──",
-		"● other-free main free → Herdr",
+		"+ New session ← main →",
+		"▸ ● proj-free main Herdr",
+		"● rh-free office Herdr",
+		"◐ proj-busy main tmux",
+		"○ proj-bg main background",
 	}
-	got := h.agentList()
-	for i := range got {
-		// Хвост линии заголовка секции — сколько влезет «─».
-		if strings.HasPrefix(got[i], "──") {
-			got[i] = strings.TrimRight(got[i], "─") + "──"
-		}
-		got[i] = strings.TrimPrefix(got[i], "+ ")
-	}
-	if !slices.Equal(got, want) {
+	if got := h.agentList(); !slices.Equal(got, want) {
 		t.Fatalf("list:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	// Подсказка: что сделает Enter на свободной сессии.
-	h.wantView("Enter types · o opens it here, Ctrl+\\ back · /p/proj/sub")
+	h.wantNoView("other-free", "ghost")
+	// Подсказка: состояние словом и что сделает Enter.
+	h.wantView("free · Enter types · o opens it here, Ctrl+\\ back")
 }
 
 func TestAgentKeysStayInWindow(t *testing.T) {
 	h := agentHarness(t, newFakeAgents())
 	h.keys("a", "k", "k", "k")
 	h.wantSelected("ep.1") // дерево не двигалось
-	h.wantView("Enter starts claude --bg in /p/proj")
+	h.wantView("new background session in /p/proj")
 	h.keys("esc")
-	h.wantNoView("Send ep.1")
+	h.wantNoView("Claude Code")
 	h.keys("j")
 	h.wantSelected("bl") // закрытая ep.2 скрыта
 }
@@ -239,7 +243,7 @@ func TestAgentSendToSession(t *testing.T) {
 	if !slices.Equal(f.sent, []string{"proj-free: /implement ep.1"}) {
 		t.Fatalf("sent = %v", f.sent)
 	}
-	h.wantNoView("Send ep.1")
+	h.wantNoView("Claude Code")
 	h.wantStatus("✓ /implement ep.1 → proj-free (Herdr)")
 	if len(h.copied) != 0 {
 		t.Fatalf("copied = %v", h.copied)
@@ -271,8 +275,10 @@ func TestAgentNotConfirmedDoesNotCopy(t *testing.T) {
 func TestAgentLaunchNewSession(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
-	// Вторая строка — новая сессия office.
-	h.keys("a", "g", "j", "enter")
+	// «Новая сессия», аккаунт стрелкой — office.
+	h.keys("a", "g", "right")
+	h.wantView("← office →")
+	h.keys("enter")
 	if !slices.Equal(f.launches, []string{"/h/.claude-office|/p/proj|ep.1|/implement ep.1"}) {
 		t.Fatalf("launches = %v", f.launches)
 	}
@@ -303,7 +309,7 @@ func TestAgentQuickLaunch(t *testing.T) {
 	h := agentHarness(t, f)
 	// Аккаунт ещё не выбирался — A открывает окно.
 	h.keys("A")
-	h.wantView("Send ep.1")
+	h.wantView("Claude Code")
 	if len(f.launches) != 0 {
 		t.Fatal("A without a remembered account must not launch")
 	}
@@ -326,11 +332,11 @@ func TestAgentEditTemplate(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	h.keys("a", "e")
-	h.wantView("Template: /implement {id}", "{id} {short} {title}")
+	h.wantView("❯ /implement {id}", "{id} {short} {title}")
 	h.keys("ctrl+u")
 	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/go {id} now"), Paste: true})
 	h.keys("enter")
-	h.wantView("Command: /go ep.1 now")
+	h.wantView("❯ /go ep.1 now")
 	if len(f.saved) != 0 {
 		t.Fatal("Enter must not save the template")
 	}
@@ -349,7 +355,7 @@ func TestAgentBackgroundEnterCopiesAndOpens(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	h.keys("a", "j", "j", "j")
-	h.wantView("background: Enter copies the command and opens the session")
+	h.wantView("background · Enter copies and opens it (paste the command)")
 	h.keys("enter")
 	if !slices.Equal(h.copied, []string{"/implement ep.1"}) || !slices.Equal(f.opened, []string{"/h/.claude|claude attach bg-proj-bg"}) {
 		t.Fatalf("copied = %v, attached = %v", h.copied, f.opened)
@@ -366,11 +372,11 @@ func TestAgentOpenSessions(t *testing.T) {
 	if !slices.Equal(f.opened, []string{"/h/.claude|hc attach x"}) {
 		t.Fatalf("attached = %v", f.opened)
 	}
-	h.wantNoView("Send ep.1")
+	h.wantNoView("Claude Code")
 	h.keys("a", "j", "j")
-	h.wantView("◐ proj-busy")
+	h.wantView("▸ ◐ proj-busy")
 	h.keys("o")
-	h.wantView("only background and Herdr sessions open from here")
+	h.wantView("o opens only background and Herdr sessions")
 	if len(f.opened) != 1 {
 		t.Fatalf("tmux session must not be opened: %v", f.opened)
 	}
@@ -382,9 +388,9 @@ func TestAgentAccountError(t *testing.T) {
 	h := agentHarness(t, f)
 	h.keys("a")
 	h.wantView("⚠ office: not logged in")
-	// Ошибка — сразу под строками «новая сессия», а не в конце длинного списка.
-	if got := h.agentList()[2]; got != "⚠ office: not logged in" {
-		t.Fatalf("row 3 = %q", got)
+	// Ошибка — сразу под «Новая сессия», а не в конце длинного списка.
+	if got := h.agentList()[1]; got != "⚠ office: not logged in" {
+		t.Fatalf("row 2 = %q", got)
 	}
 }
 
@@ -403,14 +409,14 @@ func TestAgentNeedsTaskAndClaude(t *testing.T) {
 	h := agentHarness(t, newFakeAgents())
 	h.keys("k") // эпик ep — тоже задача; заголовков групп нет в плоском режиме
 	h.keys("a")
-	h.wantView("Send ep")
+	h.wantView("Claude Code", "Команды и таблица", "❯ /implement-spec ep")
 	h.keys("esc")
 
 	h2 := newFlatHarness(t, fixtureMain)
 	h2.wantNoStatus("a agent")
 	h2.keys("a")
 	h2.wantStatus("claude is not in PATH")
-	h2.wantNoView("Send ep")
+	h2.wantNoView("Claude Code")
 }
 
 func TestAgentNarrowFits(t *testing.T) {
@@ -423,12 +429,12 @@ func TestAgentNarrowFits(t *testing.T) {
 				t.Fatalf("width %d: line %d is %d wide: %q", w, i, got, ansi.Strip(l))
 			}
 		}
-		h.wantView("Send ep.1", "proj-free")
+		h.wantView("Claude Code", "proj-free")
 	}
-	// Узко колонки сокращаются: доставка — значком, аккаунт — тремя буквами.
+	// Узко колонки сокращаются: доставка — буквой, а не переносится.
 	h.send(tea.WindowSizeMsg{Width: 40, Height: 24})
-	h.wantView("→H", "rah")
-	h.wantNoView("→ Herdr")
+	h.wantView("proj-free", "office")
+	h.wantNoView("Herdr")
 }
 
 func TestAgentUnsafeTemplateIsRefused(t *testing.T) {
@@ -481,14 +487,14 @@ func TestAgentQuickLaunchWithBrokenConfigOpensWindow(t *testing.T) {
 	if len(f.launches) != 0 {
 		t.Fatalf("launched with unreadable settings: %v", f.launches)
 	}
-	h.wantView("Send ep.1", "bdv settings: /h/.config/bdv/config.json: invalid character")
+	h.wantView("Claude Code", "bdv settings: /h/.config/bdv/config.json: invalid character")
 }
 
 func TestAgentSettingsTemplate(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	h.keys("a", "s")
-	h.wantView("Agent settings", "saved at once to /h/.config/bdv/config.json", "Default command", "/implement {id}", "Accounts")
+	h.wantView("Agent settings", "saved at once to /h/.config/bdv/config.json", "Commands", "default", "/implement {id}", "Accounts")
 	h.keys("enter", "ctrl+u")
 	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/go {short}"), Paste: true})
 	h.keys("enter")
@@ -498,7 +504,7 @@ func TestAgentSettingsTemplate(t *testing.T) {
 	h.wantView("saved")
 	// Назад к сессиям: команда уже по новому шаблону.
 	h.keys("esc")
-	h.wantView("Command: /go ep.1")
+	h.wantView("❯ /go ep.1")
 }
 
 func TestAgentSettingsRenameAndHide(t *testing.T) {
@@ -508,7 +514,7 @@ func TestAgentSettingsRenameAndHide(t *testing.T) {
 	h.keys("a", "s", "j", "j", "j")
 	h.wantView("office", "shown", "/h/.claude-office")
 	h.keys("enter")
-	h.wantView("Name: office")
+	h.wantView("new name · empty — the folder name")
 	h.keys("ctrl+u")
 	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("offc"), Paste: true})
 	h.keys("enter")
@@ -522,7 +528,7 @@ func TestAgentSettingsRenameAndHide(t *testing.T) {
 	if f.lists <= lists+1 {
 		t.Fatal("closing settings must rebuild the session list")
 	}
-	h.wantView("Send ep.1")
+	h.wantView("Claude Code")
 	for _, l := range h.agentList() {
 		if strings.HasPrefix(l, "+ New session offc") || strings.HasPrefix(l, "+ New session office") {
 			t.Fatalf("hidden account still offered: %q", l)
@@ -546,19 +552,19 @@ func TestAgentMouse(t *testing.T) {
 	h := agentHarness(t, f)
 	h.keys("a")
 	// Клик выбирает строку, второй клик по ней — отправка.
-	h.clickOn("other-free")
-	h.wantView("▸ ● other-free")
+	h.clickOn("rh-free")
+	h.wantView("▸ ● rh-free")
 	if len(f.sent) != 0 {
 		t.Fatal("first click must only select")
 	}
-	h.clickOn("other-free")
-	if !slices.Equal(f.sent, []string{"other-free: /implement ep.1"}) {
+	h.clickOn("rh-free")
+	if !slices.Equal(f.sent, []string{"rh-free: /implement ep.1"}) {
 		t.Fatalf("sent = %v", f.sent)
 	}
 	// Колесо двигает выбор, а не дерево под окном.
 	h.keys("a")
 	h.send(tea.MouseMsg{X: 60, Y: 20, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
-	h.wantView("▸ ● ghost")
+	h.wantView("▸ ● rh-free")
 	h.wantSelected("ep.1")
 }
 
@@ -587,9 +593,9 @@ func TestAgentFirstClickNeverSends(t *testing.T) {
 	}
 	// Клавиши сбрасывают «первый клик»: после j клик по строке снова только выбирает.
 	h.keys("a")
-	h.clickOn("ghost")
+	h.clickOn("rh-free")
 	h.keys("k")
-	h.clickOn("ghost")
+	h.clickOn("rh-free")
 	if len(f.sent) != 1 {
 		t.Fatalf("click after a key move sent: %v", f.sent)
 	}
@@ -619,7 +625,7 @@ func TestAgentSettingsScroll(t *testing.T) {
 	h.wantView("acc19")
 	h.wantFits(100, 20, "настройки агента")
 	h.keys("g")
-	h.wantView("Default command")
+	h.wantView("default")
 }
 
 func TestAgentKeysLineHasRefresh(t *testing.T) {
@@ -666,8 +672,9 @@ func TestAgentNarrowKeepsAccountsDistinct(t *testing.T) {
 	f.listing.Sessions = append(f.listing.Sessions, sess("r2", "/p/proj", f.accs[2], agent.Herdr, false))
 	h := agentHarness(t, f)
 	h.keys("a")
-	h.send(tea.WindowSizeMsg{Width: 40, Height: 24})
-	h.wantView("→H")
+	// Узко аккаунт пришлось бы сократить до «rah» у обоих — колонка уходит целиком.
+	h.send(tea.WindowSizeMsg{Width: 26, Height: 24})
+	h.wantView("proj-free")
 	h.wantNoView("rah ")
 }
 
@@ -691,13 +698,13 @@ func TestAgentResetNameKeepsUnique(t *testing.T) {
 	}
 	h.wantView("office is already taken")
 	// Поле не закрылось: можно исправить, не набирая заново.
-	h.wantView("Name:")
+	h.wantView("Enter save")
 }
 
 func TestAgentRenameMainStartsWithItsName(t *testing.T) {
 	h := agentHarness(t, newFakeAgents())
 	h.keys("a", "s", "j", "j", "enter")
-	h.wantView("Name: main")
+	h.wantView("▸ main", "new name")
 }
 
 func TestAgentConfigWarningClearsAfterFix(t *testing.T) {
@@ -730,5 +737,5 @@ func TestAgentSettingsClickWhenScrolled(t *testing.T) {
 	h.keys("a", "s", "G")
 	h.clickOn("acc15")
 	h.clickOn("acc15")
-	h.wantView("Name: acc15")
+	h.wantView("▸ acc15", "new name")
 }

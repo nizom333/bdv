@@ -7,37 +7,45 @@ type Hub struct {
 	home    string
 	cfg     Config
 	loadErr error
-	// Записи отправок: читаются при создании и в Reload, пишутся в Record.
-	dispPath string
-	disp     []Dispatch
+	// Записи отправок по проектам: файл проекта читается при первом обращении и
+	// заново после Reload и Record.
+	dispDir string
+	disp    map[string][]Dispatch
 }
 
 // NewHub читает настройки bdv (битый файл — умолчания и LoadErr).
 func NewHub(getenv func(string) string, home string) *Hub {
-	h := &Hub{Service: &Service{}, path: ConfigPath(getenv, home), home: home, dispPath: DispatchPath(getenv, home)}
+	h := &Hub{Service: &Service{}, path: ConfigPath(getenv, home), home: home, dispDir: DispatchDir(getenv, home)}
 	h.Reload()
 	return h
 }
 
 // Reload перечитывает файл настроек (человек мог исправить битый файл, пока bdv
-// открыт; ошибка чтения снова в ConfigErr) и записи отправок (их пишет и другой bdv).
+// открыт; ошибка чтения снова в ConfigErr) и забывает прочитанные записи отправок
+// (их пишет и другой bdv того же проекта).
 func (h *Hub) Reload() {
 	h.cfg, h.loadErr = LoadConfig(h.path)
-	h.disp, _ = LoadDispatches(h.dispPath)
+	h.disp = nil
 }
 
-// Record запоминает, куда отправлена задача.
+// Record запоминает, куда отправлена задача, в файле её проекта.
 func (h *Hub) Record(d Dispatch) error {
-	if err := SaveDispatch(h.dispPath, d); err != nil {
-		return err
-	}
-	h.disp, _ = LoadDispatches(h.dispPath)
-	return nil
+	err := SaveDispatch(DispatchFile(h.dispDir, d.Project), d)
+	delete(h.disp, d.Project)
+	return err
 }
 
-// Dispatched — последняя отправка задачи issue проекта project.
-func (h *Hub) Dispatched(project, issue string) (Dispatch, bool) {
-	return FindDispatch(h.disp, project, issue)
+// Dispatches — записи отправок проекта project (от старых к новым).
+func (h *Hub) Dispatches(project string) []Dispatch {
+	if ds, ok := h.disp[project]; ok {
+		return ds
+	}
+	ds, _ := LoadDispatches(DispatchFile(h.dispDir, project))
+	if h.disp == nil {
+		h.disp = map[string][]Dispatch{}
+	}
+	h.disp[project] = ds
+	return ds
 }
 
 // Config — текущие настройки.

@@ -2,9 +2,9 @@ package app
 
 import (
 	"strconv"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/nizom333/bdv/internal/agent"
@@ -43,24 +43,27 @@ const stateW = 8
 // tplItems — пунктов-шаблонов над аккаунтами: по умолчанию и для эпиков.
 const tplItems = 2
 
-// lines — число строк списка настроек (шаблоны, заголовок, аккаунты).
-func (s agentSettings) lines() int { return tplItems + 1 + len(s.accs) }
+// Строки списка настроек: разделитель «Команды», шаблоны, разделитель «Аккаунты»,
+// аккаунты.
 
-// rowOfItem — строка списка пункта i (шаблоны, дальше аккаунты за заголовком).
+// lines — число строк списка настроек.
+func (s agentSettings) lines() int { return 2 + tplItems + len(s.accs) }
+
+// rowOfItem — строка списка пункта i.
 func rowOfItem(i int) int {
 	if i < tplItems {
-		return i
+		return i + 1
 	}
-	return i + 1
+	return i + 2
 }
 
-// itemOfRow — пункт строки списка; -1 — заголовок или мимо.
+// itemOfRow — пункт строки списка; -1 — разделитель или мимо.
 func (s agentSettings) itemOfRow(r int) int {
 	switch {
-	case r >= 0 && r < tplItems:
-		return r
-	case r > tplItems && r-1 < tplItems+len(s.accs):
+	case r >= 1 && r <= tplItems:
 		return r - 1
+	case r >= tplItems+2 && r-2 < tplItems+len(s.accs):
+		return r - 2
 	}
 	return -1
 }
@@ -127,8 +130,8 @@ func (m *Model) agentSettingsScroll() {
 	c := &m.ag.conf
 	_, h := m.agentBox()
 	r := rowOfItem(c.cur)
-	if c.cur == tplItems {
-		r = tplItems // первый аккаунт — вместе с заголовком над ним
+	if c.cur == 0 || c.cur == tplItems {
+		r-- // первый пункт секции — вместе с её разделителем
 	}
 	if r < c.off {
 		c.off = r
@@ -251,72 +254,80 @@ func (m Model) configFailed(err error) string {
 // warn — предупреждение красным с ⚠.
 func warn(s string) string { return errorSt.Render("⚠ " + s) }
 
-// agentSettingsLines — тело окна в режиме настроек шириной iw (без рамки): строка
-// файла (или поле ввода), пустая, видимые h строк списка.
-func (m Model) agentSettingsLines(iw, h int) []string {
+// agentSettingsLines — тело окна настроек: файл настроек, видимые h строк списка
+// (с разделителями секций), разделитель, подсказка (при правке — поле ввода) и клавиши.
+// iw — ширина внутри рамки, tw — ширина текста с отступом.
+func (m Model) agentSettingsLines(iw, tw, h int) []string {
 	c := m.ag.conf
-	top := faintSt.Render(m.t.AgentSettingsFile(m.tildePath(m.o.Agents.ConfigPath())))
-	if m.ag.editing {
-		label := m.t.AgentTemplate
-		if m.ag.edit == editName {
-			label = m.t.AgentNameLabel
-		}
-		top = boldSt.Render(label) + " " + m.ag.input.View()
-	}
 	nw := m.settingsNameW()
-	cur := func(i int) string {
+	plain := lipgloss.NewStyle()
+	item := func(i int, segs ...seg) string {
+		cur := "   "
 		if i == c.cur {
-			return "▸ "
+			cur = " ▸ "
 		}
-		return "  "
+		base := rowBase(i == c.cur, true)
+		if i >= tplItems && c.acc(i).Hidden && i != c.cur {
+			base = base.Faint(true)
+		}
+		return row(base, iw, append([]seg{{cur, plain}}, segs...)...)
 	}
-	row := func(i int, s string) string { return rowBase(i == c.cur, true).Render(fit(s, iw)) }
 	cfg := m.o.Agents.Config()
-	all := []string{
-		row(0, cur(0)+pad(m.t.AgentDefaultTemplate, nw+2)+" "+card.CleanLine(cfg.Template())),
-		row(1, cur(1)+pad(m.t.AgentSpecTemplate, nw+2)+" "+card.CleanLine(cfg.SpecTemplate())),
+	// Правка — прямо в строке: значение (или имя) заменяет поле ввода.
+	val := func(i int, v string, st lipgloss.Style) seg {
+		if m.ag.editing && i == c.cur {
+			return seg{m.ag.input.View(), plain}
+		}
+		return seg{v, st}
 	}
-	head := "── " + m.t.AgentAccounts + " "
-	all = append(all, faintSt.Render(head+strings.Repeat("─", max(0, iw-ansi.StringWidth(head)))))
+	all := []string{
+		sep(m.t.AgentCommandsSection),
+		item(0, seg{pad(m.t.AgentDefaultTemplate, nw) + "  ", faintSt}, val(0, card.CleanLine(cfg.Template()), boldSt)),
+		item(1, seg{pad(m.t.AgentSpecTemplate, nw) + "  ", faintSt}, val(1, card.CleanLine(cfg.SpecTemplate()), boldSt)),
+		sep(m.t.AgentAccounts),
+	}
 	for i, a := range c.accs {
 		it := tplItems + i
 		state := m.t.AgentShown
 		if a.Hidden {
 			state = m.t.AgentHiddenState
 		}
-		s := cur(it) + "  " + fit(m.accName(a), nw) + " " + fit(state, stateW) + " " + m.tildePath(a.Dir)
-		if a.Hidden && it != c.cur {
-			all = append(all, fit(faintSt.Render(s), iw))
-			continue
+		name := val(it, fit(m.accName(a), nw)+"  ", plain)
+		if m.ag.editing && it == c.cur {
+			name.text += "  "
 		}
-		all = append(all, row(it, s))
+		all = append(all, item(it, name, seg{fit(state, stateW) + "  " + m.tildePath(a.Dir), faintSt}))
 	}
-	body := []string{fit(top, iw), ""}
+	body := []string{indent + fit(faintSt.Render(m.t.AgentSettingsFile(m.tildePath(m.o.Agents.ConfigPath()))), tw)}
 	for i := c.off; i < len(all) && i < c.off+h; i++ {
 		body = append(body, all[i])
 	}
-	return body
+	hint, keys := m.agentSettingsHint(), m.t.AgentSettingsKeys
+	if m.ag.editing {
+		keys = m.t.AgentSaveKeys
+	}
+	return append(body, sep(""), indent+fit(hint, tw), indent+keyLine(keys, tw))
 }
 
 // settingsNameW — ширина колонки имени в настройках.
 func (m Model) settingsNameW() int {
-	w := max(ansi.StringWidth(m.t.AgentDefaultTemplate), ansi.StringWidth(m.t.AgentSpecTemplate)) - 2
+	w := max(ansi.StringWidth(m.t.AgentDefaultTemplate), ansi.StringWidth(m.t.AgentSpecTemplate))
 	for _, a := range m.ag.conf.accs {
 		w = max(w, ansi.StringWidth(m.accName(a)))
 	}
 	return min(w, 24)
 }
 
-// settingsWidth — ширина текста окна настроек по содержимому.
+// settingsWidth — ширина текста окна настроек (без рамки) по содержимому.
 func (m Model) settingsWidth() int {
-	want := max(ansi.StringWidth(m.t.AgentSettingsKeys), ansi.StringWidth(m.t.AgentTemplateHint), ansi.StringWidth(m.t.AgentAccountHint))
 	nw := m.settingsNameW()
 	cfg := m.o.Agents.Config()
-	want = max(want, 2+nw+2+1+max(ansi.StringWidth(cfg.Template()), ansi.StringWidth(cfg.SpecTemplate()))+4)
+	want := len(indent) + ansi.StringWidth(m.t.AgentSettingsFile(m.tildePath(m.o.Agents.ConfigPath()))) + padR
+	want = max(want, len(indent)+nw+2+max(ansi.StringWidth(cfg.Template()), ansi.StringWidth(cfg.SpecTemplate()))+padR)
 	for _, a := range m.ag.conf.accs {
-		want = max(want, 4+nw+1+stateW+1+ansi.StringWidth(m.tildePath(a.Dir)))
+		want = max(want, len(indent)+nw+2+stateW+2+ansi.StringWidth(m.tildePath(a.Dir))+padR)
 	}
-	return want
+	return max(52, min(want, 90))
 }
 
 // agentSettingsHint — строка подсказки под настройками.
@@ -326,6 +337,8 @@ func (m Model) agentSettingsHint() string {
 		return m.ag.note
 	case m.ag.conf.cur < tplItems:
 		return faintSt.Render(m.t.AgentTemplateHint)
+	case m.ag.editing:
+		return faintSt.Render(m.t.AgentNameHint)
 	}
 	return faintSt.Render(m.t.AgentAccountHint)
 }

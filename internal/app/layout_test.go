@@ -1,6 +1,9 @@
 package app
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Русская раскладка (ЙЦУКЕН, «Русская — ПК»): буквы и знаки читаются как клавиши на
 // тех же местах QWERTY — экран тот же, что после английской клавиши.
@@ -40,4 +43,29 @@ func TestSettingsKeyIsS(t *testing.T) {
 	h.wantView("Help")
 	h.keys("esc", "s")
 	h.wantView("◆ Settings")
+}
+
+// z прячет карточку: дерево на весь экран, дальше как в узком режиме — Enter открывает
+// карточку, Esc возвращает; z ещё раз — две панели. В русской раскладке — «я».
+func TestHideCardKey(t *testing.T) {
+	h := newFlatHarness(t, fixtureMain)
+	panes := func() int { return strings.Count(h.viewLines()[2], "╭") }
+	if panes() != 2 {
+		t.Fatalf("panes = %d:\n%s", panes(), h.view())
+	}
+	h.keys("z")
+	if panes() != 1 {
+		t.Fatalf("z: panes = %d:\n%s", panes(), h.view())
+	}
+	h.wantNoView("Description") // карточки нет
+	h.keys("j", "enter")
+	h.wantCard("Карточка Записи")
+	h.keys("esc")
+	if panes() != 1 || strings.Contains(h.view(), "created ") {
+		t.Fatalf("esc: back to the tree:\n%s", h.view())
+	}
+	h.keys("я")
+	if panes() != 2 {
+		t.Fatalf("я: panes = %d", panes())
+	}
 }

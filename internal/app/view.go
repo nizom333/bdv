@@ -156,10 +156,31 @@ func frame(title string, body []string, w int, active bool) []string {
 	lines = append(lines, st.Render(b.TopLeft)+head+st.Render(strings.Repeat(b.Top, rest)+b.TopRight))
 	left, right := st.Render(b.Left), st.Render(b.Right)
 	for _, l := range body {
+		if label, ok := strings.CutPrefix(l, sepMark); ok {
+			lines = append(lines, sepLine(b, st, label, inner))
+			continue
+		}
 		lines = append(lines, left+fit(l, inner)+right)
 	}
 	lines = append(lines, st.Render(b.BottomLeft+strings.Repeat(b.Bottom, inner)+b.BottomRight))
 	return lines
+}
+
+// sepMark — начало строки тела frame, которая рисуется разделителем секций
+// «├─ подпись ──┤» во всю ширину рамки (sep).
+const sepMark = "\x00sep\x00"
+
+// sep — строка-разделитель секций с подписью label ("" — линия без подписи).
+func sep(label string) string { return sepMark + label }
+
+// sepLine — разделитель ширины inner между боковыми линиями рамки: подпись бледная.
+func sepLine(b lipgloss.Border, st lipgloss.Style, label string, inner int) string {
+	head := ""
+	if label != "" && inner > 6 {
+		head = st.Render(b.Top+" ") + faintSt.Render(ansi.Truncate(label, inner-4, "…")) + " "
+	}
+	rest := max(0, inner-ansi.StringWidth(head))
+	return st.Render(b.MiddleLeft) + head + st.Render(strings.Repeat(b.Top, rest)+b.MiddleRight)
 }
 
 // treePane — левая панель активной вкладки в рамке шириной w (вместе с рамкой), h строк
@@ -401,7 +422,7 @@ func (m Model) statusLine() string {
 // --- Карточка ---
 
 // narrow — узкий режим: одна панель на всю ширину.
-func (m Model) narrow() bool { return m.width < 80 }
+func (m Model) narrow() bool { return m.width < 80 || m.hideCard }
 
 // treeWidth — ширина дерева с рамкой: 40% экрана в пределах [30, 60], в узком режиме вся ширина.
 func (m Model) treeWidth() int {

@@ -85,6 +85,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.copySelected(rune(k[0]))
 	case "S":
 		return m.toggleMouse()
+	case "z":
+		// Карточка скрыта — дерево на весь экран; Enter открывает её, Esc назад (narrow).
+		m.hideCard = !m.hideCard
+		m.focus = focusTree
+		m.layout()
+		return nil
 	case "m":
 		return m.openComment()
 	case "a":

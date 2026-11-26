@@ -232,6 +232,8 @@ type Model struct {
 	ag   agentState
 	last *lastLaunch         // последняя запущенная фоновая сессия: o открывает её
 	live map[string]liveList // списки сессий по аккаунтам для строки Session карточки
+	// hideCard — карточка скрыта (z): дерево на весь экран, как в узком режиме.
+	hideCard bool
 
 	// Вкладки (tabs.go). Поля дерева выше (rows, cursor, offset, selected, opts.Query,
 	// preSearch) принадлежат активной вкладке; состояние остальных лежит в views.

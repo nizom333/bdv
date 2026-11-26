@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
+	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/card"
 )
 
@@ -21,7 +22,7 @@ func TestAgentCopyKey(t *testing.T) {
 	if !slices.Equal(h.copied, []string{"/implement ep.1"}) || len(f.sent) != 0 {
 		t.Fatalf("copied = %v, sent = %v", h.copied, f.sent)
 	}
-	h.wantNoView("Send ep.1")
+	h.wantNoView("Claude Code")
 	h.wantStatus("⧉ /implement ep.1 copied · paste into proj-free (main)")
 
 	// На строке «новая сессия» — просто копия.
@@ -41,48 +42,41 @@ func TestAgentCopyKeyRussianLayout(t *testing.T) {
 	}
 }
 
-// n — новая сессия в аккаунте строки под курсором.
-func TestAgentNewKeyUsesRowAccount(t *testing.T) {
+// n — новая сессия в аккаунте, выбранном стрелками; выбор запоминается.
+func TestAgentNewKeyUsesChosenAccount(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
-	// Курсор на ghost (office): вторая сессия проекта.
-	h.keys("a", "j", "n")
-	if !slices.Equal(f.launches, []string{"/h/.claude-office|/p/proj|ep.1|/implement ep.1"}) {
-		t.Fatalf("launches = %v", f.launches)
-	}
-	f.launches = nil
-	h.keys("a", "n") // proj-free — основной
+	h.keys("a", "n")
 	if !slices.Equal(f.launches, []string{"/h/.claude|/p/proj|ep.1|/implement ep.1"}) {
 		t.Fatalf("launches = %v", f.launches)
 	}
+	f.launches = nil
+	h.keys("a", "right", "n") // ←→ работают с любой строки
+	if !slices.Equal(f.launches, []string{"/h/.claude-office|/p/proj|ep.1|/implement ep.1"}) {
+		t.Fatalf("launches = %v", f.launches)
+	}
+	h.keys("a")
+	h.wantView("← office →")
 }
 
-// Сессия, в терминал которой не вписать, — «только копия», а не «→ буфер»: это
-// настоящая сессия, а не отдельная строка для копирования.
-func TestAgentCopyOnlyRow(t *testing.T) {
+// Строка клавиш: c копирует, n — новая сессия.
+func TestAgentKeysLineHasCopyAndNew(t *testing.T) {
 	h := agentHarness(t, newFakeAgents())
 	h.keys("a")
-	h.wantView("ghost")
-	h.wantNoView("→ clipboard")
-	for _, l := range h.agentList() {
-		if strings.Contains(l, "ghost") && !strings.HasSuffix(l, "⧉ copy only") {
-			t.Fatalf("ghost: %q", l)
-		}
-	}
-	h.wantView("c copy", "n new")
+	h.wantView("c copy", "n new", "Esc close")
 }
 
-// Статус цветом: свободна — зелёная (как закрытая задача), занята — жёлтая (как в работе).
+// Состояние значком в цвете: свободна — зелёный (как закрытая задача), занята — жёлтый (как в работе).
 func TestAgentStatusColors(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.ANSI256)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
 	h := agentHarness(t, newFakeAgents())
 	h.keys("a")
-	// Строка сессии name после её имени (в имени proj-busy тоже есть «busy»).
+	// Строка сессии name от рамки окна до имени: значок состояния — перед именем.
 	line := func(name string) string {
 		for _, l := range h.viewLines() {
 			if i := strings.Index(l, name); i >= 0 {
-				return l[i+len(name):]
+				return l[strings.LastIndex(l[:i], "│"):i]
 			}
 		}
 		t.Fatalf("нет строки %s", name)
@@ -91,10 +85,10 @@ func TestAgentStatusColors(t *testing.T) {
 	want := func(status, word string) []string {
 		return sgrBefore(t, card.StatusStyle(status).Render(word), word)
 	}
-	if got, w := sgrBefore(t, line("ghost"), "free"), want("closed", "free"); !slices.Equal(got, w) {
+	if got, w := sgrBefore(t, line("rh-free"), "●"), want("closed", "●"); !slices.Equal(got, w) {
 		t.Errorf("free: %v, want %v", got, w)
 	}
-	if got, w := sgrBefore(t, line("proj-busy"), "busy"), want("in_progress", "busy"); !slices.Equal(got, w) {
+	if got, w := sgrBefore(t, line("proj-busy"), "◐"), want("in_progress", "◐"); !slices.Equal(got, w) {
 		t.Errorf("busy: %v, want %v", got, w)
 	}
 }
@@ -107,7 +101,7 @@ func TestAgentEpicUsesSpecTemplate(t *testing.T) {
 	h.keys("k")
 	h.wantSelected("ep")
 	h.keys("a")
-	h.wantView("Command: /implement-spec ep")
+	h.wantView("❯ /implement-spec ep")
 	h.keys("esc", "A")
 	if !slices.Equal(f.launches, []string{"/h/.claude|/p/proj|ep|/implement-spec ep"}) {
 		t.Fatalf("launches = %v", f.launches)
@@ -119,7 +113,7 @@ func TestAgentSettingsSpecTemplate(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	h.keys("k", "a", "s")
-	h.wantView("Epic command", "/implement-spec {id}")
+	h.wantView("epics", "/implement-spec {id}")
 	h.keys("j", "enter", "ctrl+u")
 	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/spec {id}"), Paste: true})
 	h.keys("enter")
@@ -127,5 +121,32 @@ func TestAgentSettingsSpecTemplate(t *testing.T) {
 		t.Fatalf("saved = %+v", f.saved)
 	}
 	h.keys("esc")
-	h.wantView("Command: /spec ep")
+	h.wantView("❯ /spec ep")
+}
+
+// Окно знает, что задача уже отправлена: в шапке «↳ сессия · состояние», у сессий —
+// какую задачу bdv отправлял в них последней (эта — акцентом), в подсказке — словом.
+func TestAgentWindowShowsTaskSessions(t *testing.T) {
+	f := newFakeAgents()
+	f.records = []agent.Dispatch{
+		{Project: "/p/proj", Issue: "ep.1", Account: accMain.Dir, SessionID: "proj-busy", Name: "proj-busy"},
+		{Project: "/p/proj", Issue: "bl", Account: accOffice.Dir, SessionID: "rh-free", Name: "rh-free"},
+		{Project: "/p/other", Issue: "zz", Account: accMain.Dir, SessionID: "proj-free", Name: "proj-free"},
+	}
+	h := agentHarness(t, f)
+	h.keys("a")
+	h.wantView("↳ proj-busy · busy")
+	got := h.agentList()
+	want := []string{
+		"+ New session ← main →",
+		"▸ ● proj-free main Herdr", // запись другого проекта не видна
+		"● rh-free office Herdr bl",
+		"◐ proj-busy main tmux ep.1",
+		"○ proj-bg main background",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("list:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	h.keys("j", "j")
+	h.wantView("busy · this task is here · Enter queues the command")
 }

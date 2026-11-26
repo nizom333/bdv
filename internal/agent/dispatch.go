@@ -1,12 +1,15 @@
 package agent
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -25,14 +28,26 @@ type Dispatch struct {
 // dispatchKeep — сколько записей хранится: старые уходят.
 const dispatchKeep = 300
 
-// DispatchPath — $XDG_STATE_HOME/bdv/dispatch.json, иначе ~/.local/state/bdv/dispatch.json:
-// это состояние, а не настройка.
-func DispatchPath(getenv func(string) string, home string) string {
+// DispatchDir — папка записей: $XDG_STATE_HOME/bdv/projects, иначе
+// ~/.local/state/bdv/projects. Это состояние, а не настройка, и не часть репозитория:
+// в .beads (её коммитят) id сессий и пути этой машины не нужны.
+func DispatchDir(getenv func(string) string, home string) string {
 	base := getenv("XDG_STATE_HOME")
 	if base == "" {
 		base = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(base, "bdv", "dispatch.json")
+	return filepath.Join(base, "bdv", "projects")
+}
+
+// DispatchFile — файл записей проекта: свой у каждого проекта, поэтому bdv в разных
+// проектах не пишут один файл. Имя — папка проекта и хеш пути: у «a-b» и «a/b» разные.
+func DispatchFile(dir, project string) string {
+	sum := sha1.Sum([]byte(filepath.Clean(project)))
+	name := strings.Trim(unsafeName.ReplaceAllString(filepath.Base(project), "-"), "-")
+	if name == "" {
+		name = "project"
+	}
+	return filepath.Join(dir, name+"-"+hex.EncodeToString(sum[:4])+".json")
 }
 
 // LoadDispatches читает записи; нет файла — пусто без ошибки.
@@ -51,11 +66,11 @@ func LoadDispatches(path string) ([]Dispatch, error) {
 	return ds, nil
 }
 
-// SaveDispatch добавляет запись d вместо прежней записи той же задачи проекта. Битый
-// файл заменяется: в нём только память bdv об отправках.
+// SaveDispatch добавляет в файл проекта запись d вместо прежней записи той же задачи.
+// Битый файл заменяется: в нём только память bdv об отправках.
 func SaveDispatch(path string, d Dispatch) error {
 	ds, _ := LoadDispatches(path)
-	ds = slices.DeleteFunc(ds, func(x Dispatch) bool { return x.Project == d.Project && x.Issue == d.Issue })
+	ds = slices.DeleteFunc(ds, func(x Dispatch) bool { return x.Issue == d.Issue })
 	ds = append(ds, d)
 	slices.SortStableFunc(ds, func(a, b Dispatch) int { return a.At.Compare(b.At) })
 	if len(ds) > dispatchKeep {
@@ -88,14 +103,26 @@ func SaveDispatch(path string, d Dispatch) error {
 	return nil
 }
 
-// FindDispatch — запись задачи issue проекта project.
-func FindDispatch(ds []Dispatch, project, issue string) (Dispatch, bool) {
+// FindDispatch — запись задачи issue (записи одного проекта).
+func FindDispatch(ds []Dispatch, issue string) (Dispatch, bool) {
 	for i := len(ds) - 1; i >= 0; i-- {
-		if ds[i].Project == project && ds[i].Issue == issue {
+		if ds[i].Issue == issue {
 			return ds[i], true
 		}
 	}
 	return Dispatch{}, false
+}
+
+// LatestFor — последняя запись сессии s: какую задачу в неё отправили последней.
+func LatestFor(ds []Dispatch, s Session) (Dispatch, bool) {
+	var best Dispatch
+	ok := false
+	for _, d := range ds {
+		if d.Matches(s) && (!ok || !d.At.Before(best.At)) {
+			best, ok = d, true
+		}
+	}
+	return best, ok
 }
 
 // Matches — s та самая сессия записи: тот же аккаунт и sessionId, у фоновой — id.

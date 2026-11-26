@@ -55,7 +55,7 @@ func (m Model) dispatched(id string) (agent.Dispatch, bool) {
 	if m.o.Agents == nil || id == "" {
 		return agent.Dispatch{}, false
 	}
-	return m.o.Agents.Dispatched(m.projectDir(), id)
+	return agent.FindDispatch(m.o.Agents.Dispatches(m.projectDir()), id)
 }
 
 // dispatchAccount — аккаунт записи (со скрытыми); ok=false — его больше нет.
