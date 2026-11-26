@@ -177,6 +177,11 @@ func (s Session) Rank() int {
 	return 0
 }
 
+// BackgroundSession — фоновая сессия аккаунта acc с id (из claude --bg).
+func BackgroundSession(acc Account, id, name string) Session {
+	return Session{Account: acc, ID: id, Name: name, Route: Route{Kind: Background, Target: id}}
+}
+
 // AccountError — список одного аккаунта не получен.
 type AccountError struct {
 	Account Account

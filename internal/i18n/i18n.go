@@ -158,6 +158,7 @@ type Catalog struct {
 	AgentLoading        string // список ещё собирается
 	AgentNoSessions     string // открытых сессий нет
 	AgentKeys           string // клавиши окна
+	AgentKeysShort      string // клавиши окна без «↑↓ выбор»: влезают в 80 колонок
 	AgentEditKeys       string // клавиши правки шаблона
 	AgentNewHintFmt     string // что сделает Enter на «новая сессия»: папка
 	AgentSessHintFmt    string // Enter на сессии: папка сессии

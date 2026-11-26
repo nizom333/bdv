@@ -35,8 +35,10 @@ type Agents interface {
 	OpenCmd(s agent.Session) *exec.Cmd
 	// Настройки (s в окне): все аккаунты со скрытыми, имя и скрытие, файл настроек.
 	AllAccounts() []agent.Account
-	SetAccount(dir, name string, hidden bool) error
+	SetAccount(a agent.AccountConf) error
 	ConfigPath() string
+	// Reload перечитывает файл настроек (его могли исправить, пока bdv открыт).
+	Reload()
 }
 
 // agentToastFor — сколько держится итог отправки: дольше тоста копирования, в нём
@@ -104,10 +106,11 @@ type agentState struct {
 
 	edit editKind      // что правится, пока editing
 	conf agentSettings // экран настроек (s) вместо списка сессий
-	// clicked — номер строки (с 1) первого клика: второй клик по ней — Enter. Любая
-	// клавиша его сбрасывает, поэтому курсор, поставленный не мышью, первым кликом
-	// не срабатывает. 0 — первого клика не было.
-	clicked int
+	// clicked — ключ строки первого клика (строки сессий — agentRow.key, настроек —
+	// «set:N»): второй клик по ней — Enter. Ключ, а не номер: список может
+	// пересобраться между кликами. Любая клавиша и пересборка без этой строки его
+	// сбрасывают, поэтому курсор, поставленный не мышью, первым кликом не срабатывает.
+	clicked string
 }
 
 // lastLaunch — последняя запущенная фоновая сессия: o открывает её, пока виден тост.
@@ -165,6 +168,8 @@ func (m *Model) agentTarget() (ok bool, cmd tea.Cmd) {
 	if m.o.Agents == nil {
 		return false, m.showToast(warn(m.t.AgentUnavailable), toastFor)
 	}
+	// Файл настроек мог измениться (или его исправили): окно — по свежему.
+	m.o.Agents.Reload()
 	if m.selectedIssue() == nil {
 		return false, m.showToast(m.t.AgentPickTask, toastFor)
 	}
@@ -299,6 +304,9 @@ func (m *Model) agentRows() {
 		}
 	}
 	m.ag.rows = rows
+	if !slices.ContainsFunc(rows, func(r agentRow) bool { return r.key() == m.ag.clicked }) {
+		m.ag.clicked = "" // строки первого клика больше нет
+	}
 	m.ag.cursor = -1
 	if m.ag.moved && prev != "" {
 		for i, r := range rows {
@@ -373,7 +381,7 @@ func (m *Model) agentEdge(last bool) {
 
 // agentKey — клавиши открытого окна.
 func (m *Model) agentKey(msg tea.KeyMsg) tea.Cmd {
-	m.ag.clicked = 0
+	m.ag.clicked = ""
 	if m.ag.busy != "" {
 		// Идёт отправка или запуск: ждём ответа (Ctrl+C обработан раньше).
 		return nil
@@ -422,29 +430,39 @@ func (m *Model) agentKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// closeEdit закрывает поле ввода окна.
+func (m *Model) closeEdit() {
+	m.ag.editing = false
+	m.ag.input.Blur()
+}
+
 // agentEditKey — правка шаблона: Enter — на эту отправку, Ctrl+S — ещё и по умолчанию.
 func (m *Model) agentEditKey(msg tea.KeyMsg) tea.Cmd {
 	switch msg.String() {
 	case "esc":
-		m.ag.editing = false
-		m.ag.input.Blur()
+		m.closeEdit()
 		return nil
 	case "enter", "ctrl+s":
 		v := strings.TrimSpace(m.ag.input.Value())
-		m.ag.editing = false
-		m.ag.input.Blur()
 		if m.ag.edit != editSend {
 			// Настройки: шаблон по умолчанию или имя аккаунта, сохраняются сразу.
-			m.applyEdit(v)
+			// Не сохранилось — поле остаётся с текстом: исправить, не набирая заново.
+			if m.applyEdit(v) {
+				m.closeEdit()
+			}
 			return nil
 		}
 		if v == "" {
 			v = agent.DefaultCommand
 		}
-		m.ag.tpl = v
-		if msg.String() == "ctrl+s" && m.saveDefaultTemplate(v) {
+		if msg.String() == "ctrl+s" {
+			if !m.saveDefaultTemplate(v) {
+				return nil
+			}
 			m.ag.note = m.t.AgentSavedTemplate
 		}
+		m.ag.tpl = v
+		m.closeEdit()
 		return nil
 	}
 	if msg.Paste {
@@ -627,8 +645,7 @@ func (m *Model) onAgentLaunched(msg agentLaunchedMsg) tea.Cmd {
 	cmd := m.showToast(text, agentToastFor)
 	m.last = nil
 	if msg.l.ID != "" {
-		bg := agent.Session{Account: msg.acc, ID: msg.l.ID, Name: msg.l.Name, Route: agent.Route{Kind: agent.Background, Target: msg.l.ID}}
-		m.last = &lastLaunch{s: bg, toast: m.toastSeq}
+		m.last = &lastLaunch{s: agent.BackgroundSession(msg.acc, msg.l.ID, msg.l.Name), toast: m.toastSeq}
 	}
 	return cmd
 }
@@ -681,7 +698,7 @@ const (
 func (m Model) agentBox() (bw, listH int) {
 	aw, sw, vw := m.agentCols()
 	want := 4 + m.agentNameW() + 1 + aw + 1 + sw + 1 + vw
-	want = max(want, ansi.StringWidth(m.t.AgentKeys), ansi.StringWidth(m.t.AgentEditKeys))
+	want = max(want, ansi.StringWidth(m.t.AgentKeysShort), ansi.StringWidth(m.t.AgentEditKeys))
 	want = max(want, ansi.StringWidth(m.t.AgentCommand+" "+m.ag.cmd()+"  "+m.t.AgentEdit))
 	if m.ag.conf.open {
 		want = m.settingsWidth()
@@ -761,13 +778,22 @@ func (m *Model) agentMouse(msg tea.MouseMsg) tea.Cmd {
 	if i >= len(m.ag.rows) || !m.ag.rows[i].selectable() {
 		return nil
 	}
-	// Второй клик по той же строке — Enter; первый только выбирает, даже если
-	// курсор уже стоял там (его поставил bdv, а не человек).
-	if i == m.ag.cursor && m.ag.clicked == i+1 {
+	if m.secondClick(m.ag.rows[i].key()) {
 		return m.agentEnter()
 	}
-	m.ag.cursor, m.ag.moved, m.ag.note, m.ag.clicked = i, true, "", i+1
+	m.ag.cursor, m.ag.moved, m.ag.note = i, true, ""
 	return nil
+}
+
+// secondClick — клик по строке key: true, если это второй клик по ней подряд (как
+// Enter); первый только запоминается, даже если курсор уже стоял там (его поставил
+// bdv, а не человек).
+func (m *Model) secondClick(key string) bool {
+	if key != "" && m.ag.clicked == key {
+		return true
+	}
+	m.ag.clicked = key
+	return false
 }
 
 // agentView — главный экран с окном поверх, по центру.
@@ -808,6 +834,10 @@ func (m Model) agentLines() []string {
 	}
 	body = append(body, "", " "+fit(m.agentHint(), iw)+" ")
 	keys := m.t.AgentKeys
+	if ansi.StringWidth(keys) > iw {
+		// Узко: без «↑↓ выбор», чтобы Esc был виден.
+		keys = m.t.AgentKeysShort
+	}
 	if m.ag.editing {
 		keys = m.t.AgentEditKeys
 	}

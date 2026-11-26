@@ -16,6 +16,10 @@ func NewHub(getenv func(string) string, home string) *Hub {
 	return h
 }
 
+// Reload перечитывает файл настроек: человек мог исправить битый файл, пока bdv
+// открыт. Ошибка чтения снова в ConfigErr.
+func (h *Hub) Reload() { h.cfg, h.loadErr = LoadConfig(h.path) }
+
 // Config — текущие настройки.
 func (h *Hub) Config() Config { return h.cfg }
 
@@ -40,9 +44,9 @@ func (h *Hub) Accounts() []Account { return Accounts(h.cfg, h.home) }
 // AllAccounts — все аккаунты, со скрытыми (для настроек).
 func (h *Hub) AllAccounts() []Account { return AllAccounts(h.cfg, h.home) }
 
-// SetAccount сохраняет имя и скрытие аккаунта папки dir.
-func (h *Hub) SetAccount(dir, name string, hidden bool) error {
-	return h.SaveConfig(h.cfg.SetAccount(h.home, dir, name, hidden))
+// SetAccount сохраняет имя и скрытие аккаунта папки a.Dir.
+func (h *Hub) SetAccount(a AccountConf) error {
+	return h.SaveConfig(h.cfg.SetAccount(h.home, a.Dir, a.Name, a.Hidden))
 }
 
 // ConfigPath — файл настроек bdv.

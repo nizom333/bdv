@@ -91,7 +91,7 @@ func AllAccounts(cfg Config, home string) []Account {
 		c := conf[d]
 		a := Account{Dir: d, Main: d == mainDir, Name: c.Name, Hidden: c.Hidden}
 		if a.Name == "" && !a.Main {
-			a.Name = strings.TrimPrefix(filepath.Base(d), ".claude-")
+			a.Name = FolderName(d)
 		}
 		out = append(out, a)
 	}
@@ -113,3 +113,6 @@ func expand(p, home string) string {
 	}
 	return filepath.Clean(p)
 }
+
+// FolderName — имя аккаунта по папке: суффикс ~/.claude-<имя>.
+func FolderName(dir string) string { return strings.TrimPrefix(filepath.Base(dir), ".claude-") }

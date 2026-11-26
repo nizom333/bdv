@@ -92,6 +92,7 @@ var ru = &Catalog{
 	AgentLoading:         "ищу сессии…",
 	AgentNoSessions:      "открытых сессий нет",
 	AgentKeys:            "↑↓ выбор · Enter отправить · o открыть · e команда · s настройки · r обновить · Esc закрыть",
+	AgentKeysShort:       "Enter отправить · o открыть · e команда · s настройки · r обновить · Esc",
 	AgentEditKeys:        "Enter на этот раз · Ctrl+S сохранить по умолчанию · Esc отмена",
 	AgentNewHintFmt:      "Enter запустит claude --bg в %s",
 	AgentSessHintFmt:     "Enter впишет команду в сессию · %s",

@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/nizom333/bdv/internal/agent"
+	"github.com/nizom333/bdv/internal/i18n"
 )
 
 // fakeAgents — подмена сессий Claude Code: заготовленный список, запись отправок,
@@ -33,6 +34,7 @@ type fakeAgents struct {
 	opened      []string // OpenCmd: «аккаунт|id» или «аккаунт|hc:терминал»
 	saved       []agent.Config
 	accountSets []string // SetAccount: «папка|имя|скрыт»
+	fixOnReload bool     // Reload «находит» исправленный config.json
 }
 
 var (
@@ -42,6 +44,11 @@ var (
 
 func (f *fakeAgents) Config() agent.Config { return f.cfg }
 func (f *fakeAgents) ConfigErr() error     { return f.cfgErr }
+func (f *fakeAgents) Reload() {
+	if f.fixOnReload {
+		f.cfgErr = nil
+	}
+}
 func (f *fakeAgents) Accounts() []agent.Account {
 	var out []agent.Account
 	for _, a := range f.accs {
@@ -53,7 +60,8 @@ func (f *fakeAgents) Accounts() []agent.Account {
 }
 func (f *fakeAgents) AllAccounts() []agent.Account { return slices.Clone(f.accs) }
 func (f *fakeAgents) ConfigPath() string           { return "/h/.config/bdv/config.json" }
-func (f *fakeAgents) SetAccount(dir, name string, hidden bool) error {
+func (f *fakeAgents) SetAccount(c agent.AccountConf) error {
+	dir, name, hidden := c.Dir, c.Name, c.Hidden
 	if f.saveErr != nil {
 		return f.saveErr
 	}
@@ -657,4 +665,58 @@ func TestAgentBrokenConfigWarningStays(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain, func(o *Options) { o.Agents = f })
 	h.keys("j", "j")
 	h.wantStatus("⚠ bdv settings: config.json: invalid character")
+}
+
+func TestAgentResetNameKeepsUnique(t *testing.T) {
+	// Пустое имя возвращает имя папки («office»): если оно уже у другого, сброс отклоняется.
+	f := newFakeAgents()
+	f.accs = append(f.accs, agent.Account{Name: "office", Dir: "/h/.claude-other"})
+	f.accs[1].Name = "rh"
+	h := agentHarness(t, f)
+	h.keys("a", "s", "j", "j", "enter", "ctrl+u", "enter")
+	if len(f.accountSets) != 0 {
+		t.Fatalf("reset to a taken folder name saved: %v", f.accountSets)
+	}
+	h.wantView("office is already taken")
+	// Поле не закрылось: можно исправить, не набирая заново.
+	h.wantView("Name:")
+}
+
+func TestAgentRenameMainStartsWithItsName(t *testing.T) {
+	h := agentHarness(t, newFakeAgents())
+	h.keys("a", "s", "j", "enter")
+	h.wantView("Name: main")
+}
+
+func TestAgentConfigWarningClearsAfterFix(t *testing.T) {
+	f := newFakeAgents()
+	f.cfgErr = errors.New("config.json: invalid character 'b'")
+	h := newFlatHarness(t, fixtureMain, func(o *Options) { o.Agents = f })
+	h.wantStatus("bdv settings:")
+	f.fixOnReload = true
+	h.keys("j", "a")
+	h.keys("esc")
+	h.wantNoStatus("bdv settings:")
+}
+
+func TestAgentKeysFit80(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.EN, i18n.RU} {
+		h := agentHarness(t, newFakeAgents(), func(o *Options) { o.Lang = lang })
+		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+		h.keys("a")
+		h.wantView("Esc")
+	}
+}
+
+func TestAgentSettingsClickWhenScrolled(t *testing.T) {
+	f := newFakeAgents()
+	for i := range 20 {
+		f.accs = append(f.accs, agent.Account{Name: "acc" + strconv.Itoa(i), Dir: "/h/.claude-" + strconv.Itoa(i)})
+	}
+	h := agentHarness(t, f)
+	h.send(tea.WindowSizeMsg{Width: 100, Height: 20})
+	h.keys("a", "s", "G")
+	h.clickOn("acc15")
+	h.clickOn("acc15")
+	h.wantView("Name: acc15")
 }

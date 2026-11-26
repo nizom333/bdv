@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strconv"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -33,6 +34,9 @@ type agentSettings struct {
 	accs    []agent.Account // все аккаунты, со скрытыми
 	editAcc agent.Account   // аккаунт, имя которого правится
 }
+
+// stateW — ширина колонки «показан/скрыт» в настройках.
+const stateW = 8
 
 // lines — число строк списка настроек (шаблон, заголовок, аккаунты).
 func (s agentSettings) lines() int { return 2 + len(s.accs) }
@@ -93,8 +97,8 @@ func (m *Model) agentSettingsKey(k string) tea.Cmd {
 			return m.startEdit(editDefault, m.o.Agents.Config().Template())
 		}
 		c.editAcc = c.accs[c.cur-1]
-		return m.startEdit(editName, c.editAcc.Name)
-	case " ", "space":
+		return m.startEdit(editName, m.accName(c.editAcc))
+	case " ":
 		if c.cur > 0 {
 			m.toggleAccount(c.accs[c.cur-1])
 		}
@@ -150,25 +154,40 @@ func (m *Model) toggleAccount(a agent.Account) {
 	m.saveAccount(a, a.Name, !a.Hidden)
 }
 
-// saveAccount записывает имя и скрытие аккаунта и перечитывает список настроек.
-// Имя основного по умолчанию — "" (своё слово на языке интерфейса), а не перевод.
-// Имя другого аккаунта не повторяется: иначе в окне не различить, куда уходит команда.
-func (m *Model) saveAccount(a agent.Account, name string, hidden bool) {
+// shownName — имя, которое покажет окно, если сохранить name для a: пустое — имя по
+// папке, у основного — его слово на языке интерфейса.
+func (m Model) shownName(a agent.Account, name string) string {
+	switch {
+	case name != "":
+		return card.CleanLine(name)
+	case a.Main:
+		return m.t.AgentMainAccount
+	}
+	return card.CleanLine(agent.FolderName(a.Dir))
+}
+
+// saveAccount записывает имя и скрытие аккаунта и перечитывает список настроек; ok —
+// записано. Имя основного по умолчанию — "" (своё слово на языке интерфейса), а не
+// перевод. Показанное имя не повторяет имя другого аккаунта (в том числе после сброса
+// к имени папки): иначе в окне не различить, куда уходит команда.
+func (m *Model) saveAccount(a agent.Account, name string, hidden bool) bool {
 	if a.Main && name == m.t.AgentMainAccount {
 		name = ""
 	}
+	shown := m.shownName(a, name)
 	for _, x := range m.ag.conf.accs {
-		if x.Dir != a.Dir && name != "" && m.accName(x) == name {
-			m.ag.note = warn(m.t.AgentNameTaken(name))
-			return
+		if x.Dir != a.Dir && m.accName(x) == shown {
+			m.ag.note = warn(m.t.AgentNameTaken(shown))
+			return false
 		}
 	}
-	if err := m.o.Agents.SetAccount(a.Dir, name, hidden); err != nil {
+	if err := m.o.Agents.SetAccount(agent.AccountConf{Dir: a.Dir, Name: name, Hidden: hidden}); err != nil {
 		m.ag.note = m.configFailed(err)
-		return
+		return false
 	}
 	m.ag.conf.accs = m.o.Agents.AllAccounts()
 	m.ag.note = m.t.AgentSaved
+	return true
 }
 
 // saveDefaultTemplate проверяет и сохраняет шаблон по умолчанию; ok — сохранён.
@@ -192,16 +211,18 @@ func (m *Model) saveDefaultTemplate(v string) bool {
 	return true
 }
 
-// applyEdit — Enter в поле ввода настроек: сохранить шаблон или имя.
-func (m *Model) applyEdit(v string) {
+// applyEdit — Enter в поле ввода настроек: сохранить шаблон или имя; ok — сохранено.
+func (m *Model) applyEdit(v string) bool {
 	switch m.ag.edit {
 	case editDefault:
-		if m.saveDefaultTemplate(v) {
-			m.ag.note = m.t.AgentSaved
+		if !m.saveDefaultTemplate(v) {
+			return false
 		}
+		m.ag.note = m.t.AgentSaved
 	case editName:
-		m.saveAccount(m.ag.conf.editAcc, v, m.ag.conf.editAcc.Hidden)
+		return m.saveAccount(m.ag.conf.editAcc, v, m.ag.conf.editAcc.Hidden)
 	}
+	return true
 }
 
 // configFailed — предупреждение о файле настроек bdv.
@@ -240,7 +261,7 @@ func (m Model) agentSettingsLines(iw, h int) []string {
 		if a.Hidden {
 			state = m.t.AgentHiddenState
 		}
-		s := cur(i+1) + "  " + fit(m.accName(a), nw) + " " + fit(state, 8) + " " + m.tildePath(a.Dir)
+		s := cur(i+1) + "  " + fit(m.accName(a), nw) + " " + fit(state, stateW) + " " + m.tildePath(a.Dir)
 		if a.Hidden && i+1 != c.cur {
 			all = append(all, fit(faintSt.Render(s), iw))
 			continue
@@ -269,7 +290,7 @@ func (m Model) settingsWidth() int {
 	nw := m.settingsNameW()
 	want = max(want, 2+nw+2+1+ansi.StringWidth(m.o.Agents.Config().Template())+4)
 	for _, a := range m.ag.conf.accs {
-		want = max(want, 4+nw+1+8+1+ansi.StringWidth(m.tildePath(a.Dir)))
+		want = max(want, 4+nw+1+stateW+1+ansi.StringWidth(m.tildePath(a.Dir)))
 	}
 	return want
 }
@@ -292,9 +313,9 @@ func (m *Model) settingsClick(r int) tea.Cmd {
 	if i < 0 {
 		return nil
 	}
-	if i == c.cur && m.ag.clicked == i+1 {
+	if m.secondClick("set:" + strconv.Itoa(i)) {
 		return m.agentSettingsKey("enter")
 	}
-	c.cur, m.ag.clicked, m.ag.note = i, i+1, ""
+	c.cur, m.ag.note = i, ""
 	return nil
 }

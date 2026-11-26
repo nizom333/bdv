@@ -320,6 +320,7 @@ func (m *Model) detailKey(k string) {
 
 // handleMouse — колесо: над деревом двигает курсор, над карточкой прокручивает её.
 // В узком режиме колесо действует на показанную панель. Фокус не меняется.
+// Открытое окно агента забирает мышь целиком (agentMouse: колесо и клики по строкам).
 // При открытом поле комментария, экране настроек и выключенном перехвате (S) мышь ничего не делает:
 // события, пришедшие до того, как терминал выключил режим, отбрасываются.
 func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
@@ -327,7 +328,7 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 		// Окно агента забирает мышь: колесо и клики — по его строкам.
 		return m.agentMouse(msg)
 	}
-	if m.mouseOff || m.forest == nil || m.help || m.commenting || m.set.open || m.ag.open || msg.Action != tea.MouseActionPress {
+	if m.mouseOff || m.forest == nil || m.help || m.commenting || m.set.open || msg.Action != tea.MouseActionPress {
 		return nil
 	}
 	var d int
