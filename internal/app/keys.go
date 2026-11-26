@@ -80,13 +80,17 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return m.loadTab(m.tab)
 		}
 		m.forgetDetailErrors()
-		return tea.Batch(m.reload(), m.ensureDetail())
+		return tea.Batch(m.reload(), m.ensureDetail(), m.ensureSessionLive(m.selected))
 	case "y", "Y", "D", "M":
 		return m.copySelected(rune(k[0]))
 	case "S":
 		return m.toggleMouse()
 	case "z":
 		// Карточка скрыта — дерево на весь экран; Enter открывает её, Esc назад (narrow).
+		// Уже 80 колонок она и так скрыта: переключать нечего.
+		if m.width < 80 {
+			return nil
+		}
 		m.hideCard = !m.hideCard
 		m.focus = focusTree
 		m.layout()

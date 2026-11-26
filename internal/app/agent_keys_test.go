@@ -150,3 +150,41 @@ func TestAgentWindowShowsTaskSessions(t *testing.T) {
 	h.keys("j", "j")
 	h.wantView("busy · this task is here · Enter queues the command")
 }
+
+// Аккаунт новой сессии — по папке, а не по номеру: после скрытия другого аккаунта в
+// настройках он тот же (номер указал бы мимо списка или на чужой аккаунт).
+func TestAgentNewAccountSurvivesSettings(t *testing.T) {
+	f := newFakeAgents()
+	work := agent.Account{Name: "work", Dir: "/h/.claude-work"}
+	f.accs = append(f.accs, work)
+	f.cfg.LastAccount = work.Dir
+	h := agentHarness(t, f)
+	h.keys("a")
+	h.wantView("← work →")
+	h.keys("s", "j", "j", "j", " ", "esc") // скрыть office
+	h.wantView("← work →")
+	h.keys("n")
+	if !slices.Equal(f.launches, []string{"/h/.claude-work|/p/proj|ep.1|/implement ep.1"}) {
+		t.Fatalf("launches = %v", f.launches)
+	}
+}
+
+// Ресайз держит выбранную строку в видимой части списка.
+func TestAgentResizeKeepsCursorVisible(t *testing.T) {
+	h := agentHarness(t, newFakeAgents())
+	h.keys("a", "G")
+	h.wantView("▸ ○ proj-bg")
+	h.send(tea.WindowSizeMsg{Width: 100, Height: 14})
+	h.wantView("▸ ○ proj-bg")
+}
+
+// Совсем узко строка клавиш теряет подписи, но Enter и Esc на месте.
+func TestAgentKeysWithoutLabelsWhenTiny(t *testing.T) {
+	h := agentHarness(t, newFakeAgents())
+	h.send(tea.WindowSizeMsg{Width: 24, Height: 30})
+	h.keys("a")
+	box := strings.Join(h.agentBox(), "\n")
+	if !strings.Contains(box, "Enter") || !strings.Contains(box, "Esc") {
+		t.Fatalf("keys line lost Enter or Esc:\n%s", box)
+	}
+}

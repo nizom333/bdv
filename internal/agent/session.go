@@ -71,6 +71,9 @@ func (s *Service) environ(ctx context.Context, pid int) (map[string]string, erro
 func execRun(ctx context.Context, c Command) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, c.Name, c.Args...)
 	cmd.Env, cmd.Dir = c.Env, c.Dir
+	// Убитая по контексту команда (claude, hc, tmux) может оставить потомка с нашим
+	// stdout: без WaitDelay Run ждал бы его, и таймаут не срабатывал бы.
+	cmd.WaitDelay = 500 * time.Millisecond
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()

@@ -21,7 +21,7 @@ import (
 //	├─ Команда ─────────────────────────────────────┤
 //	│   ❯ /implement nexus-app-05la                 │
 //	├─ Сессии ──────────────────────────────────────┤
-//	│ ▸ + Новая сессия                   ‹ main ›   │ список (прокручивается)
+//	│ ▸ + Новая сессия                 ← main →     │ список (прокручивается)
 //	│   ● nexus-app-0d                Herdr  05la   │
 //	├───────────────────────────────────────────────┤
 //	│   подсказка к строке под курсором             │
@@ -53,7 +53,9 @@ func (m Model) agentHeader() []string {
 			return append(lines, s+faintSt.Render(" · ")+st.style.Render(st.word))
 		}
 	}
-	if !m.ag.loading && len(m.ag.list.Errors) == 0 {
+	// «Закрыта» — только если её аккаунт в списке окна: скрытый аккаунт не опрашивался.
+	listed := slices.ContainsFunc(m.ag.accs, func(a agent.Account) bool { return a.Dir == d.Account })
+	if listed && !m.ag.loading && len(m.ag.list.Errors) == 0 {
 		s += faintSt.Render(" · " + m.t.AgentClosed)
 	}
 	return append(lines, s)
@@ -87,7 +89,12 @@ func (m Model) agentBox() (bw, listH int) {
 	if bw < 30 {
 		bw = m.width
 	}
-	listH = max(1, min(n, m.height-2-m.agentChrome()))
+	// Поля сверху и снизу — пока помещается; низко окно занимает всю высоту.
+	room := m.height - 2 - m.agentChrome()
+	if room < min(n, 3) {
+		room = m.height - m.agentChrome()
+	}
+	listH = max(1, min(n, room))
 	return bw, listH
 }
 
@@ -97,8 +104,11 @@ func (m Model) agentWant() int {
 	cols := m.agentCols(1 << 10)
 	want := len(indent) + 2 + cols.name + cols.right() + padR
 	want = max(want, len(indent)+2+ansi.StringWidth(card.CleanLine(m.ag.cmd()))+padR)
-	if acc, ok := m.ag.newAccount(); ok && len(m.ag.accs) > 1 {
-		want = max(want, len(indent)+2+ansi.StringWidth(m.t.AgentNewSession)+2+ansi.StringWidth(m.accName(acc))+4+padR)
+	if len(m.ag.accs) > 1 {
+		// По самому длинному имени: ←→ не меняют ширину окна.
+		for _, a := range m.ag.accs {
+			want = max(want, len(indent)+2+ansi.StringWidth(m.t.AgentNewSession)+2+ansi.StringWidth(m.accName(a))+4+padR)
+		}
 	}
 	head := len(indent) + 2 + ansi.StringWidth(m.ag.short) + 2 + ansi.StringWidth(m.ag.title) + padR
 	want = max(want, min(head, 72))
@@ -202,8 +212,9 @@ func (m Model) agentLines() []string {
 	}
 	body := m.agentHeader()
 	body = append(body, sep(m.t.AgentCommandSection), m.agentCmdLine(tw), sep(m.t.AgentSessionsSection))
+	cols := m.agentCols(iw) // одни на все строки: в них поиск по записям отправок
 	for i := m.ag.offset; i < len(m.ag.rows) && i < m.ag.offset+listH; i++ {
-		body = append(body, m.agentRowLine(i, iw))
+		body = append(body, m.agentRowLine(i, iw, cols))
 	}
 	keys := m.t.AgentKeys
 	if m.ag.editing {
@@ -222,7 +233,9 @@ func (m Model) agentLines() []string {
 func (m Model) agentCmdLine(w int) string {
 	val := boldSt.Render(card.CleanLine(m.ag.cmd()))
 	if m.ag.editing {
-		val = m.ag.input.View()
+		in := m.ag.input
+		in.Width = max(1, w-3) // длинный шаблон прокручивается, курсор виден
+		val = in.View()
 	}
 	return indent + accentSt.Render("❯") + " " + ansi.Truncate(val, max(1, w-2), "…")
 }
@@ -302,8 +315,9 @@ func (m Model) sessionTask(s agent.Session) (string, bool) {
 	return card.CleanLine(strings.TrimPrefix(d.Issue, m.prefix)), true
 }
 
-// agentRowLine — строка списка i шириной iw (во всю ширину рамки: фон выбранной).
-func (m Model) agentRowLine(i, iw int) string {
+// agentRowLine — строка списка i шириной iw (во всю ширину рамки: фон выбранной) с
+// колонками c.
+func (m Model) agentRowLine(i, iw int, c agentColumns) string {
 	r := m.ag.rows[i]
 	sel := i == m.ag.cursor
 	switch r.kind {
@@ -318,7 +332,6 @@ func (m Model) agentRowLine(i, iw int) string {
 	}
 	plain := lipgloss.NewStyle()
 	base := rowBase(sel, true)
-	c := m.agentCols(iw)
 	if r.kind == rowNew {
 		segs := []seg{{cur, plain}, {"+ ", accentSt}, {m.t.AgentNewSession, plain}}
 		if acc, ok := m.ag.newAccount(); ok && len(m.ag.accs) > 1 {
@@ -376,17 +389,13 @@ func (m Model) accsDistinctIn3() bool {
 }
 
 // viaText — колонка доставки: «Herdr», «tmux», «iTerm2», у фоновой — «фон»; short —
-// значок для узкого экрана: H, t, i, ○.
+// значок для узкого экрана: H, t, i, ○. Сессий без доставки в окне нет.
 func (m Model) viaText(k agent.RouteKind, short bool) string {
 	switch {
 	case k == agent.Background && short:
 		return "○"
 	case k == agent.Background:
 		return m.t.AgentBackground
-	case !k.Typeable() && short:
-		return "⧉"
-	case !k.Typeable():
-		return m.t.AgentViaClipboard
 	case short:
 		return k.Label()[:1]
 	}
@@ -439,11 +448,13 @@ func keyLine(s string, w int) string {
 		}
 		items = slices.DeleteFunc(items, func(it string) bool { return keyOf(it) == k })
 	}
+	// Всё ещё не влезает — одни клавиши, без подписей: Enter и Esc видны всегда.
+	bare := keyWidth(strings.Join(items, " · ")) > w
 	parts := make([]string, len(items))
 	for i, it := range items {
 		k, label, _ := strings.Cut(it, " ")
 		parts[i] = accentSt.Render(k)
-		if label != "" {
+		if label != "" && !bare {
 			parts[i] += " " + faintSt.Render(label)
 		}
 	}

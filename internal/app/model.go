@@ -87,6 +87,8 @@ type Options struct {
 type (
 	listMsg struct {
 		issues []bd.Issue
+		sum    uint64 // контрольная сумма ответа bd list (listSummer); 0 — нет
+		same   bool   // ответ тот же, что в прошлый раз: issues пустые, применять нечего
 		err    error
 	}
 	// gen — поколение кеша задачи на момент запроса; см. Model.gen.
@@ -142,6 +144,12 @@ type Model struct {
 	// процессы bd убивались, а не оставались сиротами.
 	ctx    context.Context
 	cancel context.CancelFunc
+	// detailCtx — контекст bd show и bd comments выбранной задачи: при смене выбора
+	// отменяется, и запросы задачи, мимо которой прошли (зажатая j), не копятся.
+	detailCtx    context.Context
+	detailCancel context.CancelFunc
+	// listSum — контрольная сумма последнего применённого ответа bd list.
+	listSum uint64
 
 	width, height int
 
@@ -332,6 +340,14 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
 		m.settingsScroll()
+		if m.ag.open {
+			// Список окна агента стал ниже — выбранная строка остаётся видна.
+			if m.ag.conf.open {
+				m.agentSettingsScroll()
+			} else {
+				m.agentScroll()
+			}
+		}
 		return nil
 	case tea.KeyMsg:
 		return m.handleKey(msg)
@@ -408,11 +424,25 @@ func (m Model) AltScrollOff() bool { return m.altScrollOff }
 
 // --- Загрузка ---
 
+// listSummer — источник, который отдаёт и контрольную сумму ответа bd list
+// (bd.Client.ListSum): тот же ответ не разбирается и не перестраивает дерево.
+type listSummer interface {
+	ListSum(ctx context.Context, prev uint64) ([]bd.Issue, uint64, bool, error)
+}
+
 func (m Model) listCmd() tea.Cmd {
 	src, root, d, t := m.o.Source, m.ctx, m.o.ListTimeout, m.t
+	prev := m.listSum
+	if m.forest == nil {
+		prev = 0 // применять нечего: нужен разобранный список
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, d)
 		defer cancel()
+		if ls, ok := src.(listSummer); ok {
+			issues, sum, same, err := ls.ListSum(ctx, prev)
+			return listMsg{issues: issues, sum: sum, same: same, err: timeoutErr(ctx, err, d, t)}
+		}
 		issues, err := src.List(ctx)
 		return listMsg{issues: issues, err: timeoutErr(ctx, err, d, t)}
 	}
@@ -489,6 +519,13 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if msg.same && m.forest != nil {
+		// Список тот же байт в байт: ни дерево, ни карточки не меняются.
+		m.loadErr, m.refreshErr = nil, ""
+		m.lastOK = m.o.Now()
+		return nil
+	}
+	m.listSum = msg.sum
 	// Порядок важен: раскрытие замораживается по старому лесу и старым строкам,
 	// пока они ещё не заменены новыми.
 	old := m.forest
@@ -501,6 +538,16 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 		m.freezeExpansion(old, rows)
 	}
 	m.forest = tree.Build(msg.issues)
+	// Лес на момент ухода нужен вкладке, только пока её выбор пропал: по нему ищется
+	// замена. Выбор на месте — старый лес не держим (на 3000 задачах это ~10 МБ на вкладку).
+	for t, v := range m.views {
+		if v.forest == nil || tab(t) == m.tab {
+			continue
+		}
+		if _, ok := m.forest.Issue(v.selected); ok || v.selected == "" {
+			m.views[t].forest = nil
+		}
+	}
 	// Префикс считается по всем задачам списка, а не только по видимым: иначе
 	// он менялся бы от фильтров.
 	m.prefix = tree.ShortPrefix(msg.issues)
@@ -765,6 +812,13 @@ func (m *Model) selectIndex(i int, force bool) tea.Cmd {
 	}
 	if changed {
 		m.vp.SetYOffset(0)
+		if m.detailCancel != nil {
+			m.detailCancel()
+		}
+		m.detailCtx, m.detailCancel = context.WithCancel(m.ctx)
+		// Строка Session — при смене выбора, а не на каждом автообновлении:
+		// claude agents тяжёлый (до 160 МБ), опрос раз в 10 с держал бы его постоянно.
+		return tea.Batch(m.ensureDetail(), m.ensureSessionLive(id))
 	}
 	return m.ensureDetail()
 }

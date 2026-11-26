@@ -276,7 +276,9 @@ func (m Model) agentSettingsLines(iw, tw, h int) []string {
 	// Правка — прямо в строке: значение (или имя) заменяет поле ввода.
 	val := func(i int, v string, st lipgloss.Style) seg {
 		if m.ag.editing && i == c.cur {
-			return seg{m.ag.input.View(), plain}
+			in := m.ag.input
+			in.Width = max(1, tw-nw-4) // длинный шаблон прокручивается, курсор виден
+			return seg{in.View(), plain}
 		}
 		return seg{v, st}
 	}

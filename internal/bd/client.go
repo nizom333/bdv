@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"os"
 	"os/exec"
@@ -221,6 +222,28 @@ func (c Client) List(ctx context.Context) ([]Issue, error) {
 		return nil, err
 	}
 	return issues, nil
+}
+
+// ListSum — List с контрольной суммой ответа: если сумма совпала с prev (ответ bd list
+// тот же байт в байт), JSON не разбирается и same=true. Опрос раз в 10 секунд почти
+// всегда возвращает то же самое, а разбор и перестройка дерева на 5000 задачах — 60 мс
+// и десятки мегабайт. prev = 0 — сравнивать не с чем.
+func (c Client) ListSum(ctx context.Context, prev uint64) (issues []Issue, sum uint64, same bool, err error) {
+	sub := []string{"list", "--flat", "--json", "--all", "-n", "0"}
+	out, err := c.run(ctx, sub...)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	h := fnv.New64a()
+	h.Write(out)
+	sum = h.Sum64()
+	if prev != 0 && sum == prev {
+		return nil, sum, true, nil
+	}
+	if err := json.Unmarshal(out, &issues); err != nil {
+		return nil, 0, false, fmt.Errorf("bd %s: parse JSON: %w", strings.Join(sub, " "), err)
+	}
+	return issues, sum, false, nil
 }
 
 // Show возвращает связи одной задачи (bd show отдаёт массив из одного элемента).

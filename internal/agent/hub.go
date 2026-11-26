@@ -1,5 +1,7 @@
 package agent
 
+import "slices"
+
 // Hub — всё, что нужно bdv: настройки из файла, аккаунты и Service.
 type Hub struct {
 	*Service
@@ -11,6 +13,9 @@ type Hub struct {
 	// заново после Reload и Record.
 	dispDir string
 	disp    map[string][]Dispatch
+	// all — AllAccounts: поиск ~/.claude-* (glob и stat) на каждую перерисовку карточки
+	// не нужен; сбрасывается в Reload и при записи настроек.
+	all []Account
 }
 
 // NewHub читает настройки bdv (битый файл — умолчания и LoadErr).
@@ -25,7 +30,7 @@ func NewHub(getenv func(string) string, home string) *Hub {
 // (их пишет и другой bdv того же проекта).
 func (h *Hub) Reload() {
 	h.cfg, h.loadErr = LoadConfig(h.path)
-	h.disp = nil
+	h.disp, h.all = nil, nil
 }
 
 // Record запоминает, куда отправлена задача, в файле её проекта.
@@ -62,15 +67,28 @@ func (h *Hub) SaveConfig(c Config) error {
 	if err := SaveConfig(h.path, c); err != nil {
 		return err
 	}
-	h.cfg = c
+	h.cfg, h.all = c, nil
 	return nil
 }
 
-// Accounts — аккаунты по настройкам и папкам в домашней.
-func (h *Hub) Accounts() []Account { return Accounts(h.cfg, h.home) }
+// Accounts — видимые аккаунты.
+func (h *Hub) Accounts() []Account {
+	var out []Account
+	for _, a := range h.AllAccounts() {
+		if !a.Hidden {
+			out = append(out, a)
+		}
+	}
+	return out
+}
 
-// AllAccounts — все аккаунты, со скрытыми (для настроек).
-func (h *Hub) AllAccounts() []Account { return AllAccounts(h.cfg, h.home) }
+// AllAccounts — все аккаунты, со скрытыми (для настроек); копия кеша.
+func (h *Hub) AllAccounts() []Account {
+	if h.all == nil {
+		h.all = AllAccounts(h.cfg, h.home)
+	}
+	return slices.Clone(h.all)
+}
 
 // SetAccount сохраняет имя и скрытие аккаунта папки a.Dir.
 func (h *Hub) SetAccount(a AccountConf) error {

@@ -26,8 +26,9 @@ func TestDispatchFile(t *testing.T) {
 	}
 }
 
-// Запись на задачу одна (последняя отправка); проекты — в разных файлах.
-func TestDispatchRecordReplacesPerIssue(t *testing.T) {
+// Задача — последняя отправка (запись на пару «задача — сессия»); проекты — в разных
+// файлах.
+func TestDispatchRecordPerProject(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "projects")
 	at := time.Date(2026, 11, 26, 19, 0, 0, 0, time.UTC)
 	for _, d := range []Dispatch{
@@ -43,7 +44,7 @@ func TestDispatchRecordReplacesPerIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ds) != 1 {
+	if len(ds) != 2 {
 		t.Fatalf("records = %+v", ds)
 	}
 	d, ok := FindDispatch(ds, "a-1")
@@ -116,5 +117,30 @@ func TestDispatchMatches(t *testing.T) {
 	bg := Dispatch{Account: "/h/.claude", ID: "d85d"}
 	if !bg.Matches(Session{Account: acc, ID: "d85d", SessionID: "long"}) || bg.Matches(Session{Account: acc, SessionID: "s1"}) {
 		t.Fatal("background match")
+	}
+}
+
+// Задача сессии — последняя, что в неё отправляли, даже если её потом отправили и
+// в другую сессию: A→S1, B→S1, B→S2 — у S1 задача B, у задачи B — сессия S2.
+func TestDispatchSessionAndIssueBothLatest(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "p.json")
+	at := time.Date(2026, 11, 26, 19, 0, 0, 0, time.UTC)
+	acc := Account{Dir: "/h/.claude"}
+	for i, d := range []Dispatch{
+		{Issue: "A", Account: acc.Dir, SessionID: "S1"},
+		{Issue: "B", Account: acc.Dir, SessionID: "S1"},
+		{Issue: "B", Account: acc.Dir, SessionID: "S2"},
+	} {
+		d.At = at.Add(time.Duration(i) * time.Minute)
+		if err := SaveDispatch(p, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ds, _ := LoadDispatches(p)
+	if d, _ := LatestFor(ds, Session{Account: acc, SessionID: "S1"}); d.Issue != "B" {
+		t.Fatalf("S1 task = %q", d.Issue)
+	}
+	if d, _ := FindDispatch(ds, "B"); d.SessionID != "S2" {
+		t.Fatalf("B session = %q", d.SessionID)
 	}
 }

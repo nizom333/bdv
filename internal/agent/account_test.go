@@ -141,3 +141,23 @@ func TestConfigSetAccountMatchesTildeEntry(t *testing.T) {
 		t.Fatalf("accounts = %+v", cfg.Accounts)
 	}
 }
+
+// Hub держит список аккаунтов до Reload: папки не ищутся на каждую перерисовку.
+func TestHubAccountsCachedUntilReload(t *testing.T) {
+	home := fakeHome(t, []string{".claude"})
+	env := map[string]string{"XDG_CONFIG_HOME": filepath.Join(home, "cfg"), "XDG_STATE_HOME": filepath.Join(home, "state")}
+	h := NewHub(func(k string) string { return env[k] }, home)
+	if n := len(h.AllAccounts()); n != 1 {
+		t.Fatalf("accounts = %d", n)
+	}
+	if err := os.MkdirAll(filepath.Join(home, ".claude-new", "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(h.AllAccounts()); n != 1 {
+		t.Fatalf("cached: accounts = %d", n)
+	}
+	h.Reload()
+	if n := len(h.Accounts()); n != 2 {
+		t.Fatalf("after Reload: accounts = %d", n)
+	}
+}

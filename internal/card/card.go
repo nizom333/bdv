@@ -248,6 +248,9 @@ var (
 	renderers = map[rkey]*glamour.TermRenderer{}
 )
 
+// maxRenderers — сколько рендереров держит кеш: стиль без переноса и несколько ширин.
+const maxRenderers = 8
+
 // renderer — рендерер стиля style с переносом width; 0 — без переноса.
 func renderer(style string, width int) (*glamour.TermRenderer, error) {
 	rmu.Lock()
@@ -259,6 +262,10 @@ func renderer(style string, width int) (*glamour.TermRenderer, error) {
 	r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(style), glamour.WithWordWrap(width))
 	if err != nil {
 		return nil, err
+	}
+	if len(renderers) >= maxRenderers {
+		// Ресайз мышью проходит десятки ширин: старые рендереры (по 35 КБ) не копятся.
+		clear(renderers)
 	}
 	renderers[k] = r
 	return r, nil

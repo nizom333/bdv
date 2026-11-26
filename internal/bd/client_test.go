@@ -887,3 +887,23 @@ func TestSpecFieldsParsed(t *testing.T) {
 		t.Errorf("issue: %+v", i)
 	}
 }
+
+// ListSum: тот же ответ bd list — same, без разбора; другой — задачи и новая сумма.
+func TestListSumSkipsUnchanged(t *testing.T) {
+	f := testbd.New(t)
+	f.SetList(`[{"id":"p-1","title":"A","status":"open","priority":1,"issue_type":"task"}]`)
+	c := bd.Client{}
+	got, sum, same, err := c.ListSum(context.Background(), 0)
+	if err != nil || same || len(got) != 1 || sum == 0 {
+		t.Fatalf("first: %v %d %v %v", got, sum, same, err)
+	}
+	got, sum2, same, err := c.ListSum(context.Background(), sum)
+	if err != nil || !same || got != nil || sum2 != sum {
+		t.Fatalf("unchanged: %v %d %v %v", got, sum2, same, err)
+	}
+	f.SetList(`[{"id":"p-1","title":"B","status":"open","priority":1,"issue_type":"task"}]`)
+	got, sum3, same, err := c.ListSum(context.Background(), sum)
+	if err != nil || same || sum3 == sum || got[0].Title != "B" {
+		t.Fatalf("changed: %v %d %v %v", got, sum3, same, err)
+	}
+}

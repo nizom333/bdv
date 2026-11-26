@@ -58,7 +58,7 @@ const agentLaunchTimeout = 60 * time.Second
 type agentRowKind int
 
 const (
-	rowNew  agentRowKind = iota // новая сессия: аккаунт выбирается ←→ (agentState.newAcc)
+	rowNew  agentRowKind = iota // новая сессия: аккаунт выбирается ←→ (agentState.newDir)
 	rowSess                     // сессия s аккаунта acc
 	rowErr                      // ошибка аккаунта: text
 	rowInfo                     // приглушённый текст: ищу сессии, сессий нет
@@ -86,14 +86,15 @@ func (r agentRow) key() string {
 
 // agentState — окно «Отправить агенту».
 type agentState struct {
-	open   bool
-	issue  string // полный id задачи
-	short  string
-	title  string
-	tpl    string // шаблон команды на эту отправку
-	epic   bool   // задача — эпик (спека): шаблон для эпиков
-	status string // статус задачи: значок в шапке окна
-	newAcc int    // аккаунт новой сессии: индекс в accs (←→)
+	open     bool
+	issue    string // полный id задачи
+	short    string
+	title    string
+	tpl      string // шаблон команды на эту отправку
+	epic     bool   // задача — эпик (спека): шаблон для эпиков
+	status   string // статус задачи: значок в шапке окна
+	newDir   string // аккаунт новой сессии — папка (←→): номер в accs устарел бы после настроек
+	realRoot string // корень проекта без символьных ссылок: cwd сессий — настоящие пути
 	// editing — открыто поле ввода окна: шаблон на отправку или, в настройках,
 	// шаблон по умолчанию и имя аккаунта (edit).
 	editing bool
@@ -218,10 +219,9 @@ func (m *Model) initAgent() {
 		input:  in,
 		accs:   m.o.Agents.Accounts(),
 	}
-	for i, a := range m.ag.accs {
-		if a.Dir == cfg.LastAccount {
-			m.ag.newAcc = i
-		}
+	m.ag.newDir = cfg.LastAccount
+	if r, err := filepath.EvalSymlinks(m.projectDir()); err == nil {
+		m.ag.realRoot = r
 	}
 	if iss.IssueType == "epic" && !bd.IsTemplate(*iss) {
 		// Эпик — спека; шаблон-эпик (формула) — нет.
@@ -280,7 +280,8 @@ func (m *Model) agentRows() {
 	}
 	var mine []agent.Session
 	for _, s := range m.ag.list.Sessions {
-		if inProject(s.Cwd, m.projectDir()) && s.Route.Kind != agent.Clipboard {
+		in := inProject(s.Cwd, m.projectDir()) || inProject(s.Cwd, m.ag.realRoot)
+		if in && s.Route.Kind != agent.Clipboard {
 			mine = append(mine, s)
 		}
 	}
@@ -326,18 +327,29 @@ func (m Model) agentBest() int {
 	return 0
 }
 
+// newIndex — номер аккаунта новой сессии в accs; выбранного нет (скрыт, не выбирался) —
+// первый.
+func (a agentState) newIndex() int {
+	for i, x := range a.accs {
+		if x.Dir == a.newDir {
+			return i
+		}
+	}
+	return 0
+}
+
 // newAccount — аккаунт новой сессии.
 func (a agentState) newAccount() (agent.Account, bool) {
-	if a.newAcc < 0 || a.newAcc >= len(a.accs) {
+	if len(a.accs) == 0 {
 		return agent.Account{}, false
 	}
-	return a.accs[a.newAcc], true
+	return a.accs[a.newIndex()], true
 }
 
 // agentSwitchAccount — ←→: аккаунт новой сессии по кругу.
 func (m *Model) agentSwitchAccount(d int) {
 	if n := len(m.ag.accs); n > 1 {
-		m.ag.newAcc = (m.ag.newAcc + d + n) % n
+		m.ag.newDir = m.ag.accs[(m.ag.newIndex()+d+n)%n].Dir
 		m.ag.note = ""
 	}
 }
@@ -575,7 +587,7 @@ func (m *Model) quickLaunch() tea.Cmd {
 	}
 	for _, a := range m.o.Agents.Accounts() {
 		if last != "" && a.Dir == last {
-			m.initAgent() // newAcc — этот аккаунт
+			m.initAgent() // newDir — этот аккаунт
 			m.ag.cursor = 0
 			return m.agentLaunch(a)
 		}

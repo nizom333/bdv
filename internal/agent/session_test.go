@@ -211,3 +211,20 @@ func TestListTerminalProgramMissingIsClipboard(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+// Команда, оставившая потомка с нашим stdout, не держит вызов дольше таймаута.
+func TestExecRunHonoursDeadlineWithOrphan(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := execRun(ctx, Command{Name: "sh", Args: []string{"-c", "sleep 5 & sleep 5"}})
+	if err == nil {
+		t.Fatal("want a deadline error")
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("execRun took %v", d)
+	}
+}

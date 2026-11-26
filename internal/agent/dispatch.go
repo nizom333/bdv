@@ -66,11 +66,15 @@ func LoadDispatches(path string) ([]Dispatch, error) {
 	return ds, nil
 }
 
-// SaveDispatch добавляет в файл проекта запись d вместо прежней записи той же задачи.
-// Битый файл заменяется: в нём только память bdv об отправках.
+// SaveDispatch добавляет в файл проекта запись d вместо прежней записи той же пары
+// «задача — сессия». Пара, а не задача: у сессии остаётся её последняя задача, даже
+// если задачу потом отправили в другую сессию (FindDispatch и LatestFor берут самую
+// новую запись). Битый файл заменяется: в нём только память bdv об отправках.
 func SaveDispatch(path string, d Dispatch) error {
 	ds, _ := LoadDispatches(path)
-	ds = slices.DeleteFunc(ds, func(x Dispatch) bool { return x.Issue == d.Issue })
+	ds = slices.DeleteFunc(ds, func(x Dispatch) bool {
+		return x.Issue == d.Issue && x.Account == d.Account && x.SessionID == d.SessionID && x.ID == d.ID
+	})
 	ds = append(ds, d)
 	slices.SortStableFunc(ds, func(a, b Dispatch) int { return a.At.Compare(b.At) })
 	if len(ds) > dispatchKeep {

@@ -89,3 +89,25 @@ func TestAgentCardCopyOnlySession(t *testing.T) {
 	h.keys("r")
 	h.wantCard("Session ghost · office · free ⧉ copy only")
 }
+
+// Автообновление списка задач не запускает claude agents: строку Session обновляют
+// движение по списку и r, а не таймер (иначе — процесс в 160 МБ каждые 10–20 секунд).
+func TestAgentCardNoListOnIdlePolls(t *testing.T) {
+	f := newFakeAgents()
+	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "ep.1", Account: accMain.Dir, SessionID: "proj-free", Name: "proj-free"}}
+	now := fixedNow
+	h := agentHarness(t, f, func(o *Options) { o.Now = func() time.Time { return now } })
+	h.wantCard("Session proj-free · main · free")
+	lists := f.lists
+	for range 6 {
+		now = now.Add(11 * time.Second)
+		h.tick()
+	}
+	if f.lists != lists {
+		t.Fatalf("idle polls ran claude agents %d times", f.lists-lists)
+	}
+	h.keys("r")
+	if f.lists != lists+1 {
+		t.Fatalf("r must refresh the session line: %d", f.lists-lists)
+	}
+}

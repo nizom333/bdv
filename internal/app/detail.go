@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -24,6 +25,9 @@ func (m *Model) onShow(msg showMsg) tea.Cmd {
 		return nil
 	}
 	delete(m.showPending, msg.id)
+	if cancelled(m.ctx, msg.err) {
+		return nil // выбор ушёл дальше: запрос отменён, при возврате будет новый
+	}
 	if msg.err != nil {
 		m.showNotice[msg.id] = m.t.LinksFailed(firstLine(msg.err))
 	} else {
@@ -42,6 +46,9 @@ func (m *Model) onComments(msg commentsMsg) tea.Cmd {
 		return nil
 	}
 	delete(m.commentsPending, msg.id)
+	if cancelled(m.ctx, msg.err) {
+		return nil
+	}
 	if msg.err != nil {
 		m.commentsNotice[msg.id] = m.t.CommentsFailed(firstLine(msg.err))
 		m.comments[msg.id] = []bd.Comment{} // не повторять запрос
@@ -79,7 +86,11 @@ func (m *Model) ensureDetail() tea.Cmd {
 	if !ok {
 		return nil
 	}
-	src, gen, root, limit, t := m.o.Source, m.gen[id], m.ctx, m.o.DetailTimeout, m.t
+	root := m.detailCtx
+	if root == nil {
+		root = m.ctx
+	}
+	src, gen, limit, t := m.o.Source, m.gen[id], m.o.DetailTimeout, m.t
 	var cmds []tea.Cmd
 	if _, ok := m.details[id]; !ok && m.showNotice[id] == "" && !m.showPending[id] {
 		m.showPending[id] = true
@@ -100,8 +111,12 @@ func (m *Model) ensureDetail() tea.Cmd {
 			return commentsMsg{id: id, gen: gen, c: c, err: timeoutErr(ctx, err, limit, t)}
 		})
 	}
-	cmds = append(cmds, m.ensureSessionLive(id))
 	return tea.Batch(cmds...)
+}
+
+// cancelled — запрос отменён сменой выбора (detailCtx), а не выходом из bdv.
+func cancelled(root context.Context, err error) bool {
+	return err != nil && errors.Is(err, context.Canceled) && root.Err() == nil
 }
 
 // layout подгоняет viewport под размер окна и перерисовывает карточку.
