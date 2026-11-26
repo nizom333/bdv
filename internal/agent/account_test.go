@@ -96,3 +96,48 @@ func TestAccountEnv(t *testing.T) {
 		t.Fatalf("extra env = %v, want %v", got, want)
 	}
 }
+
+func TestAllAccountsKeepsHidden(t *testing.T) {
+	home := fakeHome(t, []string{".claude", ".claude-office", ".claude-old"})
+	cfg := Config{Accounts: []AccountConf{{Dir: "~/.claude-old", Hidden: true}}}
+	all := AllAccounts(cfg, home)
+	i := slices.IndexFunc(all, func(a Account) bool { return a.Name == "old" })
+	if len(all) != 3 || i < 0 || !all[i].Hidden {
+		t.Fatalf("all = %+v", all)
+	}
+	if got := Accounts(cfg, home); len(got) != 2 {
+		t.Fatalf("visible = %+v", got)
+	}
+}
+
+func TestConfigSetAccount(t *testing.T) {
+	home := fakeHome(t, []string{".claude", ".claude-office"})
+	var cfg Config
+	rh := AllAccounts(cfg, home)[1]
+	// Переименование и скрытие пишутся в настройки и видны в списке аккаунтов.
+	cfg = cfg.SetAccount(home, rh.Dir, "offc", false)
+	if got := Accounts(cfg, home)[1].Name; got != "offc" {
+		t.Fatalf("name = %q", got)
+	}
+	cfg = cfg.SetAccount(home, rh.Dir, "offc", true)
+	if got := Accounts(cfg, home); len(got) != 1 {
+		t.Fatalf("hidden account still listed: %+v", got)
+	}
+	cfg = cfg.SetAccount(home, rh.Dir, "", false)
+	if got := Accounts(cfg, home)[1].Name; got != "office" {
+		t.Fatalf("empty name must restore the folder name, got %q", got)
+	}
+	if len(cfg.Accounts) != 1 {
+		t.Fatalf("one entry per folder, got %+v", cfg.Accounts)
+	}
+}
+
+func TestConfigSetAccountMatchesTildeEntry(t *testing.T) {
+	// Запись, которую человек написал руками через ~, обновляется, а не дублируется.
+	home := fakeHome(t, []string{".claude", ".claude-office"})
+	cfg := Config{Accounts: []AccountConf{{Name: "offc", Dir: "~/.claude-office"}}}
+	cfg = cfg.SetAccount(home, filepath.Join(home, ".claude-office"), "offc", true)
+	if len(cfg.Accounts) != 1 || !cfg.Accounts[0].Hidden || cfg.Accounts[0].Dir != "~/.claude-office" {
+		t.Fatalf("accounts = %+v", cfg.Accounts)
+	}
+}

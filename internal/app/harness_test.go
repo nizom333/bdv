@@ -90,6 +90,7 @@ type harness struct {
 	holdSet  bool // ответы чтения настроек задерживаются в held
 	holdSave bool // ответы bd config set/unset с экрана настроек задерживаются в held
 	holdTab  bool // ответы чтений вкладок Memory и Formulas задерживаются в held
+	holdAg   bool // ответы списка сессий Claude Code задерживаются в held
 	quit     bool
 	copied   []string     // что модель отдала в Options.Copy (подмена по умолчанию)
 	term     bytes.Buffer // что модель написала в терминал мимо Bubble Tea (Options.Term)
@@ -201,6 +202,12 @@ func (h *harness) run(cmd tea.Cmd) {
 		h.send(msg)
 	case memoriesMsg, formulasMsg:
 		if h.holdTab {
+			h.held = append(h.held, msg)
+			return
+		}
+		h.send(msg)
+	case agentListMsg:
+		if h.holdAg {
 			h.held = append(h.held, msg)
 			return
 		}
@@ -476,4 +483,17 @@ func (h *harness) wantCount(cmd string, want int) {
 	if got := h.fake.Count(cmd); got != want {
 		h.t.Fatalf("Count(%q) = %d, want %d", cmd, got, want)
 	}
+}
+
+// clickOn — левый клик по первой строке экрана с текстом text, по его первому символу.
+func (h *harness) clickOn(text string) {
+	h.t.Helper()
+	for y, l := range h.viewLines() {
+		pl := ansi.Strip(l)
+		if x := strings.Index(pl, text); x >= 0 {
+			h.send(tea.MouseMsg{X: ansi.StringWidth(pl[:x]), Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+			return
+		}
+	}
+	h.t.Fatalf("на экране нет %q", text)
 }

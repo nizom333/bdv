@@ -164,7 +164,9 @@ Agar beads bazasi hali yoʻq boʻlsa (joriy papkada va undan yuqorida `.beads` y
 - `→ clipboard` / `→ буфер`: bu terminalga yozib boʻlmaydi (Ghostty, Warp, Terminal.app, Claude Desktop): `Enter` buyruqni nusxalaydi.
 - `o open` / `o открыть`: fon sessiyasi; `Enter` buyruqni nusxalaydi va sessiyani `claude attach` orqali ochadi, `o` shunchaki ochadi.
 
-Yangi sessiya qatorida `Enter` loyiha papkasida shu akkauntdan `claude --bg -n <id> "<buyruq>"` ni ishga tushiradi; xabar uni ochish uchun `o` ni taklif qiladi. `A` xuddi shuni darhol, oxirgi marta tanlangan akkaunt bilan qiladi. `e` shablonni shu yuborish uchun oʻzgartiradi (`{id}`, `{short}`, `{title}`); tahrir paytida `Ctrl+S` uni standart sifatida saqlaydi. Sozlamalar `~/.config/bdv/config.json` da (`$XDG_CONFIG_HOME/bdv/config.json`): `agent.command` va akkauntni qayta nomlash (`{"name": "work", "dir": "~/.claude-x"}`), yashirish (`"hidden": true`) yoki qoʻshish uchun `agent.accounts`. Interfeys inglizcha yoki ruscha, shuning uchun ekrandagi soʻzlar shu tillarda.
+`o` fon sessiyasini (`claude attach`, orqaga — `Ctrl+Z`) yoki Herdr terminalidagi sessiyani (`hc attach`, orqaga — `Ctrl+\`) toʻgʻridan-toʻgʻri bdv terminalida ochadi. Sichqoncha ham ishlaydi: gʻildirak tanlovni suradi, bosish qatorni tanlaydi, unga ikkinchi bosish yuboradi.
+
+Yangi sessiya qatorida `Enter` loyiha papkasida shu akkauntdan `claude --bg -n <id> "<buyruq>"` ni ishga tushiradi; xabar uni ochish uchun `o` ni taklif qiladi. `A` xuddi shuni darhol, oxirgi marta tanlangan akkaunt bilan qiladi. `e` shablonni shu yuborish uchun oʻzgartiradi (`{id}`, `{short}`, `{title}`); tahrir paytida `Ctrl+S` uni standart sifatida saqlaydi. Oynada `s` agent sozlamalarini ochadi: standart buyruq va akkauntlar — `Enter` qayta nomlaydi, `Space` yashiradi yoki koʻrsatadi. Hammasi darhol `~/.config/bdv/config.json` ga (`$XDG_CONFIG_HOME/bdv/config.json`) saqlanadi; u yerda `agent.accounts` ga akkaunt papkasini qoʻlda qoʻshish ham mumkin (`{"name": "work", "dir": "~/claude-work"}`). Interfeys inglizcha yoki ruscha, shuning uchun ekrandagi soʻzlar shu tillarda.
 
 ### Varaqlar
 
@@ -192,7 +194,7 @@ Memory va Formulas varaq birinchi marta ochilganda va unda `r` bosilganda `bd --
 | Kartochka | `↑↓`/`j k` aylantirish · `PgUp`/`PgDn` sahifa · `1`–`9` havola boʻyicha oʻtish (istalgan fokusdan; Specs va Decisions dan Tasks ni ochadi) |
 | Qidiruv | `/` ochish · yozish darhol filtrlaydi · `Enter` qadash · `Esc` tozalash |
 | Izoh | `m` tanlangan vazifaga izoh yozish · `Ctrl+S` yuborish · `Esc` yopish, qoralama saqlanadi |
-| Agent | `a` vazifani Claude Code sessiyasiga yuborish · `A` darhol yangi sessiya · oynada: `Enter` yuborish · `o` ochish · `e` buyruq · `r` yangilash · `Esc` yopish |
+| Agent | `a` vazifani Claude Code sessiyasiga yuborish · `A` darhol yangi sessiya · oynada: `Enter` yuborish · `o` ochish · `e` buyruq · `s` sozlamalar · `r` yangilash · `Esc` yopish |
 | Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Formulas da — varaqni qayta oʻqish) · `c` yopilganlar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `,` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
 | Sozlamalar | `,` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Esc` daraxtga qaytish |
 | Nusxalash | `y` ID · `Y` sarlavha · `D` tavsif (xom markdown) · `M` kartochka markdown koʻrinishida (sarlavha, ID, status, ustuvorlik, tur, tavsif, eslatmalar) |

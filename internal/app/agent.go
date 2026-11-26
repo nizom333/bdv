@@ -31,7 +31,12 @@ type Agents interface {
 	List(ctx context.Context, accs []agent.Account) agent.Listing
 	Send(ctx context.Context, s agent.Session, text string) error
 	Launch(ctx context.Context, acc agent.Account, dir, name, text string) (agent.Launched, error)
-	AttachCmd(acc agent.Account, id string) *exec.Cmd
+	// OpenCmd — команда, открывающая сессию в этом терминале; nil — не открыть.
+	OpenCmd(s agent.Session) *exec.Cmd
+	// Настройки (s в окне): все аккаунты со скрытыми, имя и скрытие, файл настроек.
+	AllAccounts() []agent.Account
+	SetAccount(dir, name string, hidden bool) error
+	ConfigPath() string
 }
 
 // agentToastFor — сколько держится итог отправки: дольше тоста копирования, в нём
@@ -77,11 +82,13 @@ func (r agentRow) key() string {
 
 // agentState — окно «Отправить агенту».
 type agentState struct {
-	open    bool
-	issue   string // полный id задачи
-	short   string
-	title   string
-	tpl     string // шаблон команды на эту отправку
+	open  bool
+	issue string // полный id задачи
+	short string
+	title string
+	tpl   string // шаблон команды на эту отправку
+	// editing — открыто поле ввода окна: шаблон на отправку или, в настройках,
+	// шаблон по умолчанию и имя аккаунта (edit).
 	editing bool
 	input   textinput.Model
 	loading bool
@@ -94,13 +101,19 @@ type agentState struct {
 	moved   bool   // человек двигал курсор: при пересборке не прыгать на «лучшую» строку
 	busy    string // идёт отправка или запуск: текст в строке подсказки
 	note    string // короткое сообщение в строке подсказки (o на интерактивной, ошибка сохранения)
+
+	edit editKind      // что правится, пока editing
+	conf agentSettings // экран настроек (s) вместо списка сессий
+	// clicked — номер строки (с 1) первого клика: второй клик по ней — Enter. Любая
+	// клавиша его сбрасывает, поэтому курсор, поставленный не мышью, первым кликом
+	// не срабатывает. 0 — первого клика не было.
+	clicked int
 }
 
 // lastLaunch — последняя запущенная фоновая сессия: o открывает её, пока виден тост.
 type lastLaunch struct {
-	acc   agent.Account
-	id    string
-	toast int // toastSeq тоста о запуске
+	s     agent.Session // фоновая сессия: Account, ID
+	toast int           // toastSeq тоста о запуске
 }
 
 // Сообщения окна.
@@ -120,7 +133,7 @@ type (
 		l   agent.Launched
 		err error
 	}
-	agentAttachedMsg struct {
+	agentOpenedMsg struct {
 		copied bool // перед attach команда скопирована в буфер
 		err    error
 	}
@@ -150,7 +163,7 @@ func (m Model) projectDir() string {
 // agentTarget — выбранная задача для отправки; ok=false — тост, что нечего отправлять.
 func (m *Model) agentTarget() (ok bool, cmd tea.Cmd) {
 	if m.o.Agents == nil {
-		return false, m.showToast(errorSt.Render("⚠ "+m.t.AgentUnavailable), toastFor)
+		return false, m.showToast(warn(m.t.AgentUnavailable), toastFor)
 	}
 	if m.selectedIssue() == nil {
 		return false, m.showToast(m.t.AgentPickTask, toastFor)
@@ -193,7 +206,7 @@ func (m *Model) initAgent() {
 		accs:  m.o.Agents.Accounts(),
 	}
 	if err := m.o.Agents.ConfigErr(); err != nil {
-		m.ag.note = errorSt.Render("⚠ " + m.t.AgentConfigFailed(oneLine(err)))
+		m.ag.note = warn(m.t.AgentConfigFailed(oneLine(err)))
 	}
 	m.agentRows()
 }
@@ -230,20 +243,6 @@ func inProject(cwd, root string) bool {
 	return cwd == root || strings.HasPrefix(cwd, root+string(filepath.Separator))
 }
 
-// sessRank — порядок внутри секции: свободные, в которые можно вписать, затем
-// свободные через буфер, занятые, фоновые. Курсор по умолчанию — на ранге 0.
-func sessRank(s agent.Session) int {
-	switch {
-	case s.Route.Kind == agent.Background:
-		return 3
-	case s.Busy:
-		return 2
-	case s.Route.Kind == agent.Clipboard:
-		return 1
-	}
-	return 0
-}
-
 // agentRows строит строки окна и ставит курсор: на ту же строку, что была, а пока
 // человек не двигал курсор — на лучшую (agentBest).
 func (m *Model) agentRows() {
@@ -271,7 +270,7 @@ func (m *Model) agentRows() {
 			}
 		}
 		by := func(a, b agent.Session) int {
-			return cmp.Or(cmp.Compare(sessRank(a), sessRank(b)), cmp.Compare(a.Name, b.Name))
+			return cmp.Or(cmp.Compare(a.Rank(), b.Rank()), cmp.Compare(a.Name, b.Name))
 		}
 		slices.SortStableFunc(mine, by)
 		slices.SortStableFunc(other, by)
@@ -318,7 +317,7 @@ func (m *Model) agentRows() {
 // иначе «новая сессия» последнего аккаунта, иначе первая.
 func (m Model) agentBest() int {
 	for i, r := range m.ag.rows {
-		if r.mine && sessRank(r.s) == 0 {
+		if r.mine && r.s.Rank() == 0 {
 			return i
 		}
 	}
@@ -374,6 +373,7 @@ func (m *Model) agentEdge(last bool) {
 
 // agentKey — клавиши открытого окна.
 func (m *Model) agentKey(msg tea.KeyMsg) tea.Cmd {
+	m.ag.clicked = 0
 	if m.ag.busy != "" {
 		// Идёт отправка или запуск: ждём ответа (Ctrl+C обработан раньше).
 		return nil
@@ -394,6 +394,9 @@ func (m *Model) agentKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return tea.Batch(cmds...)
 	}
+	if m.ag.conf.open {
+		return m.agentSettingsKey(msg.String())
+	}
 	switch msg.String() {
 	case "esc", "q":
 		m.ag = agentState{}
@@ -408,11 +411,9 @@ func (m *Model) agentKey(msg tea.KeyMsg) tea.Cmd {
 	case "r":
 		return m.reloadAgents()
 	case "e":
-		m.ag.editing = true
-		m.ag.note = ""
-		m.ag.input.SetValue(m.ag.tpl)
-		m.ag.input.CursorEnd()
-		return m.ag.input.Focus()
+		return m.startEdit(editSend, m.ag.tpl)
+	case "s":
+		m.openAgentSettings()
 	case "enter":
 		return m.agentEnter()
 	case "o":
@@ -430,20 +431,19 @@ func (m *Model) agentEditKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case "enter", "ctrl+s":
 		v := strings.TrimSpace(m.ag.input.Value())
+		m.ag.editing = false
+		m.ag.input.Blur()
+		if m.ag.edit != editSend {
+			// Настройки: шаблон по умолчанию или имя аккаунта, сохраняются сразу.
+			m.applyEdit(v)
+			return nil
+		}
 		if v == "" {
 			v = agent.DefaultCommand
 		}
 		m.ag.tpl = v
-		m.ag.editing = false
-		m.ag.input.Blur()
-		if msg.String() == "ctrl+s" {
-			cfg := m.o.Agents.Config()
-			cfg.Command = v
-			if err := m.o.Agents.SaveConfig(cfg); err != nil {
-				m.ag.note = errorSt.Render("⚠ " + m.t.AgentConfigFailed(oneLine(err)))
-			} else {
-				m.ag.note = m.t.AgentSavedTemplate
-			}
+		if msg.String() == "ctrl+s" && m.saveDefaultTemplate(v) {
+			m.ag.note = m.t.AgentSavedTemplate
 		}
 		return nil
 	}
@@ -468,14 +468,14 @@ func (m *Model) agentEnter() tea.Cmd {
 		if r.s.Route.Kind == agent.Background {
 			// В фоновую сессию не вписать: команда — в буфер, сессия открывается.
 			if agent.CheckText(m.ag.cmd()) != nil {
-				m.ag.note = errorSt.Render("⚠ " + m.t.AgentUnsafe)
+				m.ag.note = warn(m.t.AgentUnsafe)
 				return nil
 			}
 			if err := m.o.Copy(m.ag.cmd()); err != nil {
-				m.ag.note = errorSt.Render("⚠ " + m.t.CopyFailed(oneLine(err)))
+				m.ag.note = warn(m.t.CopyFailed(oneLine(err)))
 				return nil
 			}
-			return m.agentAttach(r.acc, r.s.ID, true)
+			return m.agentOpen(r.s, true)
 		}
 		m.ag.busy = m.t.AgentSending
 		s, text, root, ag := r.s, m.ag.cmd(), m.ctx, m.o.Agents
@@ -528,26 +528,35 @@ func (m *Model) quickLaunch() tea.Cmd {
 	return m.openAgent()
 }
 
-// agentOpenRow — o: открыть фоновую сессию под курсором.
+// agentOpenRow — o: открыть сессию под курсором здесь же (фоновую или Herdr).
 func (m *Model) agentOpenRow() tea.Cmd {
 	r, ok := m.ag.curRow()
 	if !ok || r.kind != rowSess {
 		return nil
 	}
-	if r.s.Route.Kind != agent.Background {
-		m.ag.note = m.t.AgentOpenOnlyBg
+	c := m.o.Agents.OpenCmd(r.s)
+	if c == nil {
+		m.ag.note = m.t.AgentNotOpenable
 		return nil
 	}
-	return m.agentAttach(r.acc, r.s.ID, false)
+	return m.agentExec(c, false)
 }
 
-// agentAttach закрывает окно и отдаёт терминал claude attach; по выходу bdv
-// возвращается (agentAttachedMsg).
-func (m *Model) agentAttach(acc agent.Account, id string, copied bool) tea.Cmd {
+// agentOpen закрывает окно и отдаёт терминал сессии (claude attach, hc attach); по
+// выходу bdv возвращается (agentOpenedMsg).
+func (m *Model) agentOpen(s agent.Session, copied bool) tea.Cmd {
+	c := m.o.Agents.OpenCmd(s)
+	if c == nil {
+		return nil
+	}
+	return m.agentExec(c, copied)
+}
+
+// agentExec закрывает окно и запускает c на весь терминал.
+func (m *Model) agentExec(c *exec.Cmd, copied bool) tea.Cmd {
 	m.ag = agentState{}
 	m.last = nil
-	c := m.o.Agents.AttachCmd(acc, id)
-	return m.o.Exec(c, func(err error) tea.Msg { return agentAttachedMsg{copied: copied, err: err} })
+	return m.o.Exec(c, func(err error) tea.Msg { return agentOpenedMsg{copied: copied, err: err} })
 }
 
 func (m *Model) onAgentSent(msg agentSentMsg) tea.Cmd {
@@ -560,10 +569,10 @@ func (m *Model) onAgentSent(msg agentSentMsg) tea.Cmd {
 	var fb *agent.Fallback
 	switch {
 	case msg.err == nil:
-		return m.showToast(m.t.AgentSent(cmd, card.CleanLine(msg.s.Name), viaName(msg.s.Route.Kind)), agentToastFor)
+		return m.showToast(m.t.AgentSent(cmd, card.CleanLine(msg.s.Name), msg.s.Route.Kind.Label()), agentToastFor)
 	case errors.As(msg.err, &fb):
 		if err := m.o.Copy(msg.cmd); err != nil {
-			return m.showToast(errorSt.Render("⚠ "+m.t.CopyFailed(oneLine(err))), agentToastFor)
+			return m.showToast(warn(m.t.CopyFailed(oneLine(err))), agentToastFor)
 		}
 		s := m.t.AgentCopied(cmd, sess)
 		if why := m.agentWhy(fb); why != "" {
@@ -571,13 +580,13 @@ func (m *Model) onAgentSent(msg agentSentMsg) tea.Cmd {
 		}
 		return m.showToast(s, agentToastFor)
 	case errors.Is(msg.err, agent.ErrUnsafeText):
-		return m.showToast(errorSt.Render("⚠ "+m.t.AgentUnsafe), agentToastFor)
+		return m.showToast(warn(m.t.AgentUnsafe), agentToastFor)
 	case errors.Is(msg.err, agent.ErrNoEnter):
 		return m.showToast(m.t.AgentNoEnter(cmd, card.CleanLine(msg.s.Name)), agentToastFor)
 	case errors.Is(msg.err, agent.ErrNotConfirmed):
-		return m.showToast(errorSt.Render("⚠ "+m.t.AgentNotConfirmed(card.CleanLine(msg.s.Name))), agentToastFor)
+		return m.showToast(warn(m.t.AgentNotConfirmed(card.CleanLine(msg.s.Name))), agentToastFor)
 	}
-	return m.showToast(errorSt.Render("⚠ "+m.t.AgentSendFailed(oneLine(msg.err))), agentToastFor)
+	return m.showToast(warn(m.t.AgentSendFailed(oneLine(msg.err))), agentToastFor)
 }
 
 // agentWhy — почему команда скопирована, а не вписана; "" — понятно из колонки.
@@ -599,10 +608,10 @@ func (m *Model) onAgentLaunched(msg agentLaunchedMsg) tea.Cmd {
 	}
 	m.ag = agentState{}
 	if errors.Is(msg.err, agent.ErrUnsafeText) {
-		return m.showToast(errorSt.Render("⚠ "+m.t.AgentUnsafe), agentToastFor)
+		return m.showToast(warn(m.t.AgentUnsafe), agentToastFor)
 	}
 	if msg.err != nil {
-		return m.showToast(errorSt.Render("⚠ "+m.t.AgentLaunchFailed(oneLine(msg.err))), agentToastFor)
+		return m.showToast(warn(m.t.AgentLaunchFailed(oneLine(msg.err))), agentToastFor)
 	}
 	cfg := m.o.Agents.Config()
 	if cfg.LastAccount != msg.acc.Dir {
@@ -618,15 +627,16 @@ func (m *Model) onAgentLaunched(msg agentLaunchedMsg) tea.Cmd {
 	cmd := m.showToast(text, agentToastFor)
 	m.last = nil
 	if msg.l.ID != "" {
-		m.last = &lastLaunch{acc: msg.acc, id: msg.l.ID, toast: m.toastSeq}
+		bg := agent.Session{Account: msg.acc, ID: msg.l.ID, Name: msg.l.Name, Route: agent.Route{Kind: agent.Background, Target: msg.l.ID}}
+		m.last = &lastLaunch{s: bg, toast: m.toastSeq}
 	}
 	return cmd
 }
 
-func (m *Model) onAgentAttached(msg agentAttachedMsg) tea.Cmd {
+func (m *Model) onAgentOpened(msg agentOpenedMsg) tea.Cmd {
 	switch {
 	case msg.err != nil:
-		return m.showToast(errorSt.Render("⚠ "+m.t.AgentAttachFailed(oneLine(msg.err))), agentToastFor)
+		return m.showToast(warn(m.t.AgentOpenFailed(oneLine(msg.err))), agentToastFor)
 	case msg.copied:
 		return m.showToast(m.t.AgentPastedHint, toastFor)
 	}
@@ -640,19 +650,7 @@ func (m *Model) openLaunched() (tea.Cmd, bool) {
 	}
 	l := *m.last
 	m.toast = ""
-	return m.agentAttach(l.acc, l.id, false), true
-}
-
-func viaName(k agent.RouteKind) string {
-	switch k {
-	case agent.Herdr:
-		return "Herdr"
-	case agent.Tmux:
-		return "tmux"
-	case agent.ITerm:
-		return "iTerm2"
-	}
-	return ""
+	return m.agentOpen(l.s, false), true
 }
 
 // oneLine — первая непустая строка ошибки без управляющих символов: firstLine режет
@@ -671,6 +669,13 @@ func oneLine(err error) string {
 
 // --- Вид окна ---
 
+// Раскладка окна: над списком рамка, строка команды (или файла настроек) и пустая;
+// всего обвязки — ещё пустая, подсказка, клавиши и нижняя рамка.
+const (
+	agentListTop = 3 // строк окна над первой строкой списка
+	agentChrome  = 9 // строк окна вне списка (с рамкой) плюс поля экрана
+)
+
 // agentBox — размеры окна: ширина целиком (с рамкой) по содержимому, но не шире
 // экрана без полей, и высота списка строк.
 func (m Model) agentBox() (bw, listH int) {
@@ -678,12 +683,19 @@ func (m Model) agentBox() (bw, listH int) {
 	want := 4 + m.agentNameW() + 1 + aw + 1 + sw + 1 + vw
 	want = max(want, ansi.StringWidth(m.t.AgentKeys), ansi.StringWidth(m.t.AgentEditKeys))
 	want = max(want, ansi.StringWidth(m.t.AgentCommand+" "+m.ag.cmd()+"  "+m.t.AgentEdit))
+	if m.ag.conf.open {
+		want = m.settingsWidth()
+	}
 	bw = min(m.width-4, want+4)
 	if bw < 30 {
 		bw = m.width
 	}
 	// Рамка (2), команда, пустая, пустая, подсказка, клавиши — 7 строк обвязки.
-	listH = max(1, min(len(m.ag.rows), m.height-2-7))
+	n := len(m.ag.rows)
+	if m.ag.conf.open {
+		n = m.ag.conf.lines()
+	}
+	listH = max(1, min(n, m.height-agentChrome))
 	return bw, listH
 }
 
@@ -710,13 +722,59 @@ func (m *Model) agentScroll() {
 	m.ag.offset = max(0, min(m.ag.offset, len(m.ag.rows)-h))
 }
 
+// agentOrigin — левый верхний угол окна на экране и его строки.
+func (m Model) agentOrigin() (x0, y0 int, box []string) {
+	box = m.agentLines()
+	bw := ansi.StringWidth(box[0])
+	return max(0, (m.width-bw)/2), max(0, (m.height-len(box))/2), box
+}
+
+// agentMouse — колесо двигает выбор; клик выбирает строку, клик по выбранной —
+// как Enter (двойной клик отправляет). Во время отправки и правки мышь молчит.
+func (m *Model) agentMouse(msg tea.MouseMsg) tea.Cmd {
+	if m.ag.busy != "" || m.ag.editing {
+		return nil
+	}
+	switch msg.Button {
+	case tea.MouseButtonWheelUp:
+		return m.agentKey(tea.KeyMsg{Type: tea.KeyUp})
+	case tea.MouseButtonWheelDown:
+		return m.agentKey(tea.KeyMsg{Type: tea.KeyDown})
+	case tea.MouseButtonLeft:
+	default:
+		return nil
+	}
+	x0, y0, box := m.agentOrigin()
+	bw := ansi.StringWidth(box[0])
+	if msg.X <= x0 || msg.X >= x0+bw-1 {
+		return nil
+	}
+	line := msg.Y - y0 - agentListTop
+	_, listH := m.agentBox()
+	if line < 0 || line >= listH {
+		return nil
+	}
+	if m.ag.conf.open {
+		return m.settingsClick(line)
+	}
+	i := m.ag.offset + line
+	if i >= len(m.ag.rows) || !m.ag.rows[i].selectable() {
+		return nil
+	}
+	// Второй клик по той же строке — Enter; первый только выбирает, даже если
+	// курсор уже стоял там (его поставил bdv, а не человек).
+	if i == m.ag.cursor && m.ag.clicked == i+1 {
+		return m.agentEnter()
+	}
+	m.ag.cursor, m.ag.moved, m.ag.note, m.ag.clicked = i, true, "", i+1
+	return nil
+}
+
 // agentView — главный экран с окном поверх, по центру.
 func (m Model) agentView() string {
 	lines := strings.Split(m.mainView(), "\n")
-	box := m.agentLines()
+	x0, y0, box := m.agentOrigin()
 	bw := ansi.StringWidth(box[0])
-	x0 := max(0, (m.width-bw)/2)
-	y0 := max(0, (m.height-len(box))/2)
 	for i, bl := range box {
 		y := y0 + i
 		if y >= len(lines) {
@@ -732,6 +790,18 @@ func (m Model) agentView() string {
 func (m Model) agentLines() []string {
 	bw, listH := m.agentBox()
 	iw := max(1, bw-4) // ширина текста: рамка и поле в один пробел с каждой стороны
+	if m.ag.conf.open {
+		var body []string
+		for _, l := range m.agentSettingsLines(iw, listH) {
+			body = append(body, " "+l+" ")
+		}
+		keys := m.t.AgentSettingsKeys
+		if m.ag.editing {
+			keys = m.t.AgentSaveKeys
+		}
+		body = append(body, "", " "+fit(m.agentSettingsHint(), iw)+" ", " "+fit(faintSt.Render(keys), iw)+" ")
+		return frame(m.t.AgentSettingsTitle, body, bw, true)
+	}
 	body := []string{" " + m.agentCmdLine(iw) + " ", ""}
 	for i := m.ag.offset; i < len(m.ag.rows) && i < m.ag.offset+listH; i++ {
 		body = append(body, " "+m.agentRowLine(i, iw)+" ")
@@ -785,46 +855,54 @@ func (m Model) agentRowLine(i, w int) string {
 		t := "── " + r.text + " "
 		return faintSt.Render(t + strings.Repeat("─", max(0, w-ansi.StringWidth(t))))
 	case rowErr:
-		return fit(errorSt.Render("⚠ "+r.text), w)
+		return fit(warn(r.text), w)
 	case rowInfo:
 		return fit(faintSt.Render("  "+r.text), w)
 	}
 	aw, sw, vw := m.agentCols()
-	// Узко — сначала уходит статус, затем доставка: имя важнее.
+	// Узко — колонки сокращаются, а не пропадают: доставка становится значком,
+	// аккаунт — тремя буквами, и только потом уходит статус. Имя важнее всего.
 	// Имя — по самому длинному, остаток ширины уходит вправо, а не в разрыв.
+	shortVia, shortAcc, showStatus := false, false, true
 	nw := min(m.agentNameW(), w-4-aw-sw-vw-3)
-	showS, showV := true, true
 	if nw < 12 {
-		showS, nw = false, nw+sw+1
+		shortVia, nw = true, nw+vw-2
+		vw = 2
+	}
+	if nw < 12 && aw > 3 && m.accsDistinctIn3() {
+		shortAcc, nw = true, nw+aw-3
+		aw = 3
 	}
 	if nw < 12 {
-		showV, nw = false, nw+vw+1
+		showStatus, nw = false, nw+sw+1
 	}
-	nw = max(4, nw)
+	nw = max(4, min(nw, m.agentNameW()))
 	mark, name, status, via := "+ ", strings.TrimPrefix(m.t.AgentNewSession, "+ "), "", ""
 	if r.kind == rowSess {
 		name = card.CleanLine(r.s.Name)
 		switch {
 		case r.s.Route.Kind == agent.Background:
-			mark, status, via = "○ ", m.t.AgentBackground, m.t.AgentViaOpen
+			mark, status = "○ ", m.t.AgentBackground
 		case r.s.Busy:
 			mark, status = "◐ ", m.t.AgentBusy
 		default:
 			mark, status = "● ", m.t.AgentIdle
 		}
-		if via == "" {
-			via = "→ " + cmp.Or(viaName(r.s.Route.Kind), m.t.AgentViaClipboard)
-		}
+		via = m.viaText(r.s.Route.Kind, shortVia)
 	}
 	cur := "  "
 	if sel {
 		cur = "▸ "
 	}
-	s := cur + mark + fit(name, nw) + " " + fit(m.accName(r.acc), aw)
-	if showS {
+	acc := m.accName(r.acc)
+	if shortAcc {
+		acc = ansi.Truncate(acc, 3, "")
+	}
+	s := cur + mark + fit(name, nw) + " " + fit(acc, aw)
+	if showStatus {
 		s += " " + fit(status, sw)
 	}
-	if showV {
+	if via != "" {
 		s += " " + via
 	}
 	base := rowBase(sel, true)
@@ -832,6 +910,37 @@ func (m Model) agentRowLine(i, w int) string {
 		return fit(faintSt.Render(s), w)
 	}
 	return base.Render(fit(s, w))
+}
+
+// accsDistinctIn3 — имена аккаунтов окна различимы по первым трём буквам: иначе
+// сокращение спутало бы аккаунты (office и offer — оба «rah»).
+func (m Model) accsDistinctIn3() bool {
+	seen := map[string]string{}
+	for _, a := range m.ag.accs {
+		n := m.accName(a)
+		k := ansi.Truncate(n, 3, "")
+		if prev, ok := seen[k]; ok && prev != n {
+			return false
+		}
+		seen[k] = n
+	}
+	return true
+}
+
+// viaText — колонка доставки: «→ Herdr», «→ буфер», «o открыть»; short — значок для
+// узкого экрана: →H, →t, →i, ⧉, o.
+func (m Model) viaText(k agent.RouteKind, short bool) string {
+	switch {
+	case k == agent.Background && short:
+		return "o"
+	case k == agent.Background:
+		return m.t.AgentViaOpen
+	case short && k.Typeable():
+		return "→" + k.Label()[:1]
+	case short:
+		return "⧉"
+	}
+	return "→ " + cmp.Or(k.Label(), m.t.AgentViaClipboard)
 }
 
 // agentHint — строка под списком: идёт отправка, сообщение или что сделает Enter.
@@ -854,6 +963,8 @@ func (m Model) agentHint() string {
 			return faintSt.Render(m.t.AgentClipHint)
 		case r.s.Busy:
 			return faintSt.Render(m.t.AgentBusyHint)
+		case r.s.Route.Kind == agent.Herdr:
+			return faintSt.Render(m.t.AgentHerdrHint(m.tildePath(r.s.Cwd)))
 		}
 		return faintSt.Render(m.t.AgentSessHint(m.tildePath(r.s.Cwd)))
 	}

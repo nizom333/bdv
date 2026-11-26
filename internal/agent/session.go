@@ -112,6 +112,23 @@ const (
 	Background
 )
 
+// routeKinds — программа терминала и подпись для экрана по виду доставки. Одна
+// таблица на всё: проверку PATH, колонку «доставка», тосты.
+var routeKinds = map[RouteKind]struct{ prog, label string }{
+	Herdr: {"hc", "Herdr"},
+	Tmux:  {"tmux", "tmux"},
+	ITerm: {"osascript", "iTerm2"},
+}
+
+// Program — программа, через которую вписывается текст; "" — вписать нельзя.
+func (k RouteKind) Program() string { return routeKinds[k].prog }
+
+// Label — имя терминала для экрана; "" — вписать нельзя.
+func (k RouteKind) Label() string { return routeKinds[k].label }
+
+// Typeable — в сессию можно вписать текст.
+func (k RouteKind) Typeable() bool { return k.Program() != "" }
+
 // Route — способ доставки и адрес: терминал Herdr, панель tmux, сессия iTerm2, id фоновой.
 type Route struct {
 	Kind   RouteKind
@@ -144,6 +161,20 @@ type Session struct {
 	PID       int
 	Busy      bool // занята: status busy или state working
 	Route     Route
+}
+
+// Rank — порядок в списке: свободные, в которые можно вписать; свободные через
+// буфер; занятые; фоновые. Ранг 0 — лучшая цель для отправки.
+func (s Session) Rank() int {
+	switch {
+	case s.Route.Kind == Background:
+		return 3
+	case s.Busy:
+		return 2
+	case !s.Route.Kind.Typeable():
+		return 1
+	}
+	return 0
 }
 
 // AccountError — список одного аккаунта не получен.
@@ -233,8 +264,7 @@ func (s *Service) usable(r Route) Route {
 	if look == nil {
 		look = exec.LookPath
 	}
-	prog := map[RouteKind]string{Tmux: "tmux", Herdr: "hc", ITerm: "osascript"}[r.Kind]
-	if prog != "" {
+	if prog := r.Kind.Program(); prog != "" {
 		if _, err := look(prog); err != nil {
 			return Route{}
 		}

@@ -141,48 +141,64 @@ type Catalog struct {
 	CommentTimeoutFmt string
 
 	// Отправка задачи в сессию Claude Code (клавиши a и A).
-	AgentHint            string // подсказка клавиши a справа в статус-строке
-	AgentTitleFmt        string // заголовок окна: id задачи
-	AgentCommand         string // подпись строки команды
-	AgentTemplate        string // подпись строки шаблона при правке
-	AgentEdit            string // подсказка e справа от команды
-	AgentPlaceholders    string // подсказка справа от шаблона при правке
-	AgentNewSession      string // строка «новая сессия»
-	AgentMainAccount     string // имя основного аккаунта без имени из настроек
-	AgentThisProjectFmt  string // секция сессий в папке проекта: имя проекта
-	AgentOthers          string // секция остальных сессий
-	AgentOpenSessions    string // секция сессий, когда в проекте их нет
-	AgentIdle            string
-	AgentBusy            string
-	AgentBackground      string
-	AgentLoading         string // список ещё собирается
-	AgentNoSessions      string // открытых сессий нет
-	AgentKeys            string // клавиши окна
-	AgentEditKeys        string // клавиши правки шаблона
-	AgentNewHintFmt      string // что сделает Enter на «новая сессия»: папка
-	AgentSessHintFmt     string // Enter на сессии: папка сессии
-	AgentBusyHint        string
-	AgentClipHint        string
-	AgentBgHint          string
-	AgentViaClipboard    string // колонка доставки: буфер
-	AgentViaOpen         string // колонка доставки фоновой: o открыть
-	AgentSending         string
-	AgentLaunching       string
-	AgentSentFmt         string // команда, сессия, способ
-	AgentCopiedFmt       string // команда, сессия
-	AgentWhyDraft        string // почему скопировано: черновик
-	AgentWhyNoPrompt     string // почему скопировано: поле ввода не видно
+	AgentHint           string // подсказка клавиши a справа в статус-строке
+	AgentTitleFmt       string // заголовок окна: id задачи
+	AgentCommand        string // подпись строки команды
+	AgentTemplate       string // подпись строки шаблона при правке
+	AgentEdit           string // подсказка e справа от команды
+	AgentPlaceholders   string // подсказка справа от шаблона при правке
+	AgentNewSession     string // строка «новая сессия»
+	AgentMainAccount    string // имя основного аккаунта без имени из настроек
+	AgentThisProjectFmt string // секция сессий в папке проекта: имя проекта
+	AgentOthers         string // секция остальных сессий
+	AgentOpenSessions   string // секция сессий, когда в проекте их нет
+	AgentIdle           string
+	AgentBusy           string
+	AgentBackground     string
+	AgentLoading        string // список ещё собирается
+	AgentNoSessions     string // открытых сессий нет
+	AgentKeys           string // клавиши окна
+	AgentEditKeys       string // клавиши правки шаблона
+	AgentNewHintFmt     string // что сделает Enter на «новая сессия»: папка
+	AgentSessHintFmt    string // Enter на сессии: папка сессии
+	AgentHerdrHintFmt   string // Enter и o на сессии Herdr: папка сессии
+	AgentBusyHint       string
+	AgentClipHint       string
+	AgentBgHint         string
+	AgentViaClipboard   string // колонка доставки: буфер
+	AgentViaOpen        string // колонка доставки фоновой: o открыть
+	AgentSending        string
+	AgentLaunching      string
+	AgentSentFmt        string // команда, сессия, способ
+	AgentCopiedFmt      string // команда, сессия
+	AgentWhyDraft       string // почему скопировано: черновик
+	AgentWhyNoPrompt    string // почему скопировано: поле ввода не видно
+	// Настройки агента (s в окне).
+	AgentSettingsTitle   string
+	AgentSettingsFileFmt string // путь файла настроек
+	AgentNameLabel       string
+	AgentDefaultTemplate string
+	AgentAccounts        string
+	AgentShown           string
+	AgentHiddenState     string
+	AgentTemplateHint    string
+	AgentAccountHint     string
+	AgentSettingsKeys    string
+	AgentSaveKeys        string
+	AgentNameTakenFmt    string // имя аккаунта уже у другого
+	AgentSaved           string
+	AgentLastAccount     string
 	AgentUnsafe          string // команда с управляющими символами или ведущим «-»
 	AgentNoEnterFmt      string // команда вписана, Enter не нажался: команда, сессия
 	AgentNotConfirmedFmt string // Herdr не ответил: сессия
 	AgentSendFailedFmt   string
 	AgentLaunchedFmt     string // имя сессии, аккаунт
 	AgentLaunchFailedFmt string
-	AgentAttachFailedFmt string
+	AgentOpenFailedFmt   string
 	AgentPastedHint      string // после attach фоновой: команда была в буфере
 	AgentUnavailable     string // claude нет в PATH
 	AgentPickTask        string // a без выбранной задачи
-	AgentOpenOnlyBg      string // o на интерактивной сессии
+	AgentNotOpenable     string // o на сессии, которую отсюда не открыть (tmux, iTerm2, буфер)
 	AgentConfigFailedFmt string // ошибка файла настроек bdv
 	AgentSavedTemplate   string // шаблон сохранён по умолчанию
 
@@ -540,12 +556,21 @@ func (c *Catalog) AgentLaunchFailed(msg string) string {
 	return fmt.Sprintf(c.AgentLaunchFailedFmt, msg)
 }
 
-// AgentAttachFailed — claude attach не открыл сессию.
-func (c *Catalog) AgentAttachFailed(msg string) string {
-	return fmt.Sprintf(c.AgentAttachFailedFmt, msg)
+// AgentOpenFailed — claude attach или hc attach не открыл сессию.
+func (c *Catalog) AgentOpenFailed(msg string) string {
+	return fmt.Sprintf(c.AgentOpenFailedFmt, msg)
 }
 
 // AgentConfigFailed — файл настроек bdv не прочитан или не записан.
 func (c *Catalog) AgentConfigFailed(msg string) string {
 	return fmt.Sprintf(c.AgentConfigFailedFmt, msg)
 }
+
+// AgentHerdrHint — Enter и o на сессии в терминале Herdr: её папка.
+func (c *Catalog) AgentHerdrHint(dir string) string { return fmt.Sprintf(c.AgentHerdrHintFmt, dir) }
+
+// AgentSettingsFile — куда сохраняются настройки агента.
+func (c *Catalog) AgentSettingsFile(p string) string { return fmt.Sprintf(c.AgentSettingsFileFmt, p) }
+
+// AgentNameTaken — имя уже у другого аккаунта.
+func (c *Catalog) AgentNameTaken(name string) string { return fmt.Sprintf(c.AgentNameTakenFmt, name) }

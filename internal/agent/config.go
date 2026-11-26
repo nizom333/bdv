@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -108,4 +109,19 @@ func readTop(path string) (map[string]json.RawMessage, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return top, nil
+}
+
+// SetAccount — настройки с именем и скрытием аккаунта папки dir. Запись этой папки
+// (в том числе через ~) обновляется, иначе добавляется. Пустое имя — имя по папке.
+func (c Config) SetAccount(home, dir, name string, hidden bool) Config {
+	accs := slices.Clone(c.Accounts)
+	for i, a := range accs {
+		if expand(a.Dir, home) == filepath.Clean(dir) {
+			accs[i].Name, accs[i].Hidden = name, hidden
+			c.Accounts = accs
+			return c
+		}
+	}
+	c.Accounts = append(accs, AccountConf{Name: name, Dir: dir, Hidden: hidden})
+	return c
 }

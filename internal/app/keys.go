@@ -323,6 +323,10 @@ func (m *Model) detailKey(k string) {
 // При открытом поле комментария, экране настроек и выключенном перехвате (S) мышь ничего не делает:
 // события, пришедшие до того, как терминал выключил режим, отбрасываются.
 func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
+	if m.ag.open && !m.mouseOff && msg.Action == tea.MouseActionPress {
+		// Окно агента забирает мышь: колесо и клики — по его строкам.
+		return m.agentMouse(msg)
+	}
 	if m.mouseOff || m.forest == nil || m.help || m.commenting || m.set.open || m.ag.open || msg.Action != tea.MouseActionPress {
 		return nil
 	}

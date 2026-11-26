@@ -36,3 +36,14 @@ func (h *Hub) SaveConfig(c Config) error {
 
 // Accounts — аккаунты по настройкам и папкам в домашней.
 func (h *Hub) Accounts() []Account { return Accounts(h.cfg, h.home) }
+
+// AllAccounts — все аккаунты, со скрытыми (для настроек).
+func (h *Hub) AllAccounts() []Account { return AllAccounts(h.cfg, h.home) }
+
+// SetAccount сохраняет имя и скрытие аккаунта папки dir.
+func (h *Hub) SetAccount(dir, name string, hidden bool) error {
+	return h.SaveConfig(h.cfg.SetAccount(h.home, dir, name, hidden))
+}
+
+// ConfigPath — файл настроек bdv.
+func (h *Hub) ConfigPath() string { return h.path }

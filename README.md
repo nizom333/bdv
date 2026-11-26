@@ -164,7 +164,9 @@ If there is no beads database yet (no `.beads` in the current directory or above
 - `→ clipboard`: the terminal can't be typed into (Ghostty, Warp, Terminal.app, Claude Desktop): `Enter` copies the command.
 - `o open`: a background session; `Enter` copies the command and opens the session with `claude attach`, `o` just opens it.
 
-`Enter` on **New session** runs `claude --bg -n <id> "<command>"` in the project folder with that account; the toast offers `o` to open it. `A` does the same at once with the account you used last. `e` edits the template for this send (`{id}`, `{short}`, `{title}`); `Ctrl+S` while editing saves it as the default. Settings live in `~/.config/bdv/config.json` (`$XDG_CONFIG_HOME/bdv/config.json`): `agent.command`, and `agent.accounts` to rename (`{"name": "work", "dir": "~/.claude-x"}`), hide (`"hidden": true`) or add an account.
+`o` opens a background session (`claude attach`, `Ctrl+Z` comes back) or a session in a Herdr terminal (`hc attach`, `Ctrl+\` comes back) right in bdv's terminal. The mouse works too: the wheel moves the selection, a click selects a line, a second click on it sends.
+
+`Enter` on **New session** runs `claude --bg -n <id> "<command>"` in the project folder with that account; the toast offers `o` to open it. `A` does the same at once with the account you used last. `e` edits the template for this send (`{id}`, `{short}`, `{title}`); `Ctrl+S` while editing saves it as the default. `s` in the window opens the agent settings: the default command, and the accounts — `Enter` renames one, `Space` hides or shows it. They are saved at once to `~/.config/bdv/config.json` (`$XDG_CONFIG_HOME/bdv/config.json`), where `agent.accounts` can also add an account folder by hand (`{"name": "work", "dir": "~/claude-work"}`).
 
 ### Tabs
 
@@ -192,7 +194,7 @@ Memory and Formulas are read with `bd --readonly memories --json`, `bd --readonl
 | Card | `↑↓`/`j k` scroll · `PgUp`/`PgDn` page · `1`–`9` follow link (in any focus; from Specs and Decisions it opens Tasks) |
 | Search | `/` open · typing filters at once · `Enter` pin · `Esc` clear |
 | Comment | `m` write a comment on the selected task · `Ctrl+S` send · `Esc` close, the draft is kept |
-| Agent | `a` send the task to a Claude Code session · `A` new session at once · in the window: `Enter` send · `o` open · `e` command · `r` refresh · `Esc` close |
+| Agent | `a` send the task to a Claude Code session · `A` new session at once · in the window: `Enter` send · `o` open · `e` command · `s` settings · `r` refresh · `Esc` close |
 | Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Formulas: reload the tab) · `c` closed · `e` events · `p` priority groups · `R` ready only · `,` bd settings · `?` help · `q`/`Ctrl+C` quit |
 | Settings | `,` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Esc` back to the tree |
 | Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) |

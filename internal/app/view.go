@@ -364,6 +364,13 @@ func (m Model) statusLine() string {
 	if m.mouseOff {
 		parts = append(parts, m.t.MouseOffToggle)
 	}
+	if m.o.Agents != nil {
+		if err := m.o.Agents.ConfigErr(); err != nil {
+			// Битый config.json bdv виден всё время: пока он не исправлен, настройки
+			// агента не сохраняются.
+			parts = append(parts, m.configFailed(err))
+		}
+	}
 	if !m.typing && q != "" {
 		parts = append(parts, m.t.Filter(card.CleanLine(q)))
 	}

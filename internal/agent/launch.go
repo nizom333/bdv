@@ -66,11 +66,24 @@ func (s *Service) Launch(ctx context.Context, acc Account, dir, name, text strin
 	return l, nil
 }
 
-// AttachCmd — команда, открывающая фоновую сессию в этом терминале.
-func (s *Service) AttachCmd(acc Account, id string) *exec.Cmd {
-	c := exec.Command("claude", "attach", id)
-	c.Env = acc.Env(s.baseEnv())
-	return c
+// OpenCmd — команда, открывающая сессию в этом терминале; nil — так не открыть.
+// Фоновая — claude attach (выход: ← или Ctrl+Z); в терминале Herdr — hc attach
+// (выход: Ctrl+\). Сессии tmux и iTerm2 живут в чужом окне: их не открыть отсюда.
+func (s *Service) OpenCmd(sess Session) *exec.Cmd {
+	switch sess.Route.Kind {
+	case Background:
+		c := exec.Command("claude", "attach", sess.ID)
+		c.Env = sess.Account.Env(s.baseEnv())
+		return c
+	case Herdr:
+		c := exec.Command("hc", "attach", sess.Route.Target)
+		c.Env = dropEnv(s.baseEnv(), "HC_TERMINAL_ID", "HC_SCOPE")
+		if sess.Route.Socket != "" {
+			c.Env = setEnv(c.Env, "HC_TERMINAL_SOCKET", sess.Route.Socket)
+		}
+		return c
+	}
+	return nil
 }
 
 // Available — claude есть в PATH.

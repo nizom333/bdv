@@ -22,6 +22,8 @@ type Account struct {
 	Dir  string // абсолютный путь
 	// Main — основной аккаунт (~/.claude): запускается без CLAUDE_CONFIG_DIR.
 	Main bool
+	// Hidden — скрыт в настройках: в окне агента его нет (только в AllAccounts).
+	Hidden bool
 }
 
 // Env — окружение base для команд claude этого аккаунта. У основного переменная
@@ -40,10 +42,21 @@ func (a Account) Env(base []string) []string {
 	return out
 }
 
-// Accounts — аккаунты по порядку: основной (~/.claude), затем из настроек в их порядке,
-// затем найденные папки ~/.claude-* с подпапкой sessions/ по алфавиту. Настройки
-// переименовывают и скрывают найденные; скрытые не попадают в список.
+// Accounts — видимые аккаунты (AllAccounts без скрытых).
 func Accounts(cfg Config, home string) []Account {
+	var out []Account
+	for _, a := range AllAccounts(cfg, home) {
+		if !a.Hidden {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// AllAccounts — все аккаунты по порядку: основной (~/.claude), затем из настроек в их
+// порядке, затем найденные папки ~/.claude-* с подпапкой sessions/ по алфавиту.
+// Настройки переименовывают и скрывают (Hidden) найденные.
+func AllAccounts(cfg Config, home string) []Account {
 	mainDir := filepath.Join(home, ".claude")
 	conf := map[string]AccountConf{}
 	var order []string
@@ -76,10 +89,7 @@ func Accounts(cfg Config, home string) []Account {
 	out := make([]Account, 0, len(dirs))
 	for _, d := range dirs {
 		c := conf[d]
-		if c.Hidden {
-			continue
-		}
-		a := Account{Dir: d, Main: d == mainDir, Name: c.Name}
+		a := Account{Dir: d, Main: d == mainDir, Name: c.Name, Hidden: c.Hidden}
 		if a.Name == "" && !a.Main {
 			a.Name = strings.TrimPrefix(filepath.Base(d), ".claude-")
 		}

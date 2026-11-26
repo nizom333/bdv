@@ -1,0 +1,300 @@
+package app
+
+import (
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/nizom333/bdv/internal/agent"
+	"github.com/nizom333/bdv/internal/card"
+)
+
+// --- Настройки агента: s в окне отправки ---
+//
+// Строка 0 — шаблон команды по умолчанию, дальше — аккаунты (со скрытыми). Всё
+// сохраняется сразу в настройки bdv; Esc возвращает к списку сессий, он собирается
+// заново: имена и скрытие уже новые.
+
+// editKind — что правится в поле ввода окна.
+type editKind int
+
+const (
+	editSend    editKind = iota // шаблон на эту отправку (e)
+	editDefault                 // шаблон по умолчанию (настройки)
+	editName                    // имя аккаунта (настройки)
+)
+
+// agentSettings — экран настроек в окне агента.
+type agentSettings struct {
+	open    bool
+	cur     int             // 0 — шаблон, 1… — аккаунты
+	off     int             // прокрутка строк
+	accs    []agent.Account // все аккаунты, со скрытыми
+	editAcc agent.Account   // аккаунт, имя которого правится
+}
+
+// lines — число строк списка настроек (шаблон, заголовок, аккаунты).
+func (s agentSettings) lines() int { return 2 + len(s.accs) }
+
+// rowOfItem — строка списка пункта i (0 — шаблон, дальше аккаунты за заголовком).
+func rowOfItem(i int) int {
+	if i == 0 {
+		return 0
+	}
+	return i + 1
+}
+
+// itemOfRow — пункт строки списка; -1 — заголовок или мимо.
+func (s agentSettings) itemOfRow(r int) int {
+	switch {
+	case r == 0:
+		return 0
+	case r >= 2 && r-1 <= len(s.accs):
+		return r - 1
+	}
+	return -1
+}
+
+// openAgentSettings — s в окне: экран настроек с курсором на шаблоне.
+func (m *Model) openAgentSettings() {
+	m.ag.conf = agentSettings{open: true, accs: m.o.Agents.AllAccounts()}
+	m.ag.note = ""
+}
+
+// closeAgentSettings — назад к списку сессий. Старый список выбрасывается сразу: по
+// строкам скрытого или переименованного аккаунта нельзя отправить, пока идёт новый.
+func (m *Model) closeAgentSettings() tea.Cmd {
+	m.ag.conf = agentSettings{}
+	m.ag.note = ""
+	m.ag.accs = m.o.Agents.Accounts()
+	m.ag.list = agent.Listing{}
+	m.ag.moved = false
+	return m.reloadAgents()
+}
+
+// agentSettingsKey — клавиши экрана настроек (поле ввода обрабатывает agentEditKey).
+func (m *Model) agentSettingsKey(k string) tea.Cmd {
+	c := &m.ag.conf
+	n := 1 + len(c.accs)
+	switch k {
+	case "esc", "q":
+		return m.closeAgentSettings()
+	case "j", "down":
+		c.cur = min(n-1, c.cur+1)
+	case "k", "up":
+		c.cur = max(0, c.cur-1)
+	case "g", "home":
+		c.cur = 0
+	case "G", "end":
+		c.cur = n - 1
+	case "enter":
+		if c.cur == 0 {
+			return m.startEdit(editDefault, m.o.Agents.Config().Template())
+		}
+		c.editAcc = c.accs[c.cur-1]
+		return m.startEdit(editName, c.editAcc.Name)
+	case " ", "space":
+		if c.cur > 0 {
+			m.toggleAccount(c.accs[c.cur-1])
+		}
+		return nil
+	default:
+		return nil
+	}
+	m.ag.note = ""
+	m.agentSettingsScroll()
+	return nil
+}
+
+// agentSettingsScroll держит строку курсора настроек в видимой части.
+func (m *Model) agentSettingsScroll() {
+	c := &m.ag.conf
+	_, h := m.agentBox()
+	r := rowOfItem(c.cur)
+	if c.cur == 1 {
+		r = 1 // первый аккаунт — вместе с заголовком над ним
+	}
+	if r < c.off {
+		c.off = r
+	}
+	if rr := rowOfItem(c.cur); rr >= c.off+h {
+		c.off = rr - h + 1
+	}
+	c.off = max(0, min(c.off, c.lines()-h))
+}
+
+// startEdit открывает поле ввода окна со значением v.
+func (m *Model) startEdit(k editKind, v string) tea.Cmd {
+	m.ag.editing, m.ag.edit, m.ag.note = true, k, ""
+	m.ag.input.SetValue(v)
+	m.ag.input.CursorEnd()
+	return m.ag.input.Focus()
+}
+
+// toggleAccount скрывает или показывает аккаунт; последний видимый не скрывается:
+// без аккаунтов окну нечего показать.
+func (m *Model) toggleAccount(a agent.Account) {
+	if !a.Hidden {
+		visible := 0
+		for _, x := range m.ag.conf.accs {
+			if !x.Hidden {
+				visible++
+			}
+		}
+		if visible <= 1 {
+			m.ag.note = warn(m.t.AgentLastAccount)
+			return
+		}
+	}
+	m.saveAccount(a, a.Name, !a.Hidden)
+}
+
+// saveAccount записывает имя и скрытие аккаунта и перечитывает список настроек.
+// Имя основного по умолчанию — "" (своё слово на языке интерфейса), а не перевод.
+// Имя другого аккаунта не повторяется: иначе в окне не различить, куда уходит команда.
+func (m *Model) saveAccount(a agent.Account, name string, hidden bool) {
+	if a.Main && name == m.t.AgentMainAccount {
+		name = ""
+	}
+	for _, x := range m.ag.conf.accs {
+		if x.Dir != a.Dir && name != "" && m.accName(x) == name {
+			m.ag.note = warn(m.t.AgentNameTaken(name))
+			return
+		}
+	}
+	if err := m.o.Agents.SetAccount(a.Dir, name, hidden); err != nil {
+		m.ag.note = m.configFailed(err)
+		return
+	}
+	m.ag.conf.accs = m.o.Agents.AllAccounts()
+	m.ag.note = m.t.AgentSaved
+}
+
+// saveDefaultTemplate проверяет и сохраняет шаблон по умолчанию; ok — сохранён.
+// Пустой — шаблон bdv. Шаблон с «-» или управляющими символами не сохраняется: он
+// не ушёл бы ни в одну сессию.
+func (m *Model) saveDefaultTemplate(v string) bool {
+	if v == "" {
+		v = agent.DefaultCommand
+	}
+	if agent.CheckText(v) != nil {
+		m.ag.note = warn(m.t.AgentUnsafe)
+		return false
+	}
+	cfg := m.o.Agents.Config()
+	cfg.Command = v
+	if err := m.o.Agents.SaveConfig(cfg); err != nil {
+		m.ag.note = m.configFailed(err)
+		return false
+	}
+	m.ag.tpl = v
+	return true
+}
+
+// applyEdit — Enter в поле ввода настроек: сохранить шаблон или имя.
+func (m *Model) applyEdit(v string) {
+	switch m.ag.edit {
+	case editDefault:
+		if m.saveDefaultTemplate(v) {
+			m.ag.note = m.t.AgentSaved
+		}
+	case editName:
+		m.saveAccount(m.ag.conf.editAcc, v, m.ag.conf.editAcc.Hidden)
+	}
+}
+
+// configFailed — предупреждение о файле настроек bdv.
+func (m Model) configFailed(err error) string {
+	return warn(m.t.AgentConfigFailed(oneLine(err)))
+}
+
+// warn — предупреждение красным с ⚠.
+func warn(s string) string { return errorSt.Render("⚠ " + s) }
+
+// agentSettingsLines — тело окна в режиме настроек шириной iw (без рамки): строка
+// файла (или поле ввода), пустая, видимые h строк списка.
+func (m Model) agentSettingsLines(iw, h int) []string {
+	c := m.ag.conf
+	top := faintSt.Render(m.t.AgentSettingsFile(m.tildePath(m.o.Agents.ConfigPath())))
+	if m.ag.editing {
+		label := m.t.AgentTemplate
+		if m.ag.edit == editName {
+			label = m.t.AgentNameLabel
+		}
+		top = boldSt.Render(label) + " " + m.ag.input.View()
+	}
+	nw := m.settingsNameW()
+	cur := func(i int) string {
+		if i == c.cur {
+			return "▸ "
+		}
+		return "  "
+	}
+	row := func(i int, s string) string { return rowBase(i == c.cur, true).Render(fit(s, iw)) }
+	all := []string{row(0, cur(0)+pad(m.t.AgentDefaultTemplate, nw+2)+" "+card.CleanLine(m.o.Agents.Config().Template()))}
+	head := "── " + m.t.AgentAccounts + " "
+	all = append(all, faintSt.Render(head+strings.Repeat("─", max(0, iw-ansi.StringWidth(head)))))
+	for i, a := range c.accs {
+		state := m.t.AgentShown
+		if a.Hidden {
+			state = m.t.AgentHiddenState
+		}
+		s := cur(i+1) + "  " + fit(m.accName(a), nw) + " " + fit(state, 8) + " " + m.tildePath(a.Dir)
+		if a.Hidden && i+1 != c.cur {
+			all = append(all, fit(faintSt.Render(s), iw))
+			continue
+		}
+		all = append(all, row(i+1, s))
+	}
+	body := []string{fit(top, iw), ""}
+	for i := c.off; i < len(all) && i < c.off+h; i++ {
+		body = append(body, all[i])
+	}
+	return body
+}
+
+// settingsNameW — ширина колонки имени в настройках.
+func (m Model) settingsNameW() int {
+	w := ansi.StringWidth(m.t.AgentDefaultTemplate) - 2
+	for _, a := range m.ag.conf.accs {
+		w = max(w, ansi.StringWidth(m.accName(a)))
+	}
+	return min(w, 24)
+}
+
+// settingsWidth — ширина текста окна настроек по содержимому.
+func (m Model) settingsWidth() int {
+	want := max(ansi.StringWidth(m.t.AgentSettingsKeys), ansi.StringWidth(m.t.AgentTemplateHint), ansi.StringWidth(m.t.AgentAccountHint))
+	nw := m.settingsNameW()
+	want = max(want, 2+nw+2+1+ansi.StringWidth(m.o.Agents.Config().Template())+4)
+	for _, a := range m.ag.conf.accs {
+		want = max(want, 4+nw+1+8+1+ansi.StringWidth(m.tildePath(a.Dir)))
+	}
+	return want
+}
+
+// agentSettingsHint — строка подсказки под настройками.
+func (m Model) agentSettingsHint() string {
+	switch {
+	case m.ag.note != "":
+		return m.ag.note
+	case m.ag.conf.cur == 0:
+		return faintSt.Render(m.t.AgentTemplateHint)
+	}
+	return faintSt.Render(m.t.AgentAccountHint)
+}
+
+// settingsClick — клик по строке r списка настроек: выбрать, по выбранной — Enter.
+func (m *Model) settingsClick(r int) tea.Cmd {
+	c := &m.ag.conf
+	i := c.itemOfRow(c.off + r)
+	if i < 0 {
+		return nil
+	}
+	if i == c.cur && m.ag.clicked == i+1 {
+		return m.agentSettingsKey("enter")
+	}
+	c.cur, m.ag.clicked, m.ag.note = i, i+1, ""
+	return nil
+}

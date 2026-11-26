@@ -61,13 +61,33 @@ func TestLaunchUnparsedOutputFindsByName(t *testing.T) {
 	}
 }
 
-func TestAttachCmd(t *testing.T) {
+func TestOpenCmd(t *testing.T) {
 	s := newService(newFakeRun())
-	c := s.AttachCmd(office, "d85dcc7a")
-	if !slices.Equal(c.Args[1:], []string{"attach", "d85dcc7a"}) {
-		t.Fatalf("args = %v", c.Args)
+	bg := Session{Account: office, ID: "d85d", Route: Route{Kind: Background, Target: "d85d"}}
+	c := s.OpenCmd(bg)
+	if c == nil || !slices.Equal(c.Args, []string{"claude", "attach", "d85d"}) || !slices.Contains(c.Env, "CLAUDE_CONFIG_DIR=/h/.claude-office") {
+		t.Fatalf("background open = %v", c)
 	}
-	if !slices.Contains(c.Env, "CLAUDE_CONFIG_DIR=/h/.claude-office") {
-		t.Fatalf("env = %v", c.Env)
+	// Сессия в терминале Herdr открывается hc attach: этот терминал «садится» на её
+	// терминал, Ctrl+\ возвращает в bdv.
+	c = s.OpenCmd(herdrSess)
+	if c == nil || !slices.Equal(c.Args, []string{"hc", "attach", "t20"}) || !slices.Contains(c.Env, "HC_TERMINAL_SOCKET=/s/herdr.sock") {
+		t.Fatalf("herdr open = %v", c)
+	}
+	for _, sess := range []Session{tmuxSess, itermSess, {Name: "g"}} {
+		if c := s.OpenCmd(sess); c != nil {
+			t.Fatalf("%v must not be openable, got %v", sess.Route, c.Args)
+		}
+	}
+}
+
+func TestSessionRank(t *testing.T) {
+	// Свободные, в которые можно вписать; свободные через буфер; занятые; фоновые.
+	free := Session{Route: Route{Kind: Herdr}}
+	clip := Session{}
+	busy := Session{Route: Route{Kind: Tmux}, Busy: true}
+	bg := Session{Route: Route{Kind: Background}}
+	if !(free.Rank() < clip.Rank() && clip.Rank() < busy.Rank() && busy.Rank() < bg.Rank()) {
+		t.Fatalf("ranks: %d %d %d %d", free.Rank(), clip.Rank(), busy.Rank(), bg.Rank())
 	}
 }

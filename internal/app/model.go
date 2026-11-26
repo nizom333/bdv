@@ -348,8 +348,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onAgentSent(msg)
 	case agentLaunchedMsg:
 		return m.onAgentLaunched(msg)
-	case agentAttachedMsg:
-		return m.onAgentAttached(msg)
+	case agentOpenedMsg:
+		return m.onAgentOpened(msg)
 	case initMsg:
 		return m.onInit(msg)
 	case settingsMsg:

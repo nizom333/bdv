@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -26,11 +27,12 @@ type fakeAgents struct {
 	launched  agent.Launched
 	launchErr error
 
-	lists    int
-	sent     []string // «сессия: текст»
-	launches []string // «аккаунт|папка|имя|текст»
-	attached []string // «аккаунт|id»
-	saved    []agent.Config
+	lists       int
+	sent        []string // «сессия: текст»
+	launches    []string // «аккаунт|папка|имя|текст»
+	opened      []string // OpenCmd: «аккаунт|id» или «аккаунт|hc:терминал»
+	saved       []agent.Config
+	accountSets []string // SetAccount: «папка|имя|скрыт»
 }
 
 var (
@@ -38,9 +40,31 @@ var (
 	accOffice = agent.Account{Name: "office", Dir: "/h/.claude-office"}
 )
 
-func (f *fakeAgents) Config() agent.Config      { return f.cfg }
-func (f *fakeAgents) ConfigErr() error          { return f.cfgErr }
-func (f *fakeAgents) Accounts() []agent.Account { return f.accs }
+func (f *fakeAgents) Config() agent.Config { return f.cfg }
+func (f *fakeAgents) ConfigErr() error     { return f.cfgErr }
+func (f *fakeAgents) Accounts() []agent.Account {
+	var out []agent.Account
+	for _, a := range f.accs {
+		if !a.Hidden {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+func (f *fakeAgents) AllAccounts() []agent.Account { return slices.Clone(f.accs) }
+func (f *fakeAgents) ConfigPath() string           { return "/h/.config/bdv/config.json" }
+func (f *fakeAgents) SetAccount(dir, name string, hidden bool) error {
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	for i, a := range f.accs {
+		if a.Dir == dir {
+			f.accs[i].Name, f.accs[i].Hidden = name, hidden
+		}
+	}
+	f.accountSets = append(f.accountSets, dir+"|"+name+"|"+strconv.FormatBool(hidden))
+	return nil
+}
 func (f *fakeAgents) SaveConfig(c agent.Config) error {
 	if f.saveErr != nil {
 		return f.saveErr
@@ -61,9 +85,14 @@ func (f *fakeAgents) Launch(_ context.Context, acc agent.Account, dir, name, tex
 	f.launches = append(f.launches, acc.Dir+"|"+dir+"|"+name+"|"+text)
 	return f.launched, f.launchErr
 }
-func (f *fakeAgents) AttachCmd(acc agent.Account, id string) *exec.Cmd {
-	f.attached = append(f.attached, acc.Dir+"|"+id)
-	// Безвредная команда: harness всё равно не запускает ExecProcess.
+func (f *fakeAgents) OpenCmd(s agent.Session) *exec.Cmd {
+	// Что открывать, решает настоящий agent.Service: подделка не повторяет его логику.
+	c := (&agent.Service{BaseEnv: []string{}}).OpenCmd(s)
+	if c == nil {
+		return nil
+	}
+	f.opened = append(f.opened, s.Account.Dir+"|"+strings.Join(c.Args, " "))
+	// Безвредная команда: harness всё равно не запускает её (Options.Exec).
 	return exec.Command("true")
 }
 
@@ -171,7 +200,7 @@ func TestAgentWindowListsSessions(t *testing.T) {
 		t.Fatalf("list:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	// Подсказка: что сделает Enter на свободной сессии.
-	h.wantView("Enter types the command into the session · /p/proj/sub")
+	h.wantView("Enter types · o opens it here, Ctrl+\\ back · /p/proj/sub")
 }
 
 func TestAgentKeysStayInWindow(t *testing.T) {
@@ -235,8 +264,8 @@ func TestAgentLaunchNewSession(t *testing.T) {
 	}
 	// o, пока виден тост, открывает эту сессию.
 	h.keys("o")
-	if !slices.Equal(f.attached, []string{"/h/.claude-office|d85d"}) {
-		t.Fatalf("attached = %v", f.attached)
+	if !slices.Equal(f.opened, []string{"/h/.claude-office|claude attach d85d"}) {
+		t.Fatalf("attached = %v", f.opened)
 	}
 }
 
@@ -302,20 +331,28 @@ func TestAgentBackgroundEnterCopiesAndOpens(t *testing.T) {
 	h.keys("a", "j", "j", "j")
 	h.wantView("background: Enter copies the command and opens the session")
 	h.keys("enter")
-	if !slices.Equal(h.copied, []string{"/implement ep.1"}) || !slices.Equal(f.attached, []string{"/h/.claude|bg-proj-bg"}) {
-		t.Fatalf("copied = %v, attached = %v", h.copied, f.attached)
+	if !slices.Equal(h.copied, []string{"/implement ep.1"}) || !slices.Equal(f.opened, []string{"/h/.claude|claude attach bg-proj-bg"}) {
+		t.Fatalf("copied = %v, attached = %v", h.copied, f.opened)
 	}
 	// После выхода из сессии — напоминание, что команда в буфере.
 	h.wantStatus("the command is in the clipboard")
 }
 
-func TestAgentOpenOnlyBackground(t *testing.T) {
+func TestAgentOpenSessions(t *testing.T) {
+	// Сессия Herdr открывается здесь же (hc attach); tmux — нет: она в чужом окне.
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	h.keys("a", "o")
-	h.wantView("only background sessions open from here")
-	if len(f.attached) != 0 {
-		t.Fatal("interactive session must not be attached")
+	if !slices.Equal(f.opened, []string{"/h/.claude|hc attach x"}) {
+		t.Fatalf("attached = %v", f.opened)
+	}
+	h.wantNoView("Send ep.1")
+	h.keys("a", "j", "j")
+	h.wantView("◐ proj-busy")
+	h.keys("o")
+	h.wantView("only background and Herdr sessions open from here")
+	if len(f.opened) != 1 {
+		t.Fatalf("tmux session must not be opened: %v", f.opened)
 	}
 }
 
@@ -368,6 +405,10 @@ func TestAgentNarrowFits(t *testing.T) {
 		}
 		h.wantView("Send ep.1", "proj-free")
 	}
+	// Узко колонки сокращаются: доставка — значком, аккаунт — тремя буквами.
+	h.send(tea.WindowSizeMsg{Width: 40, Height: 24})
+	h.wantView("→H", "rah")
+	h.wantNoView("→ Herdr")
 }
 
 func TestAgentUnsafeTemplateIsRefused(t *testing.T) {
@@ -392,8 +433,8 @@ func TestAgentUnsafeTemplateOnBackgroundRow(t *testing.T) {
 	h.keys("enter", "j", "j", "j")
 	h.wantView("○ proj-bg")
 	h.keys("enter")
-	if len(h.copied) != 0 || len(f.attached) != 0 {
-		t.Fatalf("copied = %v, attached = %v", h.copied, f.attached)
+	if len(h.copied) != 0 || len(f.opened) != 0 {
+		t.Fatalf("copied = %v, attached = %v", h.copied, f.opened)
 	}
 	h.wantView("the command must not start with")
 }
@@ -406,8 +447,8 @@ func TestAgentLaunchWithoutIDHasNoOpenHint(t *testing.T) {
 	h.wantStatus("✓ new session ep.1 (main)")
 	h.wantNoStatus("o open")
 	h.keys("o")
-	if len(f.attached) != 0 {
-		t.Fatalf("attached = %v", f.attached)
+	if len(f.opened) != 0 {
+		t.Fatalf("attached = %v", f.opened)
 	}
 }
 
@@ -421,4 +462,199 @@ func TestAgentQuickLaunchWithBrokenConfigOpensWindow(t *testing.T) {
 		t.Fatalf("launched with unreadable settings: %v", f.launches)
 	}
 	h.wantView("Send ep.1", "bdv settings: /h/.config/bdv/config.json: invalid character")
+}
+
+func TestAgentSettingsTemplate(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a", "s")
+	h.wantView("Agent settings", "saved at once to /h/.config/bdv/config.json", "Default command", "/implement {id}", "Accounts")
+	h.keys("enter", "ctrl+u")
+	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/go {short}"), Paste: true})
+	h.keys("enter")
+	if len(f.saved) != 1 || f.saved[0].Command != "/go {short}" {
+		t.Fatalf("saved = %+v", f.saved)
+	}
+	h.wantView("saved")
+	// Назад к сессиям: команда уже по новому шаблону.
+	h.keys("esc")
+	h.wantView("Command: /go ep.1")
+}
+
+func TestAgentSettingsRenameAndHide(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	lists := f.lists
+	h.keys("a", "s", "j", "j")
+	h.wantView("office", "shown", "/h/.claude-office")
+	h.keys("enter")
+	h.wantView("Name: office")
+	h.keys("ctrl+u")
+	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("offc"), Paste: true})
+	h.keys("enter")
+	h.keys(" ")
+	if !slices.Equal(f.accountSets, []string{"/h/.claude-office|offc|false", "/h/.claude-office|offc|true"}) {
+		t.Fatalf("renamed = %v", f.accountSets)
+	}
+	h.wantView("offc", "hidden")
+	// Назад: список собран заново, скрытого аккаунта в нём нет.
+	h.keys("esc")
+	if f.lists <= lists+1 {
+		t.Fatal("closing settings must rebuild the session list")
+	}
+	h.wantView("Send ep.1")
+	for _, l := range h.agentList() {
+		if strings.HasPrefix(l, "+ New session offc") || strings.HasPrefix(l, "+ New session office") {
+			t.Fatalf("hidden account still offered: %q", l)
+		}
+	}
+}
+
+func TestAgentSettingsKeepsOneAccount(t *testing.T) {
+	f := newFakeAgents()
+	f.accs = []agent.Account{accMain}
+	h := agentHarness(t, f)
+	h.keys("a", "s", "j", " ")
+	if len(f.accountSets) != 0 {
+		t.Fatalf("the last account was hidden: %v", f.accountSets)
+	}
+	h.wantView("the last shown account can't be hidden")
+}
+
+func TestAgentMouse(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a")
+	// Клик выбирает строку, второй клик по ней — отправка.
+	h.clickOn("other-free")
+	h.wantView("▸ ● other-free")
+	if len(f.sent) != 0 {
+		t.Fatal("first click must only select")
+	}
+	h.clickOn("other-free")
+	if !slices.Equal(f.sent, []string{"other-free: /implement ep.1"}) {
+		t.Fatalf("sent = %v", f.sent)
+	}
+	// Колесо двигает выбор, а не дерево под окном.
+	h.keys("a")
+	h.send(tea.MouseMsg{X: 60, Y: 20, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	h.wantView("▸ ● ghost")
+	h.wantSelected("ep.1")
+}
+
+func TestAgentBrokenConfigWarnsAtStart(t *testing.T) {
+	// Битый config.json виден сразу в статусной строке, не только в окне агента.
+	f := newFakeAgents()
+	f.cfgErr = errors.New("/h/.config/bdv/config.json: invalid character 'b'")
+	h := newFlatHarness(t, fixtureMain, func(o *Options) { o.Agents = f })
+	h.wantStatus("⚠ bdv settings: /h/.config/bdv/config.json: invalid character")
+}
+
+func TestAgentFirstClickNeverSends(t *testing.T) {
+	// Курсор уже стоит на лучшей строке: первый клик по ней только выбирает, иначе
+	// команда ушла бы туда, куда человек ещё не смотрел.
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a")
+	h.wantView("▸ ● proj-free")
+	h.clickOn("proj-free")
+	if len(f.sent) != 0 {
+		t.Fatalf("first click sent: %v", f.sent)
+	}
+	h.clickOn("proj-free")
+	if !slices.Equal(f.sent, []string{"proj-free: /implement ep.1"}) {
+		t.Fatalf("sent = %v", f.sent)
+	}
+	// Клавиши сбрасывают «первый клик»: после j клик по строке снова только выбирает.
+	h.keys("a")
+	h.clickOn("ghost")
+	h.keys("k")
+	h.clickOn("ghost")
+	if len(f.sent) != 1 {
+		t.Fatalf("click after a key move sent: %v", f.sent)
+	}
+}
+
+func TestAgentSettingsCloseDropsOldRows(t *testing.T) {
+	// Пока список собирается заново, строк скрытого аккаунта нет: по ним уже не отправить.
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a", "s", "j", "j", " ")
+	h.holdAg = true
+	h.keys("esc")
+	h.wantView("looking for sessions…")
+	h.wantNoView("ghost")
+	h.holdAg = false
+	h.release()
+}
+
+func TestAgentSettingsScroll(t *testing.T) {
+	f := newFakeAgents()
+	for i := range 20 {
+		f.accs = append(f.accs, agent.Account{Name: "acc" + strconv.Itoa(i), Dir: "/h/.claude-" + strconv.Itoa(i)})
+	}
+	h := agentHarness(t, f)
+	h.send(tea.WindowSizeMsg{Width: 100, Height: 20})
+	h.keys("a", "s", "G")
+	h.wantView("acc19")
+	h.wantFits(100, 20, "настройки агента")
+	h.keys("g")
+	h.wantView("Default command")
+}
+
+func TestAgentKeysLineHasRefresh(t *testing.T) {
+	h := agentHarness(t, newFakeAgents())
+	h.keys("a")
+	h.wantView("s settings", "r refresh")
+}
+
+func TestAgentSettingsRefusesUnsafeTemplate(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a", "s", "enter", "ctrl+u")
+	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-x {id}"), Paste: true})
+	h.keys("enter")
+	if len(f.saved) != 0 {
+		t.Fatalf("unsafe template saved: %+v", f.saved)
+	}
+	h.wantView("the command must not start with")
+	// И правка на одну отправку с Ctrl+S — тоже.
+	h.keys("esc", "e", "ctrl+u")
+	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-x"), Paste: true})
+	h.keys("ctrl+s")
+	if len(f.saved) != 0 {
+		t.Fatalf("unsafe template saved by Ctrl+S: %+v", f.saved)
+	}
+}
+
+func TestAgentSettingsRefusesDuplicateName(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a", "s", "j", "j", "enter", "ctrl+u")
+	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("main"), Paste: true})
+	h.keys("enter")
+	if len(f.accountSets) != 0 {
+		t.Fatalf("duplicate name saved: %v", f.accountSets)
+	}
+	h.wantView("main is already taken")
+}
+
+func TestAgentNarrowKeepsAccountsDistinct(t *testing.T) {
+	// office и offer в три буквы — оба «rah»: тогда аккаунт не сокращается.
+	f := newFakeAgents()
+	f.accs = append(f.accs, agent.Account{Name: "offer", Dir: "/h/.claude-offer"})
+	f.listing.Sessions = append(f.listing.Sessions, sess("r2", "/p/proj", f.accs[2], agent.Herdr, false))
+	h := agentHarness(t, f)
+	h.keys("a")
+	h.send(tea.WindowSizeMsg{Width: 40, Height: 24})
+	h.wantView("→H")
+	h.wantNoView("rah ")
+}
+
+func TestAgentBrokenConfigWarningStays(t *testing.T) {
+	f := newFakeAgents()
+	f.cfgErr = errors.New("config.json: invalid character 'b'")
+	h := newFlatHarness(t, fixtureMain, func(o *Options) { o.Agents = f })
+	h.keys("j", "j")
+	h.wantStatus("⚠ bdv settings: config.json: invalid character")
 }
