@@ -110,7 +110,7 @@ var en = &Catalog{
 	AgentNoEnterFmt:      "%s typed into %s — press Enter there",
 	AgentNotConfirmedFmt: "Herdr did not confirm sending to %s — check the session",
 	AgentSendFailedFmt:   "not sent: %s",
-	AgentLaunchedFmt:     "✓ new session %s (%s) · o open",
+	AgentLaunchedFmt:     "✓ new session %s (%s)",
 	AgentLaunchFailedFmt: "session not started: %s",
 	AgentAttachFailedFmt: "session not opened: %s",
 	AgentPastedHint:      "the command is in the clipboard",

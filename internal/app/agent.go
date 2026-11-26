@@ -331,7 +331,15 @@ func (m Model) agentBest() int {
 	return 0
 }
 
-// agentMove двигает курсор по выбираемым строкам на d (±1) или к краю (to).
+// curRow — строка под курсором; ok=false — курсора нет (пустой список).
+func (a agentState) curRow() (agentRow, bool) {
+	if a.cursor < 0 || a.cursor >= len(a.rows) {
+		return agentRow{}, false
+	}
+	return a.rows[a.cursor], true
+}
+
+// agentMove двигает курсор по выбираемым строкам на d (±1).
 func (m *Model) agentMove(d int) {
 	n := len(m.ag.rows)
 	for i := m.ag.cursor + d; i >= 0 && i < n; i += d {
@@ -449,10 +457,10 @@ func (m *Model) agentEditKey(msg tea.KeyMsg) tea.Cmd {
 
 // agentEnter — действие строки под курсором.
 func (m *Model) agentEnter() tea.Cmd {
-	if m.ag.cursor < 0 || m.ag.cursor >= len(m.ag.rows) {
+	r, ok := m.ag.curRow()
+	if !ok {
 		return nil
 	}
-	r := m.ag.rows[m.ag.cursor]
 	switch r.kind {
 	case rowNew:
 		return m.agentLaunch(r.acc)
@@ -502,6 +510,10 @@ func (m *Model) quickLaunch() tea.Cmd {
 		return cmd
 	}
 	last := m.o.Agents.Config().LastAccount
+	if m.o.Agents.ConfigErr() != nil {
+		// Настройки не прочитаны: окно покажет предупреждение, а не молча запустит.
+		last = ""
+	}
 	for _, a := range m.o.Agents.Accounts() {
 		if last != "" && a.Dir == last {
 			m.initAgent()
@@ -518,11 +530,8 @@ func (m *Model) quickLaunch() tea.Cmd {
 
 // agentOpenRow — o: открыть фоновую сессию под курсором.
 func (m *Model) agentOpenRow() tea.Cmd {
-	if m.ag.cursor < 0 || m.ag.cursor >= len(m.ag.rows) {
-		return nil
-	}
-	r := m.ag.rows[m.ag.cursor]
-	if r.kind != rowSess {
+	r, ok := m.ag.curRow()
+	if !ok || r.kind != rowSess {
 		return nil
 	}
 	if r.s.Route.Kind != agent.Background {
@@ -601,7 +610,12 @@ func (m *Model) onAgentLaunched(msg agentLaunchedMsg) tea.Cmd {
 		// Не записалось — A просто снова откроет окно.
 		_ = m.o.Agents.SaveConfig(cfg)
 	}
-	cmd := m.showToast(m.t.AgentLaunched(card.CleanLine(msg.l.Name), m.accName(msg.acc)), agentToastFor)
+	// «o открыть» — только если id известен: иначе открывать нечего.
+	text := m.t.AgentLaunched(card.CleanLine(msg.l.Name), m.accName(msg.acc))
+	if msg.l.ID != "" {
+		text += " · " + m.t.AgentViaOpen
+	}
+	cmd := m.showToast(text, agentToastFor)
 	m.last = nil
 	if msg.l.ID != "" {
 		m.last = &lastLaunch{acc: msg.acc, id: msg.l.ID, toast: m.toastSeq}
@@ -827,10 +841,8 @@ func (m Model) agentHint() string {
 		return faintSt.Render(m.ag.busy)
 	case m.ag.note != "":
 		return m.ag.note
-	case m.ag.cursor < 0 || m.ag.cursor >= len(m.ag.rows):
-		return ""
 	}
-	r := m.ag.rows[m.ag.cursor]
+	r, _ := m.ag.curRow()
 	switch r.kind {
 	case rowNew:
 		return faintSt.Render(m.t.AgentNewHint(m.tildePath(m.projectDir())))

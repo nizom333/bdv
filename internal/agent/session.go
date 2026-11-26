@@ -168,6 +168,7 @@ type agentJSON struct {
 	Name      string `json:"name"`
 	Status    string `json:"status"`
 	State     string `json:"state"`
+	StartedAt int64  `json:"startedAt"`
 }
 
 // List собирает сессии аккаунтов параллельно; у каждой интерактивной определяет

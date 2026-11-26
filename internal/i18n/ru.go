@@ -110,7 +110,7 @@ var ru = &Catalog{
 	AgentNoEnterFmt:      "%s вписана в %s — нажмите там Enter",
 	AgentNotConfirmedFmt: "Herdr не подтвердил отправку в %s — проверьте сессию",
 	AgentSendFailedFmt:   "не отправлено: %s",
-	AgentLaunchedFmt:     "✓ новая сессия %s (%s) · o открыть",
+	AgentLaunchedFmt:     "✓ новая сессия %s (%s)",
 	AgentLaunchFailedFmt: "сессия не запущена: %s",
 	AgentAttachFailedFmt: "сессия не открылась: %s",
 	AgentPastedHint:      "команда в буфере обмена",

@@ -51,7 +51,10 @@ func TestLaunchUntrustedWorkspace(t *testing.T) {
 func TestLaunchUnparsedOutputFindsByName(t *testing.T) {
 	f := newFakeRun()
 	f.out["claude --bg -n x /implement x"] = "started\n"
-	f.out["claude agents --json"] = `[{"id":"bb22","cwd":"/p","kind":"background","sessionId":"bb22-1","name":"x","state":"working"}]`
+	// Прошлый запуск той же задачи оставил сессию с тем же именем: нужна новая.
+	f.out["claude agents --json"] = `[
+	 {"id":"bb22","cwd":"/p","kind":"background","sessionId":"bb22-1","name":"x","state":"working","startedAt":200},
+	 {"id":"old1","cwd":"/p","kind":"background","sessionId":"old1-1","name":"x","state":"blocked","startedAt":100}]`
 	got, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", "/implement x")
 	if err != nil || got.ID != "bb22" {
 		t.Fatalf("got %+v, %v", got, err)

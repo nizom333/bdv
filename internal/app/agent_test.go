@@ -381,3 +381,44 @@ func TestAgentUnsafeTemplateIsRefused(t *testing.T) {
 	}
 	h.wantStatus("the command must not start with")
 }
+
+func TestAgentUnsafeTemplateOnBackgroundRow(t *testing.T) {
+	// Человек вводит шаблон с ведущим «-»: на фоновой строке команда не копируется
+	// и сессия не открывается.
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a", "e", "ctrl+u")
+	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-x {id}"), Paste: true})
+	h.keys("enter", "j", "j", "j")
+	h.wantView("○ proj-bg")
+	h.keys("enter")
+	if len(h.copied) != 0 || len(f.attached) != 0 {
+		t.Fatalf("copied = %v, attached = %v", h.copied, f.attached)
+	}
+	h.wantView("the command must not start with")
+}
+
+func TestAgentLaunchWithoutIDHasNoOpenHint(t *testing.T) {
+	f := newFakeAgents()
+	f.launched = agent.Launched{Name: "ep.1"} // id не удалось узнать
+	h := agentHarness(t, f)
+	h.keys("a", "g", "enter")
+	h.wantStatus("✓ new session ep.1 (main)")
+	h.wantNoStatus("o open")
+	h.keys("o")
+	if len(f.attached) != 0 {
+		t.Fatalf("attached = %v", f.attached)
+	}
+}
+
+func TestAgentQuickLaunchWithBrokenConfigOpensWindow(t *testing.T) {
+	f := newFakeAgents()
+	f.cfg.LastAccount = "/h/.claude-office"
+	f.cfgErr = errors.New("/h/.config/bdv/config.json: invalid character 'b'")
+	h := agentHarness(t, f)
+	h.keys("A")
+	if len(f.launches) != 0 {
+		t.Fatalf("launched with unreadable settings: %v", f.launches)
+	}
+	h.wantView("Send ep.1", "bdv settings: /h/.config/bdv/config.json: invalid character")
+}

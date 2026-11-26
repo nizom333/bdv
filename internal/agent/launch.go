@@ -48,14 +48,17 @@ func (s *Service) Launch(ctx context.Context, acc Account, dir, name, text strin
 	if m := bgRe.FindStringSubmatch(ansi.Strip(string(out))); m != nil {
 		return Launched{ID: m[1], Name: firstLine(m[2])}, nil
 	}
-	// Формат вывода поменялся: ищем фоновую сессию с этим именем.
+	// Формат вывода поменялся: ищем фоновую сессию с этим именем. Имя — id задачи,
+	// и прошлый запуск той же задачи мог оставить сессию с тем же именем: берём
+	// самую новую, иначе o откроет старую.
 	l := Launched{Name: name}
 	if b, err := s.run(ctx, Command{Name: "claude", Args: []string{"agents", "--json"}, Env: acc.Env(s.baseEnv())}); err == nil {
 		var items []agentJSON
 		if json.Unmarshal(b, &items) == nil {
+			var newest int64 = -1
 			for _, it := range items {
-				if it.Kind == "background" && it.Name == name {
-					l.ID = it.ID
+				if it.Kind == "background" && it.Name == name && it.StartedAt > newest {
+					l.ID, newest = it.ID, it.StartedAt
 				}
 			}
 		}
