@@ -36,6 +36,8 @@ type Service struct {
 	LookPath func(string) (string, error)
 	// HerdrWait — сколько ждать hc send (он ждёт черновик человека); 0 — 10 с.
 	HerdrWait time.Duration
+	// Signal — завершить процесс сессии в терминале (SIGTERM); nil — terminate.
+	Signal func(pid int) error
 	// DesktopDir — папка данных Claude Desktop (DesktopDir): по ней находятся родители
 	// дочерних сессий Desktop; "" — список плоский.
 	DesktopDir string
@@ -173,6 +175,8 @@ type Session struct {
 	Route     Route
 	// Parent — SessionID сессии, из которой Claude Desktop запустил эту; "" — нет.
 	Parent string
+	// StartedAt — когда сессия запущена (startedAt claude agents); нулевое — неизвестно.
+	StartedAt time.Time
 }
 
 // Rank — порядок в списке: свободные, в которые можно вписать; свободные через
@@ -260,6 +264,9 @@ func (s *Service) listAccount(ctx context.Context, a Account) ([]Session, error)
 		ss[i] = Session{
 			Account: a, SessionID: it.SessionID, Name: it.Name, Cwd: it.Cwd, PID: it.PID,
 			Busy: it.Status == "busy" || it.State == "working",
+		}
+		if it.StartedAt > 0 {
+			ss[i].StartedAt = time.UnixMilli(it.StartedAt)
 		}
 		if it.Kind == "background" {
 			ss[i].ID = it.ID

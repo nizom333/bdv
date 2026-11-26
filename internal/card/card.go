@@ -641,6 +641,15 @@ func (b *builder) link(id, rest string) {
 }
 
 // section — пустая строка, название акцентным цветом и тонкая линия до края панели.
+// Section — заголовок секции карточки шириной width: акцентное название и линия до края.
+func Section(title string, width int) string {
+	head := accentSt.Bold(true).Render(title)
+	if rest := width - ansi.StringWidth(title) - 1; rest > 0 {
+		head += " " + ruleSt.Render(strings.Repeat("─", rest))
+	}
+	return head
+}
+
 func (b *builder) section(title string) {
 	head := accentSt.Bold(true).Render(title)
 	if rest := b.width - ansi.StringWidth(title) - 1; rest > 0 {

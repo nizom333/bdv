@@ -36,7 +36,8 @@ const (
 	tabDecisions
 	tabMemory
 	tabFormulas
-	tabCount // число вкладок, не вкладка
+	tabSessions // сессии Claude Code этого проекта (sessions_tab.go)
+	tabCount    // число вкладок, не вкладка
 )
 
 // String — имя вкладки для Model.Tab: "tasks", "specs", "decisions", "memory", "formulas".
@@ -50,6 +51,8 @@ func (t tab) String() string {
 		return "memory"
 	case tabFormulas:
 		return "formulas"
+	case tabSessions:
+		return "sessions"
 	}
 	return "tasks"
 }
@@ -59,7 +62,7 @@ func (t tab) String() string {
 func (t tab) issues() bool { return t == tabTasks || t == tabSpecs || t == tabDecisions }
 
 // lazy — вкладка загружается своим чтением bd при первом входе и по r.
-func (t tab) lazy() bool { return t == tabMemory || t == tabFormulas }
+func (t tab) lazy() bool { return t == tabMemory || t == tabFormulas || t == tabSessions }
 
 // member — задача входит в плоскую вкладку t: Specs — эпик, но не шаблон (шаблоны —
 // во вкладке Formulas), Decisions — задача типа decision. У прочих вкладок плоского
@@ -127,6 +130,10 @@ type (
 // Tab — активная вкладка: "tasks", "specs", "decisions", "memory" или "formulas".
 func (m Model) Tab() string { return m.tab.String() }
 
+// tabShown — вкладка есть в строке вкладок и в переключении: «Сессии» — только если
+// claude есть в PATH (без него сессий нет).
+func (m Model) tabShown(t tab) bool { return t != tabSessions || m.o.Agents != nil }
+
 // lazyOf — данные ленивой вкладки t; nil для вкладок из леса.
 func (m *Model) lazyOf(t tab) *lazyTab {
 	switch t {
@@ -134,6 +141,8 @@ func (m *Model) lazyOf(t tab) *lazyTab {
 		return &m.mem
 	case tabFormulas:
 		return &m.forms
+	case tabSessions:
+		return &m.sessT
 	}
 	return nil
 }
@@ -154,7 +163,14 @@ func (m *Model) enterTab(t tab) {
 // заменяется по лесу на момент ухода (tabView.forest). Если во вкладке нечего выбрать,
 // фокус возвращается к списку: в узком режиме иначе осталась бы пустая рамка карточки.
 func (m *Model) switchTab(d int) tea.Cmd {
-	m.enterTab(tab((int(m.tab) + d + int(tabCount)) % int(tabCount)))
+	next := m.tab
+	for {
+		next = tab((int(next) + d + int(tabCount)) % int(tabCount))
+		if m.tabShown(next) {
+			break
+		}
+	}
+	m.enterTab(next)
 	var load tea.Cmd
 	if l := m.lazyOf(m.tab); l != nil && !l.loaded {
 		load = m.loadTab(m.tab)
@@ -179,6 +195,9 @@ func (m *Model) loadTab(t tab) tea.Cmd {
 		return nil
 	}
 	l.loading = true
+	if t == tabSessions {
+		return m.loadSessions()
+	}
 	src, root, d, tc := m.o.Source, m.ctx, m.o.DetailTimeout, m.t
 	if t == tabMemory {
 		return func() tea.Msg {
@@ -266,7 +285,7 @@ func (m *Model) tabRows(t tab) []tree.Row {
 	switch t {
 	case tabSpecs, tabDecisions:
 		return tree.Flat(m.forest, m.opts, t.member)
-	case tabMemory, tabFormulas:
+	case tabMemory, tabFormulas, tabSessions:
 		l := m.lazyOf(t)
 		rows := make([]tree.Row, len(l.row))
 		for i := range l.row {
@@ -306,7 +325,7 @@ func (m Model) tabCountOf(t tab) int {
 	switch t {
 	case tabSpecs, tabDecisions:
 		return m.forest.Count(func(is *bd.Issue) bool { return t.member(is) && tree.Passes(is, m.opts) })
-	case tabMemory, tabFormulas:
+	case tabMemory, tabFormulas, tabSessions:
 		l := m.lazyOf(t)
 		if !l.loaded || l.err != "" {
 			return -1
@@ -320,10 +339,13 @@ func (m Model) tabCountOf(t tab) int {
 // активная — жирная на фоне выделения с полями, у прочих число бледное, пустые (0)
 // бледные целиком. Без разделителей: вкладки отделяет воздух.
 func (m Model) tabBar() string {
-	names := []string{m.t.TabTasks, m.t.TabSpecs, m.t.TabDecisions, m.t.TabMemory, m.t.TabFormulas}
+	names := []string{m.t.TabTasks, m.t.TabSpecs, m.t.TabDecisions, m.t.TabMemory, m.t.TabFormulas, m.t.TabSessions}
 	var parts []string
 	for i, name := range names {
 		t := tab(i)
+		if !m.tabShown(t) {
+			continue
+		}
 		n := m.tabCountOf(t)
 		num := ""
 		if n >= 0 {
@@ -353,6 +375,8 @@ func (m Model) tabTitle() string {
 		return m.t.MemoryTitle(n)
 	case tabFormulas:
 		return m.t.FormulasTitle(n)
+	case tabSessions:
+		return m.t.SessionsTitle(n)
 	}
 	return m.t.Tasks(n)
 }
@@ -407,6 +431,8 @@ func (m Model) tabLine(r tree.Row, selected, focused bool, w int) string {
 		return m.flatLine(r, selected, focused, w, true, "")
 	case tabMemory, tabFormulas:
 		return m.entryLine(r, selected, focused, w)
+	case tabSessions:
+		return m.sessTabLine(r.Issue.ID, selected, focused, w)
 	}
 	return m.treeLine(r, selected, focused, w)
 }
@@ -417,6 +443,10 @@ func (m Model) tabEmpty() string {
 		switch {
 		case l.loading && len(l.items) == 0:
 			return m.t.TabLoading
+		case l.err != "" && m.tab == tabSessions:
+			return "⚠ " + l.err
+		case m.tab == tabSessions:
+			return m.t.NoProjectSessions
 		case l.err != "" && m.tab == tabMemory:
 			return "⚠ " + m.t.MemoryFailed(l.err)
 		case l.err != "":
@@ -451,6 +481,10 @@ func (m *Model) specInput(in *card.Input) {
 // entryCard — карточка записи Memory или Formulas: имя, строка meta, текст как markdown
 // (card.Doc). Кешируется по поколению загрузки и ширине.
 func (m *Model) entryCard() {
+	if m.tab == tabSessions {
+		m.sessCard()
+		return
+	}
 	e, ok := m.entryOf(m.selected)
 	if !ok {
 		m.vp.SetContent("")
@@ -510,6 +544,9 @@ func (m Model) tabKeyAllowed(k string) bool {
 // к коротким: статус-строка берёт первый вариант, который влезает.
 func (m Model) hints() []string {
 	tabs := m.t.TabsHint + " · "
+	if m.tab == tabSessions {
+		return []string{tabs + m.t.SessHint + " · " + m.t.HelpHint, m.t.SessHint + " · " + m.t.HelpHint, m.t.HelpHint}
+	}
 	if m.tab.lazy() {
 		return []string{tabs + m.t.ReloadHint + " · " + m.t.HelpHint, m.t.HelpHint}
 	}

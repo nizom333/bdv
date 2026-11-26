@@ -249,6 +249,11 @@ type Model struct {
 	views [tabCount]tabView
 	mem   lazyTab // вкладка Memory
 	forms lazyTab // вкладка Formulas
+	sessT lazyTab // вкладка «Сессии»: строки — ключи sess
+	// sess — строки вкладки «Сессии» по ключу; sessConfirm — ключ сессии, остановку
+	// которой ждёт y после x.
+	sess        map[string]sessItem
+	sessConfirm string
 }
 
 // New создаёт модель; первая загрузка стартует в Init.
@@ -377,6 +382,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onSettings(msg)
 	case settingSavedMsg:
 		return m.onSettingSaved(msg)
+	case sessionsMsg:
+		return m.onSessions(msg)
+	case sessStoppedMsg:
+		return m.onSessStopped(msg)
 	case memoriesMsg:
 		return m.onMemories(msg)
 	case formulasMsg:

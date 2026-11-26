@@ -57,6 +57,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if m.typing {
 		return m.searchKey(msg)
 	}
+	if m.tab == tabSessions && m.o.Agents != nil {
+		// o, Enter, c, x и подтверждение y — свои у вкладки «Сессии».
+		if cmd, ok := m.sessKey(k); ok {
+			return cmd
+		}
+	}
 	if !m.tabKeyAllowed(k) {
 		// R, p, e — только в Tasks; c и / — во вкладках из леса (tabs.go).
 		return nil

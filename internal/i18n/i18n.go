@@ -178,6 +178,24 @@ type Catalog struct {
 	AgentNameHint        string // подсказка при правке имени аккаунта
 	AgentDefaultTemplate string
 	AgentSpecTemplate    string // шаблон для эпиков (спек)
+	// Вкладка «Сессии».
+	TabSessions          string
+	SessionsTitleFmt     string // заголовок панели: число сессий
+	NoProjectSessions    string
+	SessHint             string // клавиши вкладки в статус-строке
+	SessStartedFmt       string // когда сессия запущена
+	SessSentFmt          string // когда bdv отправил в закрытую сессию задачу
+	SessKeyOpen          string
+	SessKeyCopy          string
+	SessKeyStop          string
+	SessKeyForget        string
+	SessDesktopStop      string
+	SessConfirmStopFmt   string
+	SessConfirmForgetFmt string
+	SessStoppedFmt       string
+	SessForgottenFmt     string
+	SessCopiedFmt        string
+	SessStopFailedFmt    string
 	AgentSession         string // подпись строки сессии в карточке задачи
 	AgentClosed          string // сессии из записи больше нет
 	AgentAccounts        string
@@ -525,6 +543,35 @@ func (c *Catalog) AgentSent(cmd, sess, via string) string {
 func (c *Catalog) AgentCopied(cmd, sess string) string {
 	return fmt.Sprintf(c.AgentCopiedFmt, cmd, sess)
 }
+
+// SessionsTitle — заголовок панели вкладки «Сессии».
+func (c *Catalog) SessionsTitle(n int) string { return fmt.Sprintf(c.SessionsTitleFmt, n) }
+
+// SessStarted — когда сессия запущена.
+func (c *Catalog) SessStarted(at string) string { return fmt.Sprintf(c.SessStartedFmt, at) }
+
+// SessSent — когда bdv отправил задачу в закрытую сессию.
+func (c *Catalog) SessSent(at string) string { return fmt.Sprintf(c.SessSentFmt, at) }
+
+// SessConfirmStop — вопрос перед остановкой сессии.
+func (c *Catalog) SessConfirmStop(name string) string { return fmt.Sprintf(c.SessConfirmStopFmt, name) }
+
+// SessConfirmForget — вопрос перед тем, как забыть закрытую сессию.
+func (c *Catalog) SessConfirmForget(name string) string {
+	return fmt.Sprintf(c.SessConfirmForgetFmt, name)
+}
+
+// SessStopped — сессия остановлена.
+func (c *Catalog) SessStopped(name string) string { return fmt.Sprintf(c.SessStoppedFmt, name) }
+
+// SessForgotten — закрытая сессия забыта.
+func (c *Catalog) SessForgotten(name string) string { return fmt.Sprintf(c.SessForgottenFmt, name) }
+
+// SessCopied — команда открытия сессии скопирована.
+func (c *Catalog) SessCopied(cmd string) string { return fmt.Sprintf(c.SessCopiedFmt, cmd) }
+
+// SessStopFailed — сессия не остановилась.
+func (c *Catalog) SessStopFailed(err string) string { return fmt.Sprintf(c.SessStopFailedFmt, err) }
 
 // AgentCopyHint — Enter на сессии, куда не вписать (Claude Desktop, Ghostty…).
 func (c *Catalog) AgentCopyHint(app string) string { return fmt.Sprintf(c.AgentCopyHintFmt, app) }

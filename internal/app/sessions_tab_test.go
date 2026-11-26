@@ -1,0 +1,115 @@
+package app
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nizom333/bdv/internal/agent"
+)
+
+// sessionsHarness — bdv с подменой сессий на вкладке «Сессии»: ep.1 отправлялась в
+// proj-free, bl — в сессию, которой уже нет (закрытая).
+func sessionsHarness(t *testing.T) (*harness, *fakeAgents) {
+	t.Helper()
+	f := newFakeAgents()
+	at := time.Date(2026, 11, 26, 19, 0, 0, 0, time.UTC)
+	f.records = []agent.Dispatch{
+		{Project: "/p/proj", Issue: "ep.1", Account: accMain.Dir, SessionID: "proj-free", Name: "proj-free", At: at},
+		{Project: "/p/proj", Issue: "bl", Account: accOffice.Dir, SessionID: "gone-1", Name: "old-session", At: at},
+	}
+	h := agentHarness(t, f)
+	h.keys("[") // последняя вкладка — «Сессии»
+	h.wantTab("sessions")
+	return h, f
+}
+
+func TestSessionsTabLists(t *testing.T) {
+	h, _ := sessionsHarness(t)
+	h.wantView("Sessions (6)", "proj-free", "rh-free", "ghost", "proj-busy", "proj-bg", "old-session")
+	h.wantNoView("other-free") // другой проект
+	// Закрытая — та, куда bdv отправлял задачу; у живой — её задача.
+	if l := h.treeLineOf("old-session"); !containsAll(l, "✕", "bl", "closed") {
+		t.Fatalf("closed row = %q", l)
+	}
+	if l := h.treeLineOf("proj-free"); !containsAll(l, "●", "ep.1", "Herdr") {
+		t.Fatalf("live row = %q", l)
+	}
+	// Карточка выбранной: где работает, папка, id, задачи bdv в ней и команда.
+	h.wantCard("proj-free", "free", "Herdr", "/p/proj/sub", "proj-free", "Tasks", "Карточка Записи",
+		"cd '/p/proj/sub' && claude --resume proj-free")
+}
+
+func TestSessionsTabCopyAndOpen(t *testing.T) {
+	h, f := sessionsHarness(t)
+	h.keys("c")
+	if !slices.Equal(h.copied, []string{"cd '/p/proj/sub' && claude --resume proj-free"}) {
+		t.Fatalf("copied = %v", h.copied)
+	}
+	h.keys("o")
+	if !slices.Equal(f.opened, []string{"/h/.claude|hc attach x"}) {
+		t.Fatalf("opened = %v", f.opened)
+	}
+	// Куда здесь не открыть (Desktop) — o копирует команду.
+	h.keys("j", "j")
+	h.wantSelectedName(t, "ghost")
+	h.keys("o")
+	if len(h.copied) != 2 {
+		t.Fatalf("copied = %v", h.copied)
+	}
+}
+
+func TestSessionsTabStopAsksFirst(t *testing.T) {
+	h, f := sessionsHarness(t)
+	h.keys("x")
+	h.wantStatus("Stop proj-free?")
+	h.keys("n")
+	if len(f.stopped) != 0 {
+		t.Fatalf("stopped without y: %v", f.stopped)
+	}
+	h.keys("x", "y")
+	if !slices.Equal(f.stopped, []string{"proj-free"}) {
+		t.Fatalf("stopped = %v", f.stopped)
+	}
+	h.wantStatus("stopped: proj-free")
+}
+
+func TestSessionsTabForgetClosed(t *testing.T) {
+	h, f := sessionsHarness(t)
+	h.keys("G")
+	h.wantSelectedName(t, "old-session")
+	h.keys("x", "y")
+	if len(f.records) != 1 || f.records[0].Issue != "ep.1" {
+		t.Fatalf("records = %+v", f.records)
+	}
+	h.wantStatus("forgotten: old-session")
+	if strings.Contains(strings.Join(h.treeLines(), "\n"), "old-session") {
+		t.Fatalf("forgotten session still listed:\n%s", h.view())
+	}
+}
+
+func TestSessionsTabDigitJumpsToTask(t *testing.T) {
+	h, _ := sessionsHarness(t)
+	h.keys("1")
+	h.wantTab("tasks")
+	h.wantSelected("ep.1")
+}
+
+// wantSelectedName — на вкладке «Сессии» выбрана сессия name: её имя в заголовке
+// карточки.
+func (h *harness) wantSelectedName(t *testing.T, name string) {
+	t.Helper()
+	if got := h.cardTitle(); !strings.Contains(got, name) {
+		t.Fatalf("выбрана %q, want %s", got, name)
+	}
+}
+
+func containsAll(s string, subs ...string) bool {
+	for _, x := range subs {
+		if !strings.Contains(s, x) {
+			return false
+		}
+	}
+	return true
+}

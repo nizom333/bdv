@@ -43,6 +43,10 @@ type Agents interface {
 	// (карточка и окно показывают по ним сессию задачи и задачу сессии).
 	Record(d agent.Dispatch) error
 	Dispatches(project string) []agent.Dispatch
+	// Stop останавливает сессию (вкладка «Сессии», x); Forget забывает закрытую —
+	// записи bdv о ней.
+	Stop(ctx context.Context, s agent.Session) error
+	Forget(project string, d agent.Dispatch) error
 }
 
 // agentToastFor — сколько держится итог отправки: дольше тоста копирования, в нём

@@ -80,6 +80,11 @@ func SaveDispatch(path string, d Dispatch) error {
 	if len(ds) > dispatchKeep {
 		ds = ds[len(ds)-dispatchKeep:]
 	}
+	return writeDispatches(path, ds)
+}
+
+// writeDispatches записывает записи в файл через свой временный файл.
+func writeDispatches(path string, ds []Dispatch) error {
 	b, err := json.MarshalIndent(ds, "", "  ")
 	if err != nil {
 		return err

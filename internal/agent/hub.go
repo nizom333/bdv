@@ -41,6 +41,24 @@ func (h *Hub) Record(d Dispatch) error {
 	return err
 }
 
+// Forget забывает закрытую сессию: записи проекта project о сессии d (аккаунт и
+// SessionID или ID) уходят из файла.
+func (h *Hub) Forget(project string, d Dispatch) error {
+	p := DispatchFile(h.dispDir, project)
+	ds, err := LoadDispatches(p)
+	if err != nil {
+		return err
+	}
+	var keep []Dispatch
+	for _, x := range ds {
+		if x.Account != d.Account || x.SessionID != d.SessionID || x.ID != d.ID {
+			keep = append(keep, x)
+		}
+	}
+	delete(h.disp, project)
+	return writeDispatches(p, keep)
+}
+
 // Dispatches — записи отправок проекта project (от старых к новым).
 func (h *Hub) Dispatches(project string) []Dispatch {
 	if ds, ok := h.disp[project]; ok {

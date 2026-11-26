@@ -36,10 +36,21 @@ type fakeAgents struct {
 	accountSets []string // SetAccount: «папка|имя|скрыт»
 	fixOnReload bool     // Reload «находит» исправленный config.json
 	records     []agent.Dispatch
+	stopped     []string // Stop: имена сессий
 }
 
 func (f *fakeAgents) Record(d agent.Dispatch) error {
 	f.records = append(f.records, d)
+	return nil
+}
+func (f *fakeAgents) Stop(_ context.Context, s agent.Session) error {
+	f.stopped = append(f.stopped, s.Name)
+	return nil
+}
+func (f *fakeAgents) Forget(project string, d agent.Dispatch) error {
+	f.records = slices.DeleteFunc(f.records, func(x agent.Dispatch) bool {
+		return x.Project == project && x.Account == d.Account && x.SessionID == d.SessionID && x.ID == d.ID
+	})
 	return nil
 }
 func (f *fakeAgents) Dispatches(project string) []agent.Dispatch {
