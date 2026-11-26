@@ -295,8 +295,8 @@ func TestCommentFits80x24(t *testing.T) {
 	h.wantFits(80, 24, "поле 80x24")
 	h.wantCursorVisible("t39")
 	h.wantBox("Comment on proj-t39:", "Ctrl+S send · Esc cancel")
-	if n := len(h.treeLines()); n != 24-chromeRows-8 {
-		t.Fatalf("тело панелей %d строк, want %d:\n%s", n, 24-chromeRows-8, h.view())
+	if n := len(h.treeLines()); n != 24-h.m.chromeRows()-8 {
+		t.Fatalf("тело панелей %d строк, want %d:\n%s", n, 24-h.m.chromeRows()-8, h.view())
 	}
 	if n := len(h.commentBox()); n != 8 {
 		t.Fatalf("поле %d строк, want 8:\n%s", n, h.view())
@@ -313,8 +313,8 @@ func TestCommentFits80x24(t *testing.T) {
 	h.wantNoBox()
 	h.wantFits(80, 24, "после Esc")
 	h.wantCursorVisible("t39")
-	if n := len(h.treeLines()); n != 24-chromeRows {
-		t.Fatalf("после Esc тело панелей %d строк, want %d", n, 24-chromeRows)
+	if n := len(h.treeLines()); n != 24-h.m.chromeRows() {
+		t.Fatalf("после Esc тело панелей %d строк, want %d", n, 24-h.m.chromeRows())
 	}
 
 	// Низкое окно: поле на всё тело, панели скрыты, ввод и отправка работают.
@@ -343,8 +343,8 @@ func TestCommentFits80x24(t *testing.T) {
 	}
 	h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 	h.keys("m")
-	if n := len(h.treeLines()); n != 40-chromeRows-8 {
-		t.Fatalf("120x40: тело панелей %d строк, want %d", n, 40-chromeRows-8)
+	if n := len(h.treeLines()); n != 40-h.m.chromeRows()-8 {
+		t.Fatalf("120x40: тело панелей %d строк, want %d", n, 40-h.m.chromeRows()-8)
 	}
 	h.wantCursorVisible("t39")
 }

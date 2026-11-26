@@ -290,7 +290,7 @@ func TestNoCyrillicInEnglishUIGrouped(t *testing.T) {
 	h.fake.SetShow("ep.1", fixtureLatinShow)
 	h.fake.SetComments("ep.1", fixtureLatinComments)
 	h.start()
-	h.wantView("▾ P0 · 1", "▾ P1 · 2", "Tasks (", "in progress", "blocked", "/ search · m comment · ? help")
+	h.wantView("▾ P0 · 1", "▾ P1 · 2", "Tasks (", "in progress", "waiting", "/ search · m comment · ? help")
 	h.noCyrillic("главный экран")
 	h.keys("k")
 	h.wantSelected("#P0")

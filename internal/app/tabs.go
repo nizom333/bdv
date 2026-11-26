@@ -316,28 +316,29 @@ func (m Model) tabCountOf(t tab) int {
 	return -1
 }
 
-// tabBar — строка вкладок «Tasks │ Specs 2 │ Decisions 1 │ Memory │ Formulas»: активная
-// жирная на фоне выделения, пустые (0) приглушены.
+// tabBar — строка вкладок «  Tasks 86   Specs 2   Decisions 1   Memory   Formulas»:
+// активная — жирная на фоне выделения с полями, у прочих число бледное, пустые (0)
+// бледные целиком. Без разделителей: вкладки отделяет воздух.
 func (m Model) tabBar() string {
 	names := []string{m.t.TabTasks, m.t.TabSpecs, m.t.TabDecisions, m.t.TabMemory, m.t.TabFormulas}
-	sep := faintSt.Render(" │ ")
 	var parts []string
 	for i, name := range names {
 		t := tab(i)
 		n := m.tabCountOf(t)
+		num := ""
 		if n >= 0 {
-			name += fmt.Sprintf(" %d", n)
+			num = fmt.Sprintf(" %d", n)
 		}
-		st := lipgloss.NewStyle()
 		switch {
 		case t == m.tab:
-			st = selOn.Bold(true)
+			parts = append(parts, selOn.Bold(true).Render(" "+name+num+" "))
 		case n == 0:
-			st = faintSt
+			parts = append(parts, faintSt.Render(" "+name+num+" "))
+		default:
+			parts = append(parts, " "+name+faintSt.Render(num)+" ")
 		}
-		parts = append(parts, st.Render(name))
 	}
-	return fit(" "+strings.Join(parts, sep), m.width)
+	return fit(" "+strings.Join(parts, " "), m.width)
 }
 
 // tabTitle — заголовок рамки левой панели: «Tasks (N)», «Specs (N)» …

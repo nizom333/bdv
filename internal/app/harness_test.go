@@ -279,7 +279,7 @@ func (h *harness) view() string { return h.m.View() }
 func (h *harness) viewLines() []string { return strings.Split(h.view(), "\n") }
 
 // topBar — верхняя строка: имя проекта и сводка статусов.
-func (h *harness) topBar() string { return h.viewLines()[0] }
+func (h *harness) topBar() string { return strings.TrimPrefix(h.viewLines()[0], " ") }
 
 // tabBar — строка вкладок под верхней строкой.
 func (h *harness) tabBar() string { return h.viewLines()[1] }

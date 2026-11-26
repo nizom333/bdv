@@ -113,6 +113,9 @@ func (m Model) mainView() string {
 		// Поле комментария на всё тело скрывает панели, а с ними и строку вкладок.
 		lines = append(lines, m.tabBar())
 	}
+	if m.tabGap() > 0 {
+		lines = append(lines, strings.Repeat(" ", m.width)) // вкладки не прилипают к рамкам панелей
+	}
 	// Открытое поле комментария активно само, панели над ним — нет.
 	on := !m.commenting
 	switch {
@@ -335,15 +338,22 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 // переключателях c и e (запрос и R не учитываются), и «⊘ N waiting» — сколько из них
 // ждёт (tree.WaitingCount), если есть. Сводка служит и легендой иконок.
 func (m Model) topBar() string {
-	s := m.summary(tree.StatusCounts(m.forest, m.opts), true)
+	// Без нулевых счётчиков и без «·»: воздух между пунктами читается легче.
+	s := m.summarySep(tree.StatusCounts(m.forest, m.opts), false, barSep)
 	if n := tree.WaitingCount(m.forest, m.opts); n > 0 {
-		s += " · " + card.StatusStyle("blocked").Render(blockedMark) + " " + m.t.Waiting(n)
+		if s != "" {
+			s += barSep
+		}
+		s += card.StatusStyle("blocked").Render(blockedMark) + " " + m.t.Waiting(n)
 	}
 	if p := card.CleanLine(m.o.Project); p != "" {
-		s = accentSt.Bold(true).Render(p) + "  " + s
+		s = accentSt.Bold(true).Render(p) + barSep + s
 	}
-	return fit(s, m.width)
+	return fit(" "+s, m.width)
 }
+
+// barSep — между пунктами верхней строки и вкладками.
+const barSep = "   "
 
 // statusLine — слева по порядку: строка ввода, подтверждение копирования, ошибка
 // обновления (⚠, красным) или время последнего успешного обновления, режимы словами,

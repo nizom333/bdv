@@ -59,7 +59,7 @@ func TestBlockedMarkerInTree(t *testing.T) {
 // видимые при переключателях c/e (запрос и R не влияют).
 func TestTopBarWaiting(t *testing.T) {
 	h := newHarness(t, fixtureMain)
-	if got := h.topBar(); !strings.Contains(got, "● 0 blocked · ⊘ 1 waiting") {
+	if got := h.topBar(); !strings.Contains(got, "○ 4 open   ⊘ 1 waiting") || strings.Contains(got, "0 blocked") {
 		t.Fatalf("верхняя строка = %q", got)
 	}
 	h.keys("R", "/", "з", "з", "з")
@@ -74,7 +74,7 @@ func TestTopBarWaiting(t *testing.T) {
 	}
 
 	ru := newHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
-	if got := ru.topBar(); !strings.Contains(got, "● 0 блок · ⊘ 1 ждут") {
+	if got := ru.topBar(); !strings.Contains(got, "○ 4 открыто   ⊘ 1 ждут") {
 		t.Fatalf("RU = %q", got)
 	}
 }

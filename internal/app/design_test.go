@@ -15,9 +15,9 @@ import (
 func (h *harness) wantFrame(c [2]int) {
 	h.t.Helper()
 	ls := h.viewLines()
-	top := h.frameTop() // под верхней строкой и строкой вкладок
+	top := h.frameTop() // под верхней строкой, строкой вкладок и пустой (от 24 строк)
 	cell := func(l string, x int) string { return ansi.Cut(l, x, x+1) }
-	if top != 2 || cell(ls[top], c[0]) != "╭" || cell(ls[top], c[1]-1) != "╮" {
+	if top != 2+h.m.tabGap() || cell(ls[top], c[0]) != "╭" || cell(ls[top], c[1]-1) != "╮" {
 		h.t.Fatalf("верхняя граница [%d,%d) в строке %d: %q", c[0], c[1], top, ls[top])
 	}
 	last := ls[len(ls)-2]
@@ -49,7 +49,7 @@ func TestFramesAndTitles(t *testing.T) {
 		t.Errorf("заголовок карточки = %q", got)
 	}
 	ls := h.viewLines()
-	if len(ls) != 40 || len(h.treeLines()) != 40-chromeRows {
+	if len(ls) != 40 || len(h.treeLines()) != 40-h.m.chromeRows() {
 		t.Fatalf("строк %d, тела %d:\n%s", len(ls), len(h.treeLines()), h.view())
 	}
 	for i, l := range ls {
@@ -114,23 +114,23 @@ func TestActiveFrameFollowsFocus(t *testing.T) {
 }
 
 // Верхняя строка: имя проекта и сводка по статусам видимых при текущих c/e задач;
-// нулевые счётчики скрыты, кроме blocked. Запрос сводку не меняет.
+// нулевые счётчики скрыты, пункты — через воздух. Запрос сводку не меняет.
 func TestTopBarSummary(t *testing.T) {
 	h := newHarness(t, fixtureMain, func(o *Options) { o.Project = "demo-app" })
-	const open = "◐ 1 in progress · ○ 4 open · ● 0 blocked"
+	const open = "◐ 1 in progress   ○ 4 open"
 	if got := h.topBar(); !strings.HasPrefix(got, "demo-app") || !strings.Contains(got, open) || strings.Contains(got, "closed") {
 		t.Fatalf("верхняя строка = %q", got)
 	}
 	h.keys("c")
-	if got := h.topBar(); !strings.Contains(got, open+" · ✓ 2 closed") {
+	if got := h.topBar(); !strings.Contains(got, open+"   ✓ 2 closed") {
 		t.Fatalf("с закрытыми = %q", got)
 	}
 	h.keys("e")
-	if got := h.topBar(); !strings.Contains(got, open+" · ✓ 3 closed") {
+	if got := h.topBar(); !strings.Contains(got, open+"   ✓ 3 closed") {
 		t.Fatalf("с событиями = %q", got)
 	}
 	h.keys("/", "з", "а", "п")
-	if got := h.topBar(); !strings.Contains(got, open+" · ✓ 3 closed") {
+	if got := h.topBar(); !strings.Contains(got, open+"   ✓ 3 closed") {
 		t.Fatalf("при поиске = %q", got)
 	}
 	// Ширина: строка обрезается по окну.
@@ -148,7 +148,7 @@ func TestTopBarSummary(t *testing.T) {
 		t.Fatalf("имя не очищено: %q", got)
 	}
 	ru := newHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
-	if got := ru.topBar(); !strings.Contains(got, "◐ 1 в работе · ○ 4 открыто · ● 0 блок") {
+	if got := ru.topBar(); !strings.Contains(got, "◐ 1 в работе   ○ 4 открыто") {
 		t.Fatalf("RU = %q", got)
 	}
 }

@@ -208,8 +208,13 @@ func (m *Model) refreshCard() {
 var statusOrder = []string{"in_progress", "open", "blocked", "deferred", "closed"}
 
 // summary — сводка по статусам «◐ 1 in progress · ○ 2 open» с иконками в цвете статуса.
-// Нулевые счётчики скрыты; keepBlocked оставляет blocked и при нуле (верхняя строка).
+// Нулевые счётчики скрыты; keepBlocked оставляет blocked и при нуле.
 func (m Model) summary(counts map[string]int, keepBlocked bool) string {
+	return m.summarySep(counts, keepBlocked, " · ")
+}
+
+// summarySep — summary с разделителем sep между пунктами.
+func (m Model) summarySep(counts map[string]int, keepBlocked bool, sep string) string {
 	var unknown []string
 	for st := range counts {
 		if !slices.Contains(statusOrder, st) {
@@ -226,7 +231,7 @@ func (m Model) summary(counts map[string]int, keepBlocked bool) string {
 		icon := card.StatusStyle(st).Render(card.StatusIcon(st))
 		parts = append(parts, fmt.Sprintf("%s %d %s", icon, n, card.CleanLine(m.t.StatusLabel(st))))
 	}
-	return strings.Join(parts, " · ")
+	return strings.Join(parts, sep)
 }
 
 // groupCard — карточка группы p: жирный заголовок «3 tasks», число видимых задач по

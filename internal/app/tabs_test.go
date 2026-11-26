@@ -88,7 +88,7 @@ func TestTabsBarAndCycle(t *testing.T) {
 	h.fake.SetTemplates(fixtureTemplates)
 	h.wantTab("tasks")
 	// До первого входа Memory и Formulas без числа: они ещё не загружены.
-	if got := strings.TrimSpace(h.tabBar()); got != "Tasks │ Specs 2 │ Decisions 1 │ Memory │ Formulas" {
+	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Tasks Specs 2 Decisions 1 Memory Formulas" {
 		t.Fatalf("строка вкладок %q", got)
 	}
 	for _, want := range []string{"specs", "decisions", "memory", "formulas", "tasks"} {
@@ -101,7 +101,7 @@ func TestTabsBarAndCycle(t *testing.T) {
 	h.wantTab("tasks")
 	// После загрузки Memory и Formulas строка показывает их число; c меняет Specs N.
 	h.keys("c")
-	if got := strings.TrimSpace(h.tabBar()); got != "Tasks │ Specs 3 │ Decisions 2 │ Memory 2 │ Formulas 3" {
+	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Tasks Specs 3 Decisions 2 Memory 2 Formulas 3" {
 		t.Fatalf("строка вкладок %q", got)
 	}
 }
@@ -404,7 +404,7 @@ func TestHelpTabsFits80x24(t *testing.T) {
 // Русские названия вкладок и тексты панелей.
 func TestTabsRussian(t *testing.T) {
 	h := specsHarness(t, func(o *Options) { o.Lang = i18n.RU })
-	if got := strings.TrimSpace(h.tabBar()); got != "Задачи │ Спеки 2 │ Решения 1 │ Память │ Формулы" {
+	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Задачи Спеки 2 Решения 1 Память Формулы" {
 		t.Fatalf("строка вкладок %q", got)
 	}
 	h.keys("]")

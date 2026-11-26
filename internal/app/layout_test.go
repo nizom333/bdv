@@ -56,7 +56,7 @@ func TestSettingsKeyIsS(t *testing.T) {
 // карточку, Esc возвращает; z ещё раз — две панели. В русской раскладке — «я».
 func TestHideCardKey(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain)
-	panes := func() int { return strings.Count(h.viewLines()[2], "╭") }
+	panes := func() int { return strings.Count(h.viewLines()[h.frameTop()], "╭") }
 	if panes() != 2 {
 		t.Fatalf("panes = %d:\n%s", panes(), h.view())
 	}
@@ -84,7 +84,7 @@ func TestHideCardKeyNarrowIsNoop(t *testing.T) {
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 30})
 	h.keys("z")
 	h.send(tea.WindowSizeMsg{Width: 120, Height: 30})
-	if n := strings.Count(h.viewLines()[2], "╭"); n != 2 {
+	if n := strings.Count(h.viewLines()[h.frameTop()], "╭"); n != 2 {
 		t.Fatalf("panes = %d", n)
 	}
 }
