@@ -223,10 +223,12 @@ func TestNoCyrillicInEnglishUI(t *testing.T) {
 	h.start()
 	h.send(tea.WindowSizeMsg{Width: 50, Height: 40})
 	h.keys("?")
-	h.wantView("move", "copy ID")
+	h.wantView("move", "Agent window")
 	h.noCyrillic("справка в узком окне")
 	// v1.2: в одну колонку справка длиннее 40 строк — конец на второй странице.
-	h.keys("pgdown")
+	for i := 0; i < 10 && !strings.Contains(h.view(), "Shift+drag"); i++ {
+		h.keys("pgdown")
+	}
 	h.wantView("back to tree", "Shift+drag")
 	h.noCyrillic("справка в узком окне, вторая страница")
 	h.keys("x")

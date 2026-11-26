@@ -44,12 +44,46 @@ func TestHelpV12Fits80x24(t *testing.T) {
 		}, "Выделить текст:", "Shift+мышь (Ghostty, iTerm2)", "Fn+мышь (Terminal.app)", "назад к дереву"},
 	} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = c.lang })
-		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+		// Со справкой окна агента и вкладки «Сессии» она целиком — от 120×40; меньше —
+		// прокручивается (TestHelpScrollsAt80x24).
+		h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 		h.keys("?")
-		h.wantFits(80, 24, "справка "+c.lang.String())
+		h.wantFits(120, 40, "справка "+c.lang.String())
 		h.wantView(c.title, c.note, c.shift, c.fn, c.end, "Tab", "Ctrl+S")
 		for _, e := range c.entries {
 			h.wantHelpEntry(e[0], e[1])
 		}
 	}
+}
+
+// На 80×24 справка прокручивается: ни одна строка не шире экрана, раздел «Сессии»
+// достижим прокруткой.
+func TestHelpScrollsAt80x24(t *testing.T) {
+	h := newHarness(t, fixtureMain)
+	h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+	h.keys("?")
+	h.wantFits(80, 24, "справка 80×24")
+	h.wantView("Help · j k")
+	for i := 0; i < 10 && !strings.Contains(h.view(), "copy claude --resume"); i++ {
+		h.keys("pgdown")
+	}
+	h.wantView("Sessions tab", "copy claude --resume")
+}
+
+// ? в окне агента — справка открыта на разделе окна (◆), Esc возвращает в окно.
+func TestHelpFromAgentWindow(t *testing.T) {
+	h := agentHarness(t, newFakeAgents())
+	h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+	h.keys("a", "?")
+	h.wantView("◆ Agent window", "edit the command", "account of a new session")
+	h.keys("esc")
+	h.wantView("Claude Code", "❯ /implement ep.1")
+}
+
+// ? во вкладке «Сессии» — раздел вкладки.
+func TestHelpFromSessionsTab(t *testing.T) {
+	h := agentHarness(t, newFakeAgents())
+	h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+	h.keys("[", "?")
+	h.wantView("◆ Sessions tab", "stop the session")
 }

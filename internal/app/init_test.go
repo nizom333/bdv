@@ -459,9 +459,9 @@ func TestInitProjectNameIsInitDir(t *testing.T) {
 func TestHelpFromNoDBScreen(t *testing.T) {
 	for _, k := range []string{"x", "i", "y", "q", "r"} {
 		h := newNoDB(t)
-		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+		h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 		h.keys("?")
-		h.wantFits(80, 24, "справка без базы")
+		h.wantFits(120, 40, "справка без базы")
 		h.wantView("Help · any key closes", "No database", "bd init, then y")
 		h.keys(k)
 		if h.quit {

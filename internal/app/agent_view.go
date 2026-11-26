@@ -292,9 +292,15 @@ func (m Model) agentCmdLine(w int) string {
 	if m.ag.editing {
 		in := m.ag.input
 		in.Width = max(1, w-3) // длинный шаблон прокручивается, курсор виден
-		val = in.View()
+		return indent + accentSt.Render("❯") + " " + in.View()
 	}
-	return indent + accentSt.Render("❯") + " " + ansi.Truncate(val, max(1, w-2), "…")
+	// Справа — как изменить команду: без подсказки клавишу e не найти.
+	hint := faintSt.Render(m.t.AgentEditHint)
+	room := w - 2 - ansi.StringWidth(m.t.AgentEditHint) - 2
+	if room < 12 {
+		return indent + accentSt.Render("❯") + " " + ansi.Truncate(val, max(1, w-2), "…")
+	}
+	return indent + accentSt.Render("❯") + " " + pad(ansi.Truncate(val, room, "…"), room) + "  " + hint
 }
 
 // agentColumns — ширины колонок справа от имени: аккаунт (только когда в списке

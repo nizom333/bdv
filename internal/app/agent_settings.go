@@ -95,6 +95,9 @@ func (m *Model) agentSettingsKey(k string) tea.Cmd {
 	switch k {
 	case "esc", "q":
 		return m.closeAgentSettings()
+	case "?":
+		m.openHelp("agent")
+		return nil
 	case "j", "down":
 		c.cur = min(n-1, c.cur+1)
 	case "k", "up":

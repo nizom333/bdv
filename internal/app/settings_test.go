@@ -800,16 +800,16 @@ func TestSettingsRussian(t *testing.T) {
 		"y — применить · любая другая клавиша — отмена")
 }
 
-// Справка: «s» — настройки; по-прежнему 80x24 на обоих языках.
+// Справка: «s» — настройки; целиком от 120×40 на обоих языках.
 func TestHelpSettingsKey(t *testing.T) {
 	for _, c := range []struct {
 		lang   i18n.Lang
 		action string
 	}{{i18n.EN, "bd settings"}, {i18n.RU, "настройки bd"}} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = c.lang })
-		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+		h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 		h.keys("?")
-		h.wantFits(80, 24, "справка "+c.lang.String())
+		h.wantFits(120, 40, "справка "+c.lang.String())
 		h.wantHelpEntry("s", c.action)
 		if _, _, maxOff := h.m.helpWindow(); maxOff != 0 {
 			t.Fatalf("%v: справка прокручивается", c.lang)

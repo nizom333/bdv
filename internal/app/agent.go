@@ -477,6 +477,8 @@ func (m *Model) agentKey(msg tea.KeyMsg) tea.Cmd {
 	switch k {
 	case "esc", "q":
 		m.ag = agentState{}
+	case "?":
+		m.openHelp("agent") // справка открыта на разделе окна; закрылась — окно на месте
 	case "j", "down":
 		m.agentMove(1)
 	case "k", "up":

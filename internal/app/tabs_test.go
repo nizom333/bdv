@@ -393,9 +393,9 @@ func TestHelpTabsFits80x24(t *testing.T) {
 		action string
 	}{{i18n.EN, "tabs"}, {i18n.RU, "вкладки"}} {
 		h := specsHarness(t, func(o *Options) { o.Lang = c.lang })
-		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+		h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 		h.keys("?")
-		h.wantFits(80, 24, "справка "+c.lang.String())
+		h.wantFits(120, 40, "справка "+c.lang.String())
 		h.wantHelpEntry("[ / ]", c.action)
 		h.wantNoView("Help · j k", "Справка · j k")
 	}

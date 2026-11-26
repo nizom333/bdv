@@ -379,10 +379,10 @@ func TestCommentHintsAndHelp(t *testing.T) {
 		{i18n.RU, "m комментарий", "Справка · любая клавиша закрывает", "Комментарий"},
 	} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = c.lang })
-		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+		h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 		h.wantStatus(c.hint)
 		h.keys("?")
-		h.wantFits(80, 24, "справка "+c.lang.String())
+		h.wantFits(120, 40, "справка "+c.lang.String())
 		h.wantView(c.title, c.help, "Ctrl+S", "Esc")
 		// v1.4: Alt+Enter убран из отправки и из справки.
 		h.wantNoView("Alt+Enter")

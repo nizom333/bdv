@@ -458,14 +458,23 @@ func (m Model) cardText() int { return max(0, m.cardWidth()-4) }
 // helpGap — пробелы между колонками справки; сами секции — в каталоге (HelpLeft, HelpRight).
 const helpGap = 3
 
-// helpColumn — строки секций: заголовок жирным акцентным, клавиши с отступом в два
-// пробела, колонка действий — через пробел после самой длинной клавиши колонки.
-// sep добавляет пустую строку между секциями.
-func helpColumn(secs []i18n.HelpSection, sep bool) []string {
+// helpColumn — строки секций: заголовок жирным акцентным с линией до края колонки,
+// клавиши с отступом в два пробела, колонка действий — через пробел после самой длинной
+// клавиши колонки. sep добавляет пустую строку между секциями; секция mark (заголовок)
+// отмечена «◆» — раздел экрана, с которого открыта справка.
+func helpColumn(secs []i18n.HelpSection, sep bool, mark string) []string {
 	kw := 0
 	for _, s := range secs {
 		for _, k := range s.Keys {
 			kw = max(kw, ansi.StringWidth(k.Key))
+		}
+	}
+	// Ширина колонки — по самой длинной строке: до неё тянется линия заголовка.
+	cw := 0
+	for _, s := range secs {
+		cw = max(cw, ansi.StringWidth(s.Title)+4)
+		for _, k := range s.Keys {
+			cw = max(cw, 2+kw+1+ansi.StringWidth(k.Action))
 		}
 	}
 	var lines []string
@@ -473,9 +482,17 @@ func helpColumn(secs []i18n.HelpSection, sep bool) []string {
 		if i > 0 && sep {
 			lines = append(lines, "")
 		}
-		lines = append(lines, accentSt.Bold(true).Render(s.Title))
+		title := s.Title
+		if title == mark && mark != "" {
+			title = "◆ " + title
+		}
+		head := accentSt.Bold(true).Render(title)
+		if rest := cw - ansi.StringWidth(title) - 1; rest > 0 {
+			head += " " + faintSt.Render(strings.Repeat("─", rest))
+		}
+		lines = append(lines, head)
 		for _, k := range s.Keys {
-			lines = append(lines, "  "+pad(k.Key, kw+1)+k.Action)
+			lines = append(lines, "  "+accentSt.Render(pad(k.Key, kw+1))+k.Action)
 		}
 	}
 	return lines
@@ -495,19 +512,19 @@ func maxWidth(lines []string) int {
 // без пустой строки сверху, без пустой строки перед заметкой; затем то же без пустых
 // строк между секциями. Выбирается первый, что входит в высоту h; не входит ни один —
 // последний, и справка прокручивается.
-func helpBody(t *i18n.Catalog, w, h int) []string {
-	note := []string{t.HelpNote}
+func helpBody(t *i18n.Catalog, w, h int, mark string) []string {
+	note := []string{faintSt.Render(t.HelpNote)}
 	if w > 0 && ansi.StringWidth(t.HelpNote) > w {
-		note = strings.Split(ansi.Wrap(t.HelpNote, w, ""), "\n")
+		note = strings.Split(faintSt.Render(ansi.Wrap(t.HelpNote, w, "")), "\n")
 	}
-	left, right := helpColumn(t.HelpLeft, true), helpColumn(t.HelpRight, true)
+	left, right := helpColumn(t.HelpLeft, true, mark), helpColumn(t.HelpRight, true, mark)
 	if w > 0 && w < maxWidth(left)+helpGap+maxWidth(right) {
-		lines := append(helpColumn(t.HelpLeft, false), helpColumn(t.HelpRight, false)...)
-		return append(lines, note...)
+		lines := append(helpColumn(t.HelpLeft, true, mark), append([]string{""}, helpColumn(t.HelpRight, true, mark)...)...)
+		return append(append(lines, ""), note...)
 	}
 	var body []string
 	for _, sep := range []bool{true, false} {
-		left, right := helpColumn(t.HelpLeft, sep), helpColumn(t.HelpRight, sep)
+		left, right := helpColumn(t.HelpLeft, sep, mark), helpColumn(t.HelpRight, sep, mark)
 		lw := maxWidth(left)
 		var cols []string
 		for i := 0; i < max(len(left), len(right)); i++ {
@@ -518,7 +535,8 @@ func helpBody(t *i18n.Catalog, w, h int) []string {
 			if i < len(right) {
 				r = right[i]
 			}
-			cols = append(cols, strings.TrimRight(pad(l, lw+helpGap)+r, " "))
+			// Колонки разделяет тонкая вертикальная линия: глазу легче держать строку.
+			cols = append(cols, strings.TrimRight(pad(l, lw+1)+faintSt.Render("│")+" "+r, " "))
 		}
 		// air: 2 — пустые строки сверху и перед заметкой, 1 — только перед заметкой, 0 — нет.
 		for air := 2; air >= 0; air-- {
@@ -550,13 +568,55 @@ func (m Model) helpWindow() (body []string, page, maxOff int) {
 	if m.height > 0 {
 		page = max(1, m.height-2)
 	}
-	for _, l := range helpBody(m.t, w, page) {
+	for _, l := range helpBody(m.t, w, page, m.helpMark()) {
 		body = append(body, " "+l)
 	}
 	if page == 0 {
 		page = len(body)
 	}
 	return body, page, max(0, len(body)-page)
+}
+
+// helpMark — заголовок раздела справки экрана, с которого её открыли ("" — нет).
+func (m Model) helpMark() string {
+	switch m.helpCtx {
+	case "agent":
+		return m.t.HelpLeft[agentHelpSection(m.t)].Title
+	case "sessions":
+		return m.t.HelpRight[sessionsHelpSection(m.t)].Title
+	}
+	return ""
+}
+
+// agentHelpSection, sessionsHelpSection — номера разделов окна агента и вкладки
+// «Сессии» в справке: раздел с клавишей «a / A» и с клавишей «x, y».
+func agentHelpSection(t *i18n.Catalog) int    { return helpSectionWith(t.HelpLeft, "a / A") }
+func sessionsHelpSection(t *i18n.Catalog) int { return helpSectionWith(t.HelpRight, "x, y") }
+
+func helpSectionWith(secs []i18n.HelpSection, key string) int {
+	for i, s := range secs {
+		if slices.ContainsFunc(s.Keys, func(k i18n.HelpKey) bool { return k.Key == key }) {
+			return i
+		}
+	}
+	return 0
+}
+
+// openHelp открывает справку; ctx — экран («agent», «sessions» или ""): его раздел
+// отмечен, и, если справка не влезает, она открыта на нём.
+func (m *Model) openHelp(ctx string) {
+	m.help, m.helpOff, m.helpCtx = true, 0, ctx
+	if ctx == "" {
+		return
+	}
+	body, _, maxOff := m.helpWindow()
+	mark := "◆ " + m.helpMark()
+	for i, l := range body {
+		if strings.Contains(ansi.Strip(l), mark) {
+			m.helpOff = min(max(0, i-1), maxOff)
+			return
+		}
+	}
 }
 
 // helpView — справка в рамке на весь терминал; не влезающее тело прокручивается.

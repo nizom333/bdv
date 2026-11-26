@@ -255,7 +255,7 @@ func TestViewFits80x24(t *testing.T) {
 	h.wantFits(80, 24, "режимы и ввод")
 	h.keys("enter", "?")
 	h.wantFits(80, 24, "справка")
-	h.wantView("copy ID", "back to tree")
+	h.wantView("Tab", "move")
 	h.keys("x")
 	// Узкий режим — то же.
 	h.send(tea.WindowSizeMsg{Width: 79, Height: 24})

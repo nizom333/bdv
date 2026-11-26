@@ -25,9 +25,13 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.settingsKey(msg)
 	}
 	if m.ag.open {
-		// Окно отправки агенту забирает все клавиши, кроме Ctrl+C.
+		// Окно отправки агенту забирает все клавиши, кроме Ctrl+C; поверх него — справка.
 		if msg.String() == "ctrl+c" {
 			return m.quit()
+		}
+		if m.help {
+			m.helpKey(layoutKey(msg.String()))
+			return nil
 		}
 		return m.agentKey(msg)
 	}
@@ -75,7 +79,11 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	case "q":
 		return m.quit()
 	case "?":
-		m.help, m.helpOff = true, 0
+		ctx := ""
+		if m.tab == tabSessions {
+			ctx = "sessions"
+		}
+		m.openHelp(ctx)
 		return nil
 	case "/":
 		m.startSearch()

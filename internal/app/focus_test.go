@@ -208,12 +208,12 @@ func TestHelpSwallowsKey(t *testing.T) {
 
 func TestHelpFits80x24(t *testing.T) {
 	h := newHarness(t, fixtureMain)
-	h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+	h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 	h.keys("?")
 	h.wantView("copy ID", "back to tree", "quit", "Tab", "follow link", "clear")
 	for _, l := range strings.Split(h.view(), "\n") {
-		if w := ansi.StringWidth(l); w > 80 {
-			t.Fatalf("ширина строки справки %d > 80: %q", w, l)
+		if w := ansi.StringWidth(l); w > 120 {
+			t.Fatalf("ширина строки справки %d > 120: %q", w, l)
 		}
 	}
 }
@@ -235,10 +235,14 @@ func TestHelpScrollsWhenShort(t *testing.T) {
 	h.wantView("move")
 	h.wantNoView("back to tree")
 	// Клавиши прокрутки не закрывают справку.
-	h.keys("pgdown", "pgdown", "pgdown", "pgdown")
+	for i := 0; i < 20 && !strings.Contains(h.view(), "back to tree"); i++ {
+		h.keys("pgdown")
+	}
 	h.wantView("back to tree")
 	h.wantNoView("move")
-	h.keys("pgup", "pgup", "pgup", "pgup")
+	for i := 0; i < 20 && !strings.Contains(h.view(), "move"); i++ {
+		h.keys("pgup")
+	}
 	h.wantView("move")
 	// Любая другая клавиша закрывает её и проглатывается.
 	h.keys("q")

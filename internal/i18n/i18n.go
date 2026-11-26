@@ -155,6 +155,7 @@ type Catalog struct {
 	AgentEditKeys        string // клавиши правки шаблона
 	AgentNewHintFmt      string // что сделает Enter на «новая сессия»: папка
 	AgentSessHint        string // Enter на сессии, куда вписать
+	AgentEditHint        string // справа от команды: как её изменить
 	AgentCopyHintFmt     string // Enter на сессии, куда не вписать: где она работает
 	AgentTaskHere        string // в выбранную сессию эта задача уже отправлялась
 	AgentCommandSection  string // секция команды окна

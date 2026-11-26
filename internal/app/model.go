@@ -240,6 +240,8 @@ type Model struct {
 	ag   agentState
 	last *lastLaunch         // последняя запущенная фоновая сессия: o открывает её
 	live map[string]liveList // списки сессий по аккаунтам для строки Session карточки
+	// helpCtx — экран, с которого открыта справка (openHelp).
+	helpCtx string
 	// hideCard — карточка скрыта (z): дерево на весь экран, как в узком режиме.
 	hideCard bool
 
