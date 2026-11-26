@@ -18,9 +18,16 @@ type TicketRow struct {
 	Ready bool
 }
 
-// later — блокер a выполнится позже b: глубже в цепочке, а при равной глубине — менее
-// продвинут (не начат позже, чем в работе, в работе позже, чем закрыт), затем по id.
+// later — блокер a выполнится позже b: открытый позже закрытого (закрытый уже сделан,
+// как бы глубоко он ни был), затем глубже в цепочке, затем менее продвинут (не начат
+// позже, чем в работе), затем по id.
 func later(a, b *bd.Issue, depthOf func(*bd.Issue) int) bool {
+	open := func(t *bd.Issue) int {
+		if t.Status == "closed" {
+			return 0
+		}
+		return 1
+	}
 	stage := func(t *bd.Issue) int {
 		switch t.Status {
 		case "closed":
@@ -30,7 +37,8 @@ func later(a, b *bd.Issue, depthOf func(*bd.Issue) int) bool {
 		}
 		return 2
 	}
-	return cmp.Or(cmp.Compare(depthOf(a), depthOf(b)), cmp.Compare(stage(a), stage(b)), cmp.Compare(a.ID, b.ID)) > 0
+	return cmp.Or(cmp.Compare(open(a), open(b)), cmp.Compare(depthOf(a), depthOf(b)),
+		cmp.Compare(stage(a), stage(b)), cmp.Compare(a.ID, b.ID)) > 0
 }
 
 // TicketTree — тикеты спеки id по порядку выполнения. Тикет стоит под тем блокером

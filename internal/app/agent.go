@@ -744,7 +744,7 @@ func (m *Model) onAgentLaunched(msg agentLaunchedMsg) tea.Cmd {
 		return m.showToast(warn(m.t.AgentLaunchFailed(oneLine(msg.err))), agentToastFor)
 	}
 	rec := m.record(agent.Dispatch{Project: m.projectDir(), Issue: msg.issue, Account: msg.acc.Dir,
-		ID: msg.l.ID, Name: msg.l.Name, At: m.o.Now()})
+		ID: msg.l.ID, Name: msg.l.Name, Cwd: m.projectDir(), At: m.o.Now()})
 	cfg := m.o.Agents.Config()
 	if cfg.LastAccount != msg.acc.Dir {
 		cfg.LastAccount = msg.acc.Dir

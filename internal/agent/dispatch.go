@@ -16,13 +16,15 @@ import (
 // Dispatch — куда bdv отправил задачу (или где запустил для неё сессию). bdv задачу
 // в bd не меняет, поэтому помнит это сам: карточка показывает сессию задачи.
 type Dispatch struct {
-	Project   string    `json:"project"` // корень проекта
-	Issue     string    `json:"issue"`
-	Account   string    `json:"account"`              // папка аккаунта
-	SessionID string    `json:"session_id,omitempty"` // интерактивная сессия
-	ID        string    `json:"id,omitempty"`         // фоновая (claude --bg)
-	Name      string    `json:"name"`
-	At        time.Time `json:"at"`
+	Project   string `json:"project"` // корень проекта
+	Issue     string `json:"issue"`
+	Account   string `json:"account"`              // папка аккаунта
+	SessionID string `json:"session_id,omitempty"` // интерактивная сессия
+	ID        string `json:"id,omitempty"`         // фоновая (claude --bg)
+	Name      string `json:"name"`
+	// Cwd — папка сессии: claude --resume ищет сессию по папке, а она бывает подпапкой.
+	Cwd string    `json:"cwd,omitempty"`
+	At  time.Time `json:"at"`
 }
 
 // dispatchKeep — сколько записей хранится: старые уходят.
@@ -148,5 +150,5 @@ func (d Dispatch) Matches(s Session) bool {
 // DispatchOf — запись отправки в сессию s задачи issue проекта project.
 func DispatchOf(project, issue string, s Session, at time.Time) Dispatch {
 	return Dispatch{Project: project, Issue: issue, Account: s.Account.Dir, SessionID: s.SessionID,
-		ID: s.ID, Name: s.Name, At: at}
+		ID: s.ID, Name: s.Name, Cwd: s.Cwd, At: at}
 }

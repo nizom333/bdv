@@ -34,6 +34,9 @@ func TestStopInteractiveAndDesktop(t *testing.T) {
 	var killed []int
 	s.Signal = func(pid int) error { killed = append(killed, pid); return nil }
 	term := Session{Account: mainAcc, SessionID: "s1", PID: 4242, Route: Route{Kind: Herdr, Target: "t1"}}
+	f := newFakeRun()
+	f.out["claude agents --json"] = `[{"pid":4242,"cwd":"/p","kind":"interactive","sessionId":"s1","name":"n","status":"idle"}]`
+	s.Run = f.run
 	if err := s.Stop(context.Background(), term); err != nil || !slices.Equal(killed, []int{4242}) {
 		t.Fatalf("err = %v, killed = %v", err, killed)
 	}
@@ -94,5 +97,49 @@ func TestListStartedAt(t *testing.T) {
 	l := newService(f).List(context.Background(), []Account{mainAcc})
 	if got := l.Sessions[0].StartedAt; got.UnixMilli() != 1795278550742 {
 		t.Fatalf("started = %v", got)
+	}
+}
+
+// Где работает сессия, неизвестно (окружение не прочиталось, Windows) — не трогать:
+// это может быть Claude Desktop.
+func TestStopUnknownRouteRefused(t *testing.T) {
+	s := newService(newFakeRun())
+	s.Signal = func(int) error { t.Fatal("signal sent"); return nil }
+	sess := Session{Account: mainAcc, SessionID: "s1", PID: 4242}
+	if err := s.Stop(context.Background(), sess); !errors.Is(err, ErrUnknownTerminal) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// PID проверяется заново перед сигналом: сессия вышла, PID занял другой процесс —
+// сигнала нет.
+func TestStopChecksPIDIsStillTheSession(t *testing.T) {
+	f := newFakeRun()
+	f.out["claude agents --json"] = `[{"pid":4242,"cwd":"/p","kind":"interactive","sessionId":"other","name":"n","status":"idle"}]`
+	s := newService(f)
+	s.Signal = func(int) error { t.Fatal("signal to a reused PID"); return nil }
+	sess := Session{Account: mainAcc, SessionID: "s1", PID: 4242, Route: Route{Kind: Herdr, Target: "t1"}}
+	if err := s.Stop(context.Background(), sess); !errors.Is(err, ErrGone) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// claude stop не прошёл (сессия уже остановлена) — claude rm всё равно пробуется.
+func TestStopBackgroundRemovesEvenIfStopFails(t *testing.T) {
+	f := newFakeRun()
+	f.fail["claude stop d85d"] = errors.New("not running")
+	s := newService(f)
+	if err := s.Stop(context.Background(), BackgroundSession(mainAcc, "d85d", "x")); err != nil {
+		t.Fatal(err)
+	}
+	if k := keyOf(f.calls[len(f.calls)-1]); k != "claude rm d85d" {
+		t.Fatalf("last call = %s", k)
+	}
+}
+
+// id в команде — в кавычках, если в нём есть что-то кроме букв, цифр и «-».
+func TestResumeCommandQuotesID(t *testing.T) {
+	if got := ResumeCommand(Session{Account: mainAcc, SessionID: "a;rm -rf ~"}); got != "claude --resume 'a;rm -rf ~'" {
+		t.Fatalf("got %q", got)
 	}
 }

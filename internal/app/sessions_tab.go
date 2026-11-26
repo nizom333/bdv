@@ -88,7 +88,7 @@ func (m *Model) onSessions(msg sessionsMsg) tea.Cmd {
 	for _, r := range sessionTree(mine) {
 		add(sessItem{s: r.s, depth: r.depth, last: r.last}, sessionKey+r.key())
 	}
-	for _, it := range m.closedSessions(msg.l.Sessions) {
+	for _, it := range m.closedSessions(msg.l) {
 		add(it, sessionKey+"closed:"+it.d.Account+":"+it.d.SessionID+":"+it.d.ID)
 	}
 	var err error
@@ -99,12 +99,20 @@ func (m *Model) onSessions(msg sessionsMsg) tea.Cmd {
 }
 
 // closedSessions — сессии из записей bdv, которых нет среди живых: последняя запись
-// на каждую, новые выше.
-func (m Model) closedSessions(live []agent.Session) []sessItem {
+// на каждую, новые выше. Аккаунт, который не ответил или скрыт, не опрашивался: его
+// сессии могут быть живы — закрытыми они не считаются.
+func (m Model) closedSessions(l agent.Listing) []sessItem {
+	asked := map[string]bool{}
+	for _, a := range m.o.Agents.Accounts() {
+		asked[a.Dir] = true
+	}
+	for _, e := range l.Errors {
+		asked[e.Account.Dir] = false
+	}
 	latest := map[string]agent.Dispatch{}
 	var order []string
 	for _, d := range m.o.Agents.Dispatches(m.projectDir()) {
-		if slices.ContainsFunc(live, d.Matches) {
+		if !asked[d.Account] || slices.ContainsFunc(l.Sessions, d.Matches) {
 			continue
 		}
 		k := d.Account + "|" + d.SessionID + "|" + d.ID
@@ -124,8 +132,9 @@ func (m Model) closedSessions(live []agent.Session) []sessItem {
 		if !ok {
 			acc = agent.Account{Dir: d.Account, Name: agent.FolderName(d.Account)}
 		}
-		s := agent.Session{Account: acc, SessionID: d.SessionID, ID: d.ID, Name: d.Name, Cwd: m.projectDir()}
-		if d.ID != "" {
+		s := agent.Session{Account: acc, SessionID: d.SessionID, ID: d.ID, Name: d.Name, Cwd: cmp.Or(d.Cwd, m.projectDir())}
+		if d.SessionID == "" && d.ID != "" {
+			// Фоновая без sessionId: поднять её можно только по id.
 			s.Route = agent.Route{Kind: agent.Background, Target: d.ID}
 		}
 		out = append(out, sessItem{s: s, closed: true, d: d})
@@ -303,6 +312,9 @@ func (m *Model) sessKey(k string) (tea.Cmd, bool) {
 
 // sessCopy копирует команду, которая откроет сессию в отдельном окне.
 func (m *Model) sessCopy(it sessItem) tea.Cmd {
+	if it.s.SessionID == "" && it.s.ID == "" {
+		return nil // поднять нечем: id нет
+	}
 	cmd := agent.ResumeCommand(it.s)
 	if err := m.o.Copy(cmd); err != nil {
 		return m.showToast(warn(m.t.CopyFailed(oneLine(err))), toastFor)
@@ -332,7 +344,14 @@ func (m *Model) sessStop(key string) tea.Cmd {
 }
 
 func (m *Model) onSessStopped(msg sessStoppedMsg) tea.Cmd {
-	if msg.err != nil {
+	switch {
+	case errors.Is(msg.err, agent.ErrDesktop):
+		return m.showToast(warn(m.t.SessDesktopStop), agentToastFor)
+	case errors.Is(msg.err, agent.ErrUnknownTerminal):
+		return m.showToast(warn(m.t.SessUnknownStop), agentToastFor)
+	case errors.Is(msg.err, agent.ErrGone):
+		return tea.Batch(m.showToast(warn(m.t.SessGone(msg.name)), agentToastFor), m.loadTab(tabSessions))
+	case msg.err != nil:
 		return m.showToast(warn(m.t.SessStopFailed(oneLine(msg.err))), agentToastFor)
 	}
 	return tea.Batch(m.showToast(m.t.SessStopped(msg.name), agentToastFor), m.loadTab(tabSessions))

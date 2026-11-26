@@ -150,6 +150,7 @@ func (m *Model) lazyOf(t tab) *lazyTab {
 // enterTab сохраняет состояние активной вкладки и восстанавливает состояние t; строки
 // не пересчитывает и выбор не трогает — это делают switchTab или jump.
 func (m *Model) enterTab(t tab) {
+	m.sessConfirm = "" // вопрос «остановить?» — только на своей вкладке
 	m.views[m.tab] = tabView{m.cursor, m.offset, m.selected, m.opts.Query, m.preSearch, m.forest}
 	m.tab = t
 	v := m.views[t]

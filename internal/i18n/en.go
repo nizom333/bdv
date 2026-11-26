@@ -128,6 +128,8 @@ var en = &Catalog{
 	SessForgottenFmt:     "✓ forgotten: %s",
 	SessCopiedFmt:        "⧉ copied: %s — paste it in a new terminal",
 	SessStopFailedFmt:    "not stopped: %s",
+	SessUnknownStop:      "not stopped: bdv can't tell where this session runs",
+	SessGoneFmt:          "%s is no longer running",
 	AgentSession:         "Session",
 	AgentClosed:          "closed",
 	AgentAccounts:        "Accounts",
@@ -333,9 +335,10 @@ Card:        ↑↓/j k scroll · PgUp/PgDn page · 1-9 follow link (in any focu
 Search:      / open · typing filters at once · Enter pin · Esc clear
 Comment:     m write · Ctrl+S send · Esc close, draft kept
 Global:      Tab focus · r refresh · c closed · e events · p groups · R ready only (no open blockers) · ? help · q/Ctrl+C quit
-Tabs:        [ ] switch Tasks · Specs · Decisions · Memory · Formulas · r in Memory and Formulas reloads the tab
+Tabs:        [ ] switch Tasks · Specs · Decisions · Memory · Formulas · Sessions · r in Memory, Formulas and Sessions reloads the tab
              c and / work in Specs and Decisions; R, p and e only in Tasks; 1-9 in a spec card open the ticket in Tasks
-Agent:       a Claude Code sessions: Enter send · c copy · n new · o open · e command · s settings · A new session at once
+Agent:       a Claude Code sessions: Enter send · c copy · n new · ←→ account · o open · e command · s settings · A new session at once
+Sessions:    o open here or copy the command · c copy claude --resume · x stop (y confirms) · 1-9 the task
 Copy:        y copy ID · Y title · D description · M card as markdown
 Mouse:       wheel moves cursor or scrolls · S mouse capture on/off
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)

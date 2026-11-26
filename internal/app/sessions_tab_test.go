@@ -1,10 +1,13 @@
 package app
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/nizom333/bdv/internal/agent"
 )
@@ -112,4 +115,37 @@ func containsAll(s string, subs ...string) bool {
 		}
 	}
 	return true
+}
+
+// Выбор сменился после x — вопрос снят: y не останавливает прежнюю сессию.
+func TestSessionsTabConfirmDroppedOnMove(t *testing.T) {
+	h, f := sessionsHarness(t)
+	h.keys("x")
+	h.send(tea.MouseMsg{X: 5, Y: 6, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	h.keys("y")
+	if len(f.stopped) != 0 {
+		t.Fatalf("stopped after the selection moved: %v", f.stopped)
+	}
+}
+
+// Аккаунт не ответил — его сессии не «закрыты»: запись о них не показывается как ✕.
+func TestSessionsTabErroredAccountNotClosed(t *testing.T) {
+	f := newFakeAgents()
+	f.listing.Errors = []agent.AccountError{{Account: accOffice, Err: errors.New("not logged in")}}
+	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "bl", Account: accOffice.Dir, SessionID: "alive", Name: "rh-alive"}}
+	h := agentHarness(t, f)
+	h.keys("[")
+	h.wantNoView("rh-alive")
+}
+
+// Закрытая фоновая с sessionId поднимается через --resume в своей папке (подпапке).
+func TestSessionsTabClosedResumeUsesSessionAndCwd(t *testing.T) {
+	f := newFakeAgents()
+	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "bl", Account: accMain.Dir, SessionID: "sid-1", ID: "bg1",
+		Name: "old-bg", Cwd: "/p/proj/.claude/worktrees/w"}}
+	h := agentHarness(t, f)
+	h.keys("[", "G", "c")
+	if !slices.Equal(h.copied, []string{"cd '/p/proj/.claude/worktrees/w' && claude --resume sid-1"}) {
+		t.Fatalf("copied = %v", h.copied)
+	}
 }

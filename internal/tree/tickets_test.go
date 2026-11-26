@@ -68,3 +68,25 @@ func TestTicketTreeCycle(t *testing.T) {
 		t.Fatalf("rows = %s", fmt.Sprint(ticketText(rows)))
 	}
 }
+
+// Тикет ждёт открытого блокера, а закрытый глубже в цепочке уже сделан: тикет — под
+// открытым (он и закончится последним), закрытый в waits не попадает.
+func TestTicketTreePrefersOpenBlocker(t *testing.T) {
+	f := Build([]bd.Issue{
+		iss("s", "", "open", "epic", 1, "01"),
+		iss("s.1", "s", "closed", "task", 1, "02"),
+		blocked(iss("s.2", "s", "closed", "task", 1, "03"), "s.1"),
+		iss("s.3", "s", "open", "task", 1, "04"),
+		blocked(iss("s.4", "s", "open", "task", 1, "05"), "s.2", "s.3"),
+	})
+	got := ticketText(f.TicketTree("s"))
+	want := strings.Join([]string{
+		"s.1",
+		"└→ s.2",
+		"s.3 ready",
+		"└→ s.4",
+	}, "\n")
+	if got != want {
+		t.Fatalf("tree:\n%s\nwant:\n%s", got, want)
+	}
+}

@@ -821,6 +821,10 @@ func (m *Model) selectIndex(i int, force bool) tea.Cmd {
 	}
 	if changed {
 		m.vp.SetYOffset(0)
+		// Вопрос «остановить?» был про прежнюю строку: y не должен остановить её.
+		if m.sessConfirm != "" {
+			m.sessConfirm, m.status = "", ""
+		}
 		if m.detailCancel != nil {
 			m.detailCancel()
 		}

@@ -196,6 +196,8 @@ type Catalog struct {
 	SessForgottenFmt     string
 	SessCopiedFmt        string
 	SessStopFailedFmt    string
+	SessUnknownStop      string // где работает сессия, неизвестно: не останавливаем
+	SessGoneFmt          string // сессии уже нет
 	AgentSession         string // подпись строки сессии в карточке задачи
 	AgentClosed          string // сессии из записи больше нет
 	AgentAccounts        string
@@ -574,6 +576,9 @@ func (c *Catalog) SessForgotten(name string) string { return fmt.Sprintf(c.SessF
 
 // SessCopied — команда открытия сессии скопирована.
 func (c *Catalog) SessCopied(cmd string) string { return fmt.Sprintf(c.SessCopiedFmt, cmd) }
+
+// SessGone — сессии уже нет.
+func (c *Catalog) SessGone(name string) string { return fmt.Sprintf(c.SessGoneFmt, name) }
 
 // SessStopFailed — сессия не остановилась.
 func (c *Catalog) SessStopFailed(err string) string { return fmt.Sprintf(c.SessStopFailedFmt, err) }
