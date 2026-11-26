@@ -149,7 +149,7 @@ func TestSpecCardTicketsJump(t *testing.T) {
 	h.wantSelected("sp")
 	h.wantCardOf("sp", "Спека вкладок")
 	h.wantCard("███░░░░░ 1/3", "Спека", "описание спеки", "Tickets",
-		"[1] ◐ P2 sp.2  Тикет два", "[2] ○ P2 sp.1  Тикет один", "[3] ✓ P2 sp.3  Тикет три")
+		"[1] ○ P2 sp.1  Тикет один  ▶ ready", "[2] ◐ P2 sp.2  Тикет два", "[3] ✓ P2 sp.3  Тикет три")
 	h.wantNoCard("State change", "Children")
 	h.keys("3")
 	h.wantTab("tasks")
@@ -457,4 +457,27 @@ func TestTabsReadonlyDiscipline(t *testing.T) {
 			t.Fatalf("запись %s: %v", w, seen)
 		}
 	}
+}
+
+// Тикеты спеки в карточке — деревом по порядку выполнения: под блокером, со стрелкой;
+// прочие открытые блокеры — «waits», не начатый без блокеров — «▶ ready».
+func TestSpecCardTicketTree(t *testing.T) {
+	h := newFlatHarness(t, `[
+{"id":"e","title":"Спека","status":"in_progress","priority":1,"issue_type":"epic","created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"},
+{"id":"e.1","title":"Схема","status":"closed","priority":1,"issue_type":"task","parent":"e","created_at":"2026-11-02T10:00:00Z","updated_at":"2026-11-02T10:00:00Z","closed_at":"2026-11-02T10:00:00Z"},
+{"id":"e.2","title":"API","status":"in_progress","priority":1,"issue_type":"task","parent":"e","created_at":"2026-11-03T10:00:00Z","updated_at":"2026-11-03T10:00:00Z",
+ "dependencies":[{"issue_id":"e.2","depends_on_id":"e.1","type":"blocks"}]},
+{"id":"e.3","title":"Экран","status":"open","priority":1,"issue_type":"task","parent":"e","created_at":"2026-11-04T10:00:00Z","updated_at":"2026-11-04T10:00:00Z",
+ "dependencies":[{"issue_id":"e.3","depends_on_id":"e.2","type":"blocks"}]},
+{"id":"e.4","title":"Тексты","status":"open","priority":2,"issue_type":"task","parent":"e","created_at":"2026-11-05T10:00:00Z","updated_at":"2026-11-05T10:00:00Z"}
+]`)
+	h.keys("]")
+	h.wantCard("Tickets",
+		"[1] ✓ P1 e.1  Схема",
+		"[2] └→ ◐ P1 e.2  API",
+		"[3]    └→ ○ P1 e.3  Экран",
+		"[4] ○ P2 e.4  Тексты  ▶ ready")
+	h.keys("3")
+	h.wantTab("tasks")
+	h.wantSelected("e.3")
 }

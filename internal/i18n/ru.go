@@ -178,6 +178,8 @@ var ru = &Catalog{
 	CardUpdated:       "обновлена",
 	CardClosed:        "закрыта",
 	WaitingOnFmt:      "ждёт %d %s",
+	TicketWaitsFmt:    "ждёт %s",
+	TicketReady:       "готова",
 	BlockerForms:      []string{"открытого блокера", "открытых блокеров", "открытых блокеров"},
 
 	SettingsTitleFmt:      "Настройки · %s",

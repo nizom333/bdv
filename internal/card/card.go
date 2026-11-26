@@ -36,6 +36,18 @@ type Input struct {
 	// ChildrenTitle — название секции детей («Tickets»); "" — «Children».
 	Progress      string
 	ChildrenTitle string
+	// Tickets — дети спеки деревом по порядку выполнения (tree.TicketTree); если есть,
+	// секция детей рисуется по ним, а не по Children.
+	Tickets []TicketLine
+}
+
+// TicketLine — тикет спеки в дереве: линии перед ним, открытые блокеры (короткие id)
+// кроме того, под которым он стоит, и «можно брать».
+type TicketLine struct {
+	Issue  *bd.Issue
+	Prefix string
+	Waits  []string
+	Ready  bool
 }
 
 const maxLinks = 9
@@ -640,7 +652,6 @@ func (b *builder) link(id, rest string) {
 	b.line(prefix + rest)
 }
 
-// section — пустая строка, название акцентным цветом и тонкая линия до края панели.
 // Section — заголовок секции карточки шириной width: акцентное название и линия до края.
 func Section(title string, width int) string {
 	head := accentSt.Bold(true).Render(title)
@@ -650,6 +661,7 @@ func Section(title string, width int) string {
 	return head
 }
 
+// section — пустая строка, название акцентным цветом и тонкая линия до края панели.
 func (b *builder) section(title string) {
 	head := accentSt.Bold(true).Render(title)
 	if rest := b.width - ansi.StringWidth(title) - 1; rest > 0 {
@@ -668,6 +680,28 @@ func ref(status string, priority int, id, title string) string {
 func (b *builder) issueLine(is *bd.Issue) {
 	id := CleanLine(is.ID)
 	b.link(id, ref(is.Status, is.Priority, id, CleanLine(is.Title)))
+}
+
+// ticketLine — «[n] └→ ◐ P1 id  Заголовок  ⊘ waits a, b»: справа то, чего тикет ждёт,
+// или «▶ ready»; заголовок укорачивается, чтобы правая часть была видна.
+func (b *builder) ticketLine(tl TicketLine, t *i18n.Catalog) {
+	is := tl.Issue
+	id := CleanLine(is.ID)
+	head := faint.Render(tl.Prefix) + StatusStyle(is.Status).Render(StatusIcon(is.Status)) + " " +
+		prio(is.Priority) + " " + faint.Render(id) + "  "
+	tail := ""
+	switch {
+	case len(tl.Waits) > 0:
+		tail = "  " + StatusStyle("blocked").Render(BlockedMark) + " " + faint.Render(t.TicketWaits(strings.Join(tl.Waits, ", ")))
+	case tl.Ready:
+		tail = "  " + accentSt.Render("▶ "+t.TicketReady)
+	}
+	title := CleanLine(is.Title)
+	if b.width > 0 {
+		room := b.width - 4 - ansi.StringWidth(head) - ansi.StringWidth(tail)
+		title = ansi.Truncate(title, max(4, room), "…")
+	}
+	b.link(id, head+title+tail)
 }
 
 func (b *builder) relatedLine(r bd.Related, withType bool) {
@@ -837,8 +871,14 @@ func Render(in Input) (string, []string) {
 			title = "Children"
 		}
 		b.section(title)
-		for _, c := range in.Children {
-			b.issueLine(c)
+		if len(in.Tickets) > 0 {
+			for _, tl := range in.Tickets {
+				b.ticketLine(tl, t)
+			}
+		} else {
+			for _, c := range in.Children {
+				b.issueLine(c)
+			}
 		}
 	}
 

@@ -177,6 +177,8 @@ var en = &Catalog{
 	CardUpdated:       "updated",
 	CardClosed:        "closed",
 	WaitingOnFmt:      "waiting on %d %s",
+	TicketWaitsFmt:    "waits %s",
+	TicketReady:       "ready",
 	BlockerForms:      []string{"open blocker", "open blockers", "open blockers"},
 
 	SettingsTitleFmt:      "Settings · %s",

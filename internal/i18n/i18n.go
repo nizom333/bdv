@@ -251,8 +251,10 @@ type Catalog struct {
 	CardUpdated       string
 	CardClosed        string
 	// Строка заблокированной задачи под чипами: число и форма «открытый блокер»; знак ⊘ — снаружи.
-	WaitingOnFmt string
-	BlockerForms []string
+	WaitingOnFmt   string
+	TicketWaitsFmt string // тикет спеки ждёт открытых блокеров: их id
+	TicketReady    string // тикет спеки можно брать
+	BlockerForms   []string
 
 	// Экран настроек bd (v1.3, клавиша «,»).
 	SettingsTitleFmt      string   // заголовок рамки: имя проекта
@@ -468,6 +470,9 @@ func (c *Catalog) GroupTitle(n int) string {
 
 // Waiting — счётчик n заблокированных задач в верхней строке.
 func (c *Catalog) Waiting(n int) string { return fmt.Sprintf(c.WaitingFmt, n) }
+
+// TicketWaits — чего ждёт тикет спеки.
+func (c *Catalog) TicketWaits(ids string) string { return fmt.Sprintf(c.TicketWaitsFmt, ids) }
 
 // WaitingOn — строка карточки задачи, которую держат n открытых блокеров.
 func (c *Catalog) WaitingOn(n int) string {

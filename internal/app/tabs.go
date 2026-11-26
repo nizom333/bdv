@@ -475,6 +475,14 @@ func (m *Model) specInput(in *card.Input) {
 	id := in.Issue.ID
 	in.Children = m.forest.Tickets(id)
 	in.ChildrenTitle = "Tickets"
+	// Деревом по порядку выполнения: под блокером, со стрелкой (tree.TicketTree).
+	for _, r := range m.forest.TicketTree(id) {
+		waits := make([]string, len(r.Waits))
+		for i, w := range r.Waits {
+			waits[i] = card.CleanLine(strings.TrimPrefix(w, m.prefix))
+		}
+		in.Tickets = append(in.Tickets, card.TicketLine{Issue: r.Issue, Prefix: r.Prefix, Waits: waits, Ready: r.Ready})
+	}
 	in.Progress = card.ProgressBar(m.forest.Progress(id))
 }
 
