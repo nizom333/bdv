@@ -230,7 +230,8 @@ type Model struct {
 
 	// Окно отправки задачи в сессию Claude Code (agent.go).
 	ag   agentState
-	last *lastLaunch // последняя запущенная фоновая сессия: o открывает её
+	last *lastLaunch         // последняя запущенная фоновая сессия: o открывает её
+	live map[string]liveList // списки сессий по аккаунтам для строки Session карточки
 
 	// Вкладки (tabs.go). Поля дерева выше (rows, cursor, offset, selected, opts.Query,
 	// preSearch) принадлежат активной вкладке; состояние остальных лежит в views.
@@ -350,6 +351,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onAgentLaunched(msg)
 	case agentOpenedMsg:
 		return m.onAgentOpened(msg)
+	case agentLiveMsg:
+		return m.onAgentLive(msg)
 	case initMsg:
 		return m.onInit(msg)
 	case settingsMsg:

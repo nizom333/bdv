@@ -13,7 +13,8 @@ import (
 
 // --- Настройки агента: s в окне отправки ---
 //
-// Строка 0 — шаблон команды по умолчанию, дальше — аккаунты (со скрытыми). Всё
+// Пункты: 0 — шаблон команды по умолчанию, 1 — шаблон для эпиков, дальше — аккаунты
+// (со скрытыми) под заголовком. Всё
 // сохраняется сразу в настройки bdv; Esc возвращает к списку сессий, он собирается
 // заново: имена и скрытие уже новые.
 
@@ -23,13 +24,14 @@ type editKind int
 const (
 	editSend    editKind = iota // шаблон на эту отправку (e)
 	editDefault                 // шаблон по умолчанию (настройки)
+	editSpec                    // шаблон для эпиков (настройки)
 	editName                    // имя аккаунта (настройки)
 )
 
 // agentSettings — экран настроек в окне агента.
 type agentSettings struct {
 	open    bool
-	cur     int             // 0 — шаблон, 1… — аккаунты
+	cur     int             // 0 — шаблон, 1 — шаблон эпиков, 2… — аккаунты
 	off     int             // прокрутка строк
 	accs    []agent.Account // все аккаунты, со скрытыми
 	editAcc agent.Account   // аккаунт, имя которого правится
@@ -38,13 +40,16 @@ type agentSettings struct {
 // stateW — ширина колонки «показан/скрыт» в настройках.
 const stateW = 8
 
-// lines — число строк списка настроек (шаблон, заголовок, аккаунты).
-func (s agentSettings) lines() int { return 2 + len(s.accs) }
+// tplItems — пунктов-шаблонов над аккаунтами: по умолчанию и для эпиков.
+const tplItems = 2
 
-// rowOfItem — строка списка пункта i (0 — шаблон, дальше аккаунты за заголовком).
+// lines — число строк списка настроек (шаблоны, заголовок, аккаунты).
+func (s agentSettings) lines() int { return tplItems + 1 + len(s.accs) }
+
+// rowOfItem — строка списка пункта i (шаблоны, дальше аккаунты за заголовком).
 func rowOfItem(i int) int {
-	if i == 0 {
-		return 0
+	if i < tplItems {
+		return i
 	}
 	return i + 1
 }
@@ -52,13 +57,16 @@ func rowOfItem(i int) int {
 // itemOfRow — пункт строки списка; -1 — заголовок или мимо.
 func (s agentSettings) itemOfRow(r int) int {
 	switch {
-	case r == 0:
-		return 0
-	case r >= 2 && r-1 <= len(s.accs):
+	case r >= 0 && r < tplItems:
+		return r
+	case r > tplItems && r-1 < tplItems+len(s.accs):
 		return r - 1
 	}
 	return -1
 }
+
+// acc — аккаунт пункта i (i ≥ tplItems).
+func (s agentSettings) acc(i int) agent.Account { return s.accs[i-tplItems] }
 
 // openAgentSettings — s в окне: экран настроек с курсором на шаблоне.
 func (m *Model) openAgentSettings() {
@@ -80,7 +88,7 @@ func (m *Model) closeAgentSettings() tea.Cmd {
 // agentSettingsKey — клавиши экрана настроек (поле ввода обрабатывает agentEditKey).
 func (m *Model) agentSettingsKey(k string) tea.Cmd {
 	c := &m.ag.conf
-	n := 1 + len(c.accs)
+	n := tplItems + len(c.accs)
 	switch k {
 	case "esc", "q":
 		return m.closeAgentSettings()
@@ -93,14 +101,17 @@ func (m *Model) agentSettingsKey(k string) tea.Cmd {
 	case "G", "end":
 		c.cur = n - 1
 	case "enter":
-		if c.cur == 0 {
+		switch c.cur {
+		case 0:
 			return m.startEdit(editDefault, m.o.Agents.Config().Template())
+		case 1:
+			return m.startEdit(editSpec, m.o.Agents.Config().SpecTemplate())
 		}
-		c.editAcc = c.accs[c.cur-1]
+		c.editAcc = c.acc(c.cur)
 		return m.startEdit(editName, m.accName(c.editAcc))
 	case " ":
-		if c.cur > 0 {
-			m.toggleAccount(c.accs[c.cur-1])
+		if c.cur >= tplItems {
+			m.toggleAccount(c.acc(c.cur))
 		}
 		return nil
 	default:
@@ -116,8 +127,8 @@ func (m *Model) agentSettingsScroll() {
 	c := &m.ag.conf
 	_, h := m.agentBox()
 	r := rowOfItem(c.cur)
-	if c.cur == 1 {
-		r = 1 // первый аккаунт — вместе с заголовком над ним
+	if c.cur == tplItems {
+		r = tplItems // первый аккаунт — вместе с заголовком над ним
 	}
 	if r < c.off {
 		c.off = r
@@ -190,32 +201,42 @@ func (m *Model) saveAccount(a agent.Account, name string, hidden bool) bool {
 	return true
 }
 
-// saveDefaultTemplate проверяет и сохраняет шаблон по умолчанию; ok — сохранён.
-// Пустой — шаблон bdv. Шаблон с «-» или управляющими символами не сохраняется: он
-// не ушёл бы ни в одну сессию.
-func (m *Model) saveDefaultTemplate(v string) bool {
+// saveDefaultTemplate проверяет и сохраняет шаблон по умолчанию (spec — для эпиков);
+// ok — сохранён. Пустой — шаблон bdv. Шаблон с «-» или управляющими символами не
+// сохраняется: он не ушёл бы ни в одну сессию. Окно открыто для задачи того же
+// вида — её команда сразу по новому шаблону.
+func (m *Model) saveDefaultTemplate(v string, spec bool) bool {
 	if v == "" {
 		v = agent.DefaultCommand
+		if spec {
+			v = agent.DefaultSpecCommand
+		}
 	}
 	if agent.CheckText(v) != nil {
 		m.ag.note = warn(m.t.AgentUnsafe)
 		return false
 	}
 	cfg := m.o.Agents.Config()
-	cfg.Command = v
+	if spec {
+		cfg.SpecCommand = v
+	} else {
+		cfg.Command = v
+	}
 	if err := m.o.Agents.SaveConfig(cfg); err != nil {
 		m.ag.note = m.configFailed(err)
 		return false
 	}
-	m.ag.tpl = v
+	if spec == m.ag.epic {
+		m.ag.tpl = v
+	}
 	return true
 }
 
 // applyEdit — Enter в поле ввода настроек: сохранить шаблон или имя; ok — сохранено.
 func (m *Model) applyEdit(v string) bool {
 	switch m.ag.edit {
-	case editDefault:
-		if !m.saveDefaultTemplate(v) {
+	case editDefault, editSpec:
+		if !m.saveDefaultTemplate(v, m.ag.edit == editSpec) {
 			return false
 		}
 		m.ag.note = m.t.AgentSaved
@@ -253,20 +274,25 @@ func (m Model) agentSettingsLines(iw, h int) []string {
 		return "  "
 	}
 	row := func(i int, s string) string { return rowBase(i == c.cur, true).Render(fit(s, iw)) }
-	all := []string{row(0, cur(0)+pad(m.t.AgentDefaultTemplate, nw+2)+" "+card.CleanLine(m.o.Agents.Config().Template()))}
+	cfg := m.o.Agents.Config()
+	all := []string{
+		row(0, cur(0)+pad(m.t.AgentDefaultTemplate, nw+2)+" "+card.CleanLine(cfg.Template())),
+		row(1, cur(1)+pad(m.t.AgentSpecTemplate, nw+2)+" "+card.CleanLine(cfg.SpecTemplate())),
+	}
 	head := "── " + m.t.AgentAccounts + " "
 	all = append(all, faintSt.Render(head+strings.Repeat("─", max(0, iw-ansi.StringWidth(head)))))
 	for i, a := range c.accs {
+		it := tplItems + i
 		state := m.t.AgentShown
 		if a.Hidden {
 			state = m.t.AgentHiddenState
 		}
-		s := cur(i+1) + "  " + fit(m.accName(a), nw) + " " + fit(state, stateW) + " " + m.tildePath(a.Dir)
-		if a.Hidden && i+1 != c.cur {
+		s := cur(it) + "  " + fit(m.accName(a), nw) + " " + fit(state, stateW) + " " + m.tildePath(a.Dir)
+		if a.Hidden && it != c.cur {
 			all = append(all, fit(faintSt.Render(s), iw))
 			continue
 		}
-		all = append(all, row(i+1, s))
+		all = append(all, row(it, s))
 	}
 	body := []string{fit(top, iw), ""}
 	for i := c.off; i < len(all) && i < c.off+h; i++ {
@@ -277,7 +303,7 @@ func (m Model) agentSettingsLines(iw, h int) []string {
 
 // settingsNameW — ширина колонки имени в настройках.
 func (m Model) settingsNameW() int {
-	w := ansi.StringWidth(m.t.AgentDefaultTemplate) - 2
+	w := max(ansi.StringWidth(m.t.AgentDefaultTemplate), ansi.StringWidth(m.t.AgentSpecTemplate)) - 2
 	for _, a := range m.ag.conf.accs {
 		w = max(w, ansi.StringWidth(m.accName(a)))
 	}
@@ -288,7 +314,8 @@ func (m Model) settingsNameW() int {
 func (m Model) settingsWidth() int {
 	want := max(ansi.StringWidth(m.t.AgentSettingsKeys), ansi.StringWidth(m.t.AgentTemplateHint), ansi.StringWidth(m.t.AgentAccountHint))
 	nw := m.settingsNameW()
-	want = max(want, 2+nw+2+1+ansi.StringWidth(m.o.Agents.Config().Template())+4)
+	cfg := m.o.Agents.Config()
+	want = max(want, 2+nw+2+1+max(ansi.StringWidth(cfg.Template()), ansi.StringWidth(cfg.SpecTemplate()))+4)
 	for _, a := range m.ag.conf.accs {
 		want = max(want, 4+nw+1+stateW+1+ansi.StringWidth(m.tildePath(a.Dir)))
 	}
@@ -300,7 +327,7 @@ func (m Model) agentSettingsHint() string {
 	switch {
 	case m.ag.note != "":
 		return m.ag.note
-	case m.ag.conf.cur == 0:
+	case m.ag.conf.cur < tplItems:
 		return faintSt.Render(m.t.AgentTemplateHint)
 	}
 	return faintSt.Render(m.t.AgentAccountHint)

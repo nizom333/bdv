@@ -24,8 +24,8 @@ func TestConfigMissingFileIsDefault(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Template() != "/implement {id}" {
-		t.Fatalf("template = %q", cfg.Template())
+	if cfg.Template() != "/implement {id}" || cfg.SpecTemplate() != "/implement-spec {id}" {
+		t.Fatalf("template = %q, spec = %q", cfg.Template(), cfg.SpecTemplate())
 	}
 }
 
@@ -45,11 +45,12 @@ func TestConfigRoundTripKeepsOtherKeys(t *testing.T) {
 		t.Fatalf("template = %q", cfg.Template())
 	}
 	cfg.LastAccount = "/h/.claude-office"
+	cfg.SpecCommand = "/spec {id}"
 	if err := SaveConfig(p, cfg); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	for _, want := range []string{`"future"`, `"last_account": "/h/.claude-office"`, `"command": "/go {short}"`} {
+	for _, want := range []string{`"future"`, `"last_account": "/h/.claude-office"`, `"command": "/go {short}"`, `"spec_command": "/spec {id}"`} {
 		if !strings.Contains(string(b), want) {
 			t.Fatalf("saved file lacks %s:\n%s", want, b)
 		}

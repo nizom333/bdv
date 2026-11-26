@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 The top line shows the project name and a status summary, the line under it the tabs. Below them, the task tree built from parent-child links is on the left and the full card of the selected task is on the right; a status line is at the bottom. Data refreshes on its own every 10 seconds, so you can keep bdv open while an agent creates, updates and closes tasks.
 
-bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; and `bd config set` / `bd config unset` from the settings screen (`,`), each confirmed with `y`. Every other `bd` call runs with `--readonly`. The agent window (`a`) does not touch bd: it types into your Claude Code sessions, starts `claude --bg`, and writes only `~/.config/bdv/config.json`.
+bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; and `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`. Every other `bd` call runs with `--readonly`. The agent window (`a`) does not touch bd: it types into your Claude Code sessions, starts `claude --bg`, and writes only `~/.config/bdv/config.json` and the list of where it sent tasks, `~/.local/state/bdv/dispatch.json`.
 
 ## Features
 
@@ -50,7 +50,7 @@ bdv is careful with your data. The only writes are: adding a comment (`m`), sent
 - **Search** that filters as you type, Cyrillic included.
 - **Blocked tasks** marked with a red `⊘` and counted in the top line; `R` shows only tasks that are ready to work on.
 - **Comments**: write one with `m`, send with `Ctrl+S`.
-- **bd settings** screen (`,`): read and change the project's `bd config` with a confirmation for every change.
+- **bd settings** screen (`s`): read and change the project's `bd config` with a confirmation for every change.
 - **`bd init`** offer in a directory without a database, with hash or sequential IDs.
 - **Send a task to Claude Code**: `a` lists your Claude Code sessions (every account) and types `/implement <id>` into the one you pick, or starts a new background session with it (`A`).
 - **Copy** ID, title, description or the whole card as markdown (`y`, `Y`, `D`, `M`).
@@ -152,7 +152,7 @@ If there is no beads database yet (no `.beads` in the current directory or above
 
 ### Settings
 
-`,` opens the project's bd settings, grouped into sections: IDs (prefix, ID mode, hash lengths), statuses and types (custom lists), creating issues (required description, validation, nesting depth) and storage (Dolt auto-commit and auto-push, JSONL export, backups, compaction). Values are read with `bd --readonly config list --json`, `bd --readonly config get <key> --json` and `bd --readonly types --json`; a value you have not set is shown dimmed with `(default)`. `j k` move, the line under the selected setting describes it and names its `bd` key, `Esc` goes back to the tree.
+`s` opens the project's bd settings, grouped into sections: IDs (prefix, ID mode, hash lengths), statuses and types (custom lists), creating issues (required description, validation, nesting depth) and storage (Dolt auto-commit and auto-push, JSONL export, backups, compaction). Values are read with `bd --readonly config list --json`, `bd --readonly config get <key> --json` and `bd --readonly types --json`; a value you have not set is shown dimmed with `(default)`. `j k` move, the line under the selected setting describes it and names its `bd` key, `Esc` goes back to the tree.
 
 `Enter` (or `Space`) changes the selected value: booleans toggle, choices cycle, numbers open an input that checks the range, and the custom status and type lists open an editor where `a` adds a name (`a-z`, `0-9`, `_`), `x` (or `d`) removes the selected one and `Enter` saves the list; built-in statuses and types are shown but cannot be removed. `u` resets a value you have set (`bd config unset`). Every change first shows `<key>: <old> → <new>`, with a warning for risky keys (ID mode, Dolt auto-commit and auto-push, validation `error`, and removing a status or type that tasks still use), and runs only on `y`. The ID prefix is read-only: change it with `bd rename-prefix`. Secrets, `schema_version`, `db`, `actor`, `identity`, `sync.remote` and `federation.*` never appear. A `config.yaml` setting is shown only when `bd config get` reports it as one (`location: config.yaml`); otherwise this bd does not treat it as a file setting and writing it would only leave an unused key in the database, so it is hidden (in bd 0.59 that is `export.auto`). Custom types are read either way. If some values cannot be read, a line says how many, and `r` reads them again. The values shown are the ones bd reports, so `BD_*` environment variables or the global config (`~/.config/bd/config.yaml`) may override what the project file says.
 
@@ -161,12 +161,18 @@ If there is no beads database yet (no `.beads` in the current directory or above
 `a` opens a window for the selected task: the command (`/implement <id>` by default), a **New session** line per Claude Code account, then the open sessions, those in this project first. Sessions come from `claude agents --json` of each account: `~/.claude` and every `~/.claude-*` folder with a `sessions/` subfolder (a second account run as `CLAUDE_CONFIG_DIR=~/.claude-x claude`). Each line shows the account, whether the session is free or busy, and how the command will get there:
 
 - `→ tmux`, `→ Herdr`, `→ iTerm2`: bdv types the command into the session's input and presses Enter. The terminal is found from the session process's environment, so no setup is needed. If the input already has text in it, or it is not visible (a dialog is open), bdv does not type: it copies the command and says why.
-- `→ clipboard`: the terminal can't be typed into (Ghostty, Warp, Terminal.app, Claude Desktop): `Enter` copies the command.
+- `⧉ copy only`: a real session in a terminal that can't be typed into (Ghostty, Warp, Terminal.app, Claude Desktop): `Enter` copies the command.
 - `o open`: a background session; `Enter` copies the command and opens the session with `claude attach`, `o` just opens it.
 
 `o` opens a background session (`claude attach`, `Ctrl+Z` comes back) or a session in a Herdr terminal (`hc attach`, `Ctrl+\` comes back) right in bdv's terminal. The mouse works too: the wheel moves the selection, a click selects a line, a second click on it sends.
 
-`Enter` on **New session** runs `claude --bg -n <id> "<command>"` in the project folder with that account; the toast offers `o` to open it. `A` does the same at once with the account you used last. `e` edits the template for this send (`{id}`, `{short}`, `{title}`); `Ctrl+S` while editing saves it as the default. `s` in the window opens the agent settings: the default command, and the accounts — `Enter` renames one, `Space` hides or shows it. They are saved at once to `~/.config/bdv/config.json` (`$XDG_CONFIG_HOME/bdv/config.json`), where `agent.accounts` can also add an account folder by hand (`{"name": "work", "dir": "~/claude-work"}`).
+`c` copies the command for any line, `n` starts a new session with the account of the selected line. The status is in colour: free is green, busy is yellow.
+
+An epic is a spec (`/to-spec` puts the spec into the epic's description, `/to-tickets` makes the tickets its children), so for an epic the command is `/implement-spec <id>`; it has its own template in the agent settings. bdv does not close the epic: `bd epic close-eligible` closes epics whose tickets are all closed.
+
+After a send or a launch the task card shows a **Session** line: the session name, the account and whether it is free, busy or closed (`claude agents --json` of that account, at most every 10 seconds). bdv remembers it itself in `~/.local/state/bdv/dispatch.json` (`$XDG_STATE_HOME/bdv/dispatch.json`) and does not change the task; a command you typed by hand is not shown.
+
+`Enter` on **New session** runs `claude --bg -n <id> "<command>"` in the project folder with that account; the toast offers `o` to open it. `A` does the same at once with the account you used last. `e` edits the template for this send (`{id}`, `{short}`, `{title}`); `Ctrl+S` while editing saves it as the default. `s` in the window opens the agent settings: the default command, the epic command, and the accounts — `Enter` renames one, `Space` hides or shows it. They are saved at once to `~/.config/bdv/config.json` (`$XDG_CONFIG_HOME/bdv/config.json`), where `agent.accounts` can also add an account folder by hand (`{"name": "work", "dir": "~/claude-work"}`).
 
 ### Tabs
 
@@ -194,13 +200,15 @@ Memory and Formulas are read with `bd --readonly memories --json`, `bd --readonl
 | Card | `↑↓`/`j k` scroll · `PgUp`/`PgDn` page · `1`–`9` follow link (in any focus; from Specs and Decisions it opens Tasks) |
 | Search | `/` open · typing filters at once · `Enter` pin · `Esc` clear |
 | Comment | `m` write a comment on the selected task · `Ctrl+S` send · `Esc` close, the draft is kept |
-| Agent | `a` send the task to a Claude Code session · `A` new session at once · in the window: `Enter` send · `o` open · `e` command · `s` settings · `r` refresh · `Esc` close |
-| Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Formulas: reload the tab) · `c` closed · `e` events · `p` priority groups · `R` ready only · `,` bd settings · `?` help · `q`/`Ctrl+C` quit |
-| Settings | `,` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Esc` back to the tree |
+| Agent | `a` send the task to a Claude Code session · `A` new session at once · in the window: `Enter` send · `c` copy · `n` new session · `o` open · `e` command · `s` settings · `r` refresh · `Esc` close |
+| Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Formulas: reload the tab) · `c` closed · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
+| Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Esc` back to the tree |
 | Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) |
 | Mouse | wheel moves the cursor or scrolls · `S` turns mouse capture off and on |
 | Narrow mode | `Enter` open card · `Esc` back to tree |
 | No database | `i` offer `bd init` · `c` switch IDs: hash or sequential · `y` run it · `r` retry · `q` quit |
+
+The keys work in the Russian layout too: outside text fields bdv reads a Cyrillic letter as the key in the same place (`ь` is `m`, `ф` is `a`), and `,` and `.` (the `?` and `/` keys there) open help and search.
 
 `?` shows the same list inside bdv, and `bdv --help` prints it.
 
@@ -218,7 +226,7 @@ To select text with the mouse while bdv captures it, hold Shift and drag (Ghostt
 
 ## Configuration and language
 
-bdv has no config file of its own. It finds the database the way `bd` does: `--db <path>`, then `BEADS_DIR` / `BEADS_DB`, then `.beads` in the current directory and above. Project settings live in bd and are edited from the settings screen (`,`).
+bdv has no config file of its own. It finds the database the way `bd` does: `--db <path>`, then `BEADS_DIR` / `BEADS_DB`, then `.beads` in the current directory and above. Project settings live in bd and are edited from the settings screen (`s`).
 
 The interface is in English by default. It switches to Russian when the locale starts with `ru`: the first non-empty of `LC_ALL`, `LC_MESSAGES`, `LANG`. `BDV_LANG=en` or `BDV_LANG=ru` overrides the locale.
 

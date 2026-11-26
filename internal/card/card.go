@@ -28,6 +28,7 @@ type Input struct {
 	Lookup   func(id string) (*bd.Issue, bool)
 	Notice   string // предупреждение под шапкой; пусто — нет
 	Blockers int    // открытые блокеры ждущей задачи (tree.Forest.Waiting/BlockedBy); > 0 — строка «⊘ waiting on N…»
+	Session  string // готовая строка сессии Claude Code, куда bdv отправил задачу; "" — нет
 	Width    int
 	Style    string        // стиль glamour: "dark" | "light" | "notty" ("auto" опрашивает терминал)
 	Text     *i18n.Catalog // тексты интерфейса; nil — английский
@@ -748,6 +749,9 @@ func Render(in Input) (string, []string) {
 		line := wrap(BlockedMark+" "+t.WaitingOn(in.Blockers), w, nil)
 		line = strings.Replace(line, BlockedMark, StatusStyle("blocked").Render(BlockedMark), 1)
 		b.sb.WriteString(line + "\n")
+	}
+	if in.Session != "" {
+		b.sb.WriteString(ansi.Truncate(in.Session, w, "…") + "\n")
 	}
 	if len(is.Labels) > 0 {
 		tags := make([]string, len(is.Labels))

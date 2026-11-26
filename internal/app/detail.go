@@ -100,6 +100,7 @@ func (m *Model) ensureDetail() tea.Cmd {
 			return commentsMsg{id: id, gen: gen, c: c, err: timeoutErr(ctx, err, limit, t)}
 		})
 	}
+	cmds = append(cmds, m.ensureSessionLive(id))
 	return tea.Batch(cmds...)
 }
 
@@ -146,8 +147,10 @@ func (m *Model) refreshCard() {
 	}
 	// Вкладка в ключе: у спеки своя карточка (Tickets, прогресс), а прогресс меняется
 	// без updated_at эпика, когда закрывается тикет; список при этом сбрасывает кеш.
-	key := fmt.Sprintf("%s|%s|%s|%d|%s|%s|%d", m.tab, id, iss.UpdatedAt.Format(time.RFC3339Nano), w,
-		loadState(hasDetail, m.showNotice[id]), loadState(hasComments, m.commentsNotice[id]), blockers)
+	// Строка сессии меняется без updated_at: отправка из bdv, сессия занялась или закрылась.
+	sess := m.sessionLine(id)
+	key := fmt.Sprintf("%s|%s|%s|%d|%s|%s|%d|%s", m.tab, id, iss.UpdatedAt.Format(time.RFC3339Nano), w,
+		loadState(hasDetail, m.showNotice[id]), loadState(hasComments, m.commentsNotice[id]), blockers, sess)
 	r, ok := m.renders[key]
 	if !ok {
 		in := card.Input{
@@ -156,6 +159,7 @@ func (m *Model) refreshCard() {
 			Lookup:   m.forest.Issue,
 			Notice:   joinNotices(m.showNotice[id], m.commentsNotice[id]),
 			Blockers: blockers,
+			Session:  sess,
 			Width:    w,
 			Style:    m.o.MarkdownStyle,
 			Text:     m.t,

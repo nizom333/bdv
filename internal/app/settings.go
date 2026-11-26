@@ -228,6 +228,9 @@ func (m *Model) settingsKey(msg tea.KeyMsg) tea.Cmd {
 	if m.set.saving {
 		return nil
 	}
+	if !m.set.inputActive() {
+		k = layoutKey(k) // клавиши в любой раскладке (layout.go)
+	}
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !m.set.inputActive() {
 		if msg.Paste {
 			return nil
@@ -487,7 +490,7 @@ func (m *Model) listEditKey(msg tea.KeyMsg) tea.Cmd {
 		m.set.input, cmd = m.set.input.Update(msg)
 		return cmd
 	}
-	switch k {
+	switch layoutKey(k) {
 	case "esc":
 		m.set.mode, m.set.items = setMain, nil
 	case "j", "down":

@@ -35,6 +35,15 @@ type fakeAgents struct {
 	saved       []agent.Config
 	accountSets []string // SetAccount: «папка|имя|скрыт»
 	fixOnReload bool     // Reload «находит» исправленный config.json
+	records     []agent.Dispatch
+}
+
+func (f *fakeAgents) Record(d agent.Dispatch) error {
+	f.records = append(f.records, d)
+	return nil
+}
+func (f *fakeAgents) Dispatched(project, issue string) (agent.Dispatch, bool) {
+	return agent.FindDispatch(f.records, project, issue)
 }
 
 var (
@@ -83,7 +92,8 @@ func (f *fakeAgents) SaveConfig(c agent.Config) error {
 }
 func (f *fakeAgents) List(context.Context, []agent.Account) agent.Listing {
 	f.lists++
-	return f.listing
+	// Копия: тест меняет f.listing между запросами, как меняются настоящие сессии.
+	return agent.Listing{Sessions: slices.Clone(f.listing.Sessions), Errors: slices.Clone(f.listing.Errors)}
 }
 func (f *fakeAgents) Send(_ context.Context, s agent.Session, text string) error {
 	f.sent = append(f.sent, s.Name+": "+text)
@@ -190,7 +200,7 @@ func TestAgentWindowListsSessions(t *testing.T) {
 		"New session office",
 		"── This project (proj) ──",
 		"▸ ● proj-free main free → Herdr",
-		"● ghost office free → clipboard",
+		"● ghost office free ⧉ copy only",
 		"◐ proj-busy main busy → tmux",
 		"○ proj-bg main background o open",
 		"── Other sessions ──",
@@ -304,10 +314,12 @@ func TestAgentQuickLaunch(t *testing.T) {
 	if !slices.Equal(f.launches, []string{"/h/.claude-office|/p/proj|ep.1|/implement ep.1"}) {
 		t.Fatalf("launches = %v", f.launches)
 	}
-	if f.lists != lists {
-		t.Fatal("A with a remembered account must not list sessions")
+	// Список окна не собирается; один запрос — для строки Session в карточке.
+	if f.lists > lists+1 {
+		t.Fatalf("A with a remembered account must not list sessions for the window: %d lists", f.lists-lists)
 	}
 	h.wantStatus("✓ new session ep.1 (office)")
+	h.wantCard("Session ep.1 · office")
 }
 
 func TestAgentEditTemplate(t *testing.T) {
@@ -493,7 +505,7 @@ func TestAgentSettingsRenameAndHide(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	lists := f.lists
-	h.keys("a", "s", "j", "j")
+	h.keys("a", "s", "j", "j", "j")
 	h.wantView("office", "shown", "/h/.claude-office")
 	h.keys("enter")
 	h.wantView("Name: office")
@@ -522,7 +534,7 @@ func TestAgentSettingsKeepsOneAccount(t *testing.T) {
 	f := newFakeAgents()
 	f.accs = []agent.Account{accMain}
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", " ")
+	h.keys("a", "s", "j", "j", " ")
 	if len(f.accountSets) != 0 {
 		t.Fatalf("the last account was hidden: %v", f.accountSets)
 	}
@@ -587,7 +599,7 @@ func TestAgentSettingsCloseDropsOldRows(t *testing.T) {
 	// Пока список собирается заново, строк скрытого аккаунта нет: по ним уже не отправить.
 	f := newFakeAgents()
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", "j", " ")
+	h.keys("a", "s", "j", "j", "j", " ")
 	h.holdAg = true
 	h.keys("esc")
 	h.wantView("looking for sessions…")
@@ -638,7 +650,7 @@ func TestAgentSettingsRefusesUnsafeTemplate(t *testing.T) {
 func TestAgentSettingsRefusesDuplicateName(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", "j", "enter", "ctrl+u")
+	h.keys("a", "s", "j", "j", "j", "enter", "ctrl+u")
 	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("main"), Paste: true})
 	h.keys("enter")
 	if len(f.accountSets) != 0 {
@@ -673,7 +685,7 @@ func TestAgentResetNameKeepsUnique(t *testing.T) {
 	f.accs = append(f.accs, agent.Account{Name: "office", Dir: "/h/.claude-other"})
 	f.accs[1].Name = "rh"
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", "j", "enter", "ctrl+u", "enter")
+	h.keys("a", "s", "j", "j", "j", "enter", "ctrl+u", "enter")
 	if len(f.accountSets) != 0 {
 		t.Fatalf("reset to a taken folder name saved: %v", f.accountSets)
 	}
@@ -684,7 +696,7 @@ func TestAgentResetNameKeepsUnique(t *testing.T) {
 
 func TestAgentRenameMainStartsWithItsName(t *testing.T) {
 	h := agentHarness(t, newFakeAgents())
-	h.keys("a", "s", "j", "enter")
+	h.keys("a", "s", "j", "j", "enter")
 	h.wantView("Name: main")
 }
 

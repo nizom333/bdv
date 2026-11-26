@@ -42,6 +42,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if k == "ctrl+c" {
 		return m.quit()
 	}
+	if !m.typing {
+		// Строка поиска — текст; остальное — клавиши в любой раскладке (layout.go).
+		k = layoutKey(k)
+	}
 	if m.forest == nil {
 		// Экран загрузки, ошибки первой загрузки или bd init (init.go).
 		return m.startKey(k)
@@ -91,7 +95,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		if cmd, ok := m.openLaunched(); ok {
 			return cmd
 		}
-	case ",":
+	case "s":
 		return m.openSettings()
 	case "c":
 		m.opts.ShowClosed = !m.opts.ShowClosed

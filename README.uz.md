@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 Yuqori qatorda loyiha nomi va statuslar boʻyicha xulosa, uning ostida — varaqlar (tabs). Pastda chapda ota–bola bogʻlanishlari asosidagi vazifalar daraxti, oʻngda tanlangan vazifaning toʻliq kartochkasi, eng pastda holat qatori. Maʼlumotlar har 10 soniyada oʻzi yangilanadi, shuning uchun agent vazifalarni yaratib, oʻzgartirib va yopib turganda bdv’ni ochiq qoldirish mumkin. bdv interfeysi ingliz va rus tillarida; oʻzbek tilidagi interfeys hozircha yoʻq.
 
-bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`,`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) bd ga tegmaydi: u Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga yozadi.
+bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) bd ga tegmaydi: u Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani roʻyxatiga, `~/.local/state/bdv/dispatch.json` ga yozadi.
 
 ## Imkoniyatlar
 
@@ -50,7 +50,7 @@ bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallar
 - **Qidiruv** yozish jarayonida darhol filtrlaydi, kirill yozuvi ham.
 - **Bloklangan vazifalar** qizil `⊘` bilan belgilanadi va yuqori qatorda sanaladi; `R` faqat ishga tayyorlarini qoldiradi.
 - **Izohlar**: `m` — yozish, `Ctrl+S` — yuborish.
-- **bd sozlamalari ekrani** (`,`): loyihaning `bd config` qiymatlarini oʻqish va har bir oʻzgarishni tasdiqlab oʻzgartirish.
+- **bd sozlamalari ekrani** (`s`): loyihaning `bd config` qiymatlarini oʻqish va har bir oʻzgarishni tasdiqlab oʻzgartirish.
 - Bazasiz papkada **`bd init`** taklifi, xesh yoki ketma-ket ID bilan.
 - **Vazifani Claude Code ga yuborish**: `a` Claude Code sessiyalarini (barcha akkauntlar) koʻrsatadi va tanlanganiga `/implement <id>` ni yozadi yoki shu buyruq bilan yangi fon sessiyasini ishga tushiradi (`A`).
 - ID, sarlavha, tavsif yoki butun kartochkani markdown koʻrinishida **nusxalash** (`y`, `Y`, `D`, `M`).
@@ -152,7 +152,7 @@ Agar beads bazasi hali yoʻq boʻlsa (joriy papkada va undan yuqorida `.beads` y
 
 ### Sozlamalar
 
-`,` loyihaning bd sozlamalarini boʻlimlar boʻyicha ochadi: ID (prefiks, ID rejimi, xesh uzunliklari), statuslar va turlar (oʻz roʻyxatlari), vazifa yaratish (majburiy tavsif, tekshiruv, ichma-ichlik chuqurligi) va saqlash (Dolt avto-commit va avto-push, JSONL eksport, zaxira nusxalar, siqish). Qiymatlar `bd --readonly config list --json`, `bd --readonly config get <kalit> --json` va `bd --readonly types --json` orqali oʻqiladi; siz bermagan qiymat xira va `(default)` belgisi bilan koʻrsatiladi. `j k` tanlovni suradi, tanlangan sozlama ostidagi qator uni tavsiflaydi va `bd` kalitini aytadi, `Esc` daraxtga qaytaradi.
+`s` loyihaning bd sozlamalarini boʻlimlar boʻyicha ochadi: ID (prefiks, ID rejimi, xesh uzunliklari), statuslar va turlar (oʻz roʻyxatlari), vazifa yaratish (majburiy tavsif, tekshiruv, ichma-ichlik chuqurligi) va saqlash (Dolt avto-commit va avto-push, JSONL eksport, zaxira nusxalar, siqish). Qiymatlar `bd --readonly config list --json`, `bd --readonly config get <kalit> --json` va `bd --readonly types --json` orqali oʻqiladi; siz bermagan qiymat xira va `(default)` belgisi bilan koʻrsatiladi. `j k` tanlovni suradi, tanlangan sozlama ostidagi qator uni tavsiflaydi va `bd` kalitini aytadi, `Esc` daraxtga qaytaradi.
 
 `Enter` (yoki `Space`) tanlangan qiymatni oʻzgartiradi: mantiqiy qiymatlar almashadi, variantlar aylanib oʻtadi, sonlar uchun diapazonni tekshiradigan maydon ochiladi, oʻz statuslari va turlari uchun esa muharrir ochiladi: `a` nom qoʻshadi (`a-z`, `0-9`, `_`), `x` (yoki `d`) tanlanganini oʻchiradi, `Enter` roʻyxatni saqlaydi; oʻrnatilgan statuslar va turlar koʻrinadi, lekin oʻchirilmaydi. `u` siz bergan qiymatni tiklaydi (`bd config unset`). Har bir oʻzgarish avval `<kalit>: <eski> → <yangi>` ni koʻrsatadi, xavfli kalitlar uchun ogohlantirish bilan (ID rejimi, Dolt avto-commit va avto-push, `error` tekshiruvi, vazifalar hali ishlatayotgan status yoki turni oʻchirish), va faqat `y` bilan bajariladi. ID prefiksi faqat oʻqish uchun: uni `bd rename-prefix` oʻzgartiradi. Maxfiy qiymatlar, `schema_version`, `db`, `actor`, `identity`, `sync.remote` va `federation.*` hech qachon koʻrsatilmaydi. `config.yaml` sozlamasi faqat `bd config get` uni fayl sozlamasi deb bildirsa (`location: config.yaml`) koʻrinadi; aks holda bu bd uni fayl sozlamasi deb hisoblamaydi va uni yozish bazada ishlatilmaydigan kalit qoldirardi, shuning uchun u yashirin (bd 0.59 da bu `export.auto`). Oʻz turlari har holda oʻqiladi. Agar baʼzi qiymatlar oʻqilmasa, qator nechtaligini aytadi, `r` ularni qayta oʻqiydi. bd bildirgan qiymatlar koʻrsatiladi, shuning uchun `BD_*` muhit oʻzgaruvchilari yoki global konfiguratsiya (`~/.config/bd/config.yaml`) loyiha faylidagini bekor qilishi mumkin.
 
@@ -161,12 +161,18 @@ Agar beads bazasi hali yoʻq boʻlsa (joriy papkada va undan yuqorida `.beads` y
 `a` tanlangan vazifa uchun oyna ochadi: buyruq (standart `/implement <id>`), har bir Claude Code akkaunti uchun yangi sessiya qatori, pastda ochiq sessiyalar — avval shu loyihadagilari. Sessiyalar har bir akkauntning `claude agents --json` buyrugʻidan olinadi: `~/.claude` va `sessions/` ichki papkasi bor har bir `~/.claude-*` papka (`CLAUDE_CONFIG_DIR=~/.claude-x claude` sifatida ishga tushirilgan ikkinchi akkaunt). Qatorda akkaunt, sessiya boʻshmi yoki bandmi va buyruq unga qanday yetib borishi koʻrinadi:
 
 - `→ tmux`, `→ Herdr`, `→ iTerm2`: bdv buyruqni sessiyaning kiritish maydoniga yozadi va Enter bosadi. Terminal sessiya jarayonining muhitidan aniqlanadi, hech narsani sozlash shart emas. Agar maydonda allaqachon matn boʻlsa yoki u koʻrinmasa (dialog ochiq), bdv yozmaydi: buyruqni nusxalaydi va sababini aytadi.
-- `→ clipboard` / `→ буфер`: bu terminalga yozib boʻlmaydi (Ghostty, Warp, Terminal.app, Claude Desktop): `Enter` buyruqni nusxalaydi.
+- `⧉ copy only` / `⧉ только копия`: yozib boʻlmaydigan terminaldagi haqiqiy sessiya (Ghostty, Warp, Terminal.app, Claude Desktop): `Enter` buyruqni nusxalaydi.
 - `o open` / `o открыть`: fon sessiyasi; `Enter` buyruqni nusxalaydi va sessiyani `claude attach` orqali ochadi, `o` shunchaki ochadi.
 
 `o` fon sessiyasini (`claude attach`, orqaga — `Ctrl+Z`) yoki Herdr terminalidagi sessiyani (`hc attach`, orqaga — `Ctrl+\`) toʻgʻridan-toʻgʻri bdv terminalida ochadi. Sichqoncha ham ishlaydi: gʻildirak tanlovni suradi, bosish qatorni tanlaydi, unga ikkinchi bosish yuboradi.
 
-Yangi sessiya qatorida `Enter` loyiha papkasida shu akkauntdan `claude --bg -n <id> "<buyruq>"` ni ishga tushiradi; xabar uni ochish uchun `o` ni taklif qiladi. `A` xuddi shuni darhol, oxirgi marta tanlangan akkaunt bilan qiladi. `e` shablonni shu yuborish uchun oʻzgartiradi (`{id}`, `{short}`, `{title}`); tahrir paytida `Ctrl+S` uni standart sifatida saqlaydi. Oynada `s` agent sozlamalarini ochadi: standart buyruq va akkauntlar — `Enter` qayta nomlaydi, `Space` yashiradi yoki koʻrsatadi. Hammasi darhol `~/.config/bdv/config.json` ga (`$XDG_CONFIG_HOME/bdv/config.json`) saqlanadi; u yerda `agent.accounts` ga akkaunt papkasini qoʻlda qoʻshish ham mumkin (`{"name": "work", "dir": "~/claude-work"}`). Interfeys inglizcha yoki ruscha, shuning uchun ekrandagi soʻzlar shu tillarda.
+`c` istalgan qator uchun buyruqni nusxalaydi, `n` tanlangan qator akkauntidan yangi sessiya ochadi. Holat rangli: boʻsh — yashil, band — sariq.
+
+Epik — bu speka (`/to-spec` spekani epik tavsifiga yozadi, `/to-tickets` tiketlarni uning bolalari qiladi), shuning uchun epik uchun buyruq `/implement-spec <id>`; uning shabloni agent sozlamalarida alohida. bdv epikni yopmaydi: `bd epic close-eligible` barcha tiketlari yopilgan epiklarni yopadi.
+
+Yuborish yoki ishga tushirishdan keyin vazifa kartochkasida **Session** / **Сессия** qatori chiqadi: sessiya nomi, akkaunt va u boʻsh, band yoki yopilganmi (shu akkauntning `claude agents --json` i, 10 soniyada bir martadan koʻp emas). bdv buni oʻzi `~/.local/state/bdv/dispatch.json` da (`$XDG_STATE_HOME/bdv/dispatch.json`) eslab qoladi va vazifani oʻzgartirmaydi; qoʻlda yozilgan buyruq koʻrinmaydi.
+
+Yangi sessiya qatorida `Enter` loyiha papkasida shu akkauntdan `claude --bg -n <id> "<buyruq>"` ni ishga tushiradi; xabar uni ochish uchun `o` ni taklif qiladi. `A` xuddi shuni darhol, oxirgi marta tanlangan akkaunt bilan qiladi. `e` shablonni shu yuborish uchun oʻzgartiradi (`{id}`, `{short}`, `{title}`); tahrir paytida `Ctrl+S` uni standart sifatida saqlaydi. Oynada `s` agent sozlamalarini ochadi: standart buyruq, epiklar uchun buyruq va akkauntlar — `Enter` qayta nomlaydi, `Space` yashiradi yoki koʻrsatadi. Hammasi darhol `~/.config/bdv/config.json` ga (`$XDG_CONFIG_HOME/bdv/config.json`) saqlanadi; u yerda `agent.accounts` ga akkaunt papkasini qoʻlda qoʻshish ham mumkin (`{"name": "work", "dir": "~/claude-work"}`). Interfeys inglizcha yoki ruscha, shuning uchun ekrandagi soʻzlar shu tillarda.
 
 ### Varaqlar
 
@@ -194,13 +200,15 @@ Memory va Formulas varaq birinchi marta ochilganda va unda `r` bosilganda `bd --
 | Kartochka | `↑↓`/`j k` aylantirish · `PgUp`/`PgDn` sahifa · `1`–`9` havola boʻyicha oʻtish (istalgan fokusdan; Specs va Decisions dan Tasks ni ochadi) |
 | Qidiruv | `/` ochish · yozish darhol filtrlaydi · `Enter` qadash · `Esc` tozalash |
 | Izoh | `m` tanlangan vazifaga izoh yozish · `Ctrl+S` yuborish · `Esc` yopish, qoralama saqlanadi |
-| Agent | `a` vazifani Claude Code sessiyasiga yuborish · `A` darhol yangi sessiya · oynada: `Enter` yuborish · `o` ochish · `e` buyruq · `s` sozlamalar · `r` yangilash · `Esc` yopish |
-| Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Formulas da — varaqni qayta oʻqish) · `c` yopilganlar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `,` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
-| Sozlamalar | `,` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Esc` daraxtga qaytish |
+| Agent | `a` vazifani Claude Code sessiyasiga yuborish · `A` darhol yangi sessiya · oynada: `Enter` yuborish · `c` nusxalash · `n` yangi sessiya · `o` ochish · `e` buyruq · `s` sozlamalar · `r` yangilash · `Esc` yopish |
+| Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Formulas da — varaqni qayta oʻqish) · `c` yopilganlar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `s` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
+| Sozlamalar | `s` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Esc` daraxtga qaytish |
 | Nusxalash | `y` ID · `Y` sarlavha · `D` tavsif (xom markdown) · `M` kartochka markdown koʻrinishida (sarlavha, ID, status, ustuvorlik, tur, tavsif, eslatmalar) |
 | Sichqoncha | gʻildirak kursorni suradi yoki aylantiradi · `S` sichqonchani ushlashni oʻchiradi va yoqadi |
 | Tor rejim | `Enter` kartochkani ochish · `Esc` daraxtga qaytish |
 | Bazasiz | `i` `bd init` ni taklif qilish · `c` ID ni almashtirish: xesh yoki ketma-ket · `y` ishga tushirish · `r` qayta urinish · `q` chiqish |
+
+Tugmalar rus klaviatura tartibida ham ishlaydi: matn maydonlaridan tashqarida bdv kirill harfini xuddi shu joydagi tugma deb oʻqiydi (`ь` — `m`, `ф` — `a`), `,` va `.` (u yerda `?` va `/` tugmalari) yordam va qidiruvni ochadi.
 
 `?` xuddi shu roʻyxatni bdv ichida koʻrsatadi, `bdv --help` uni chop etadi.
 
@@ -218,7 +226,7 @@ bdv sichqonchani ushlab turganda matnni belgilash uchun Shift ni bosib torting (
 
 ## Sozlash va til
 
-bdv ning oʻz konfiguratsiya fayli yoʻq. Bazani u `bd` kabi qidiradi: `--db <yoʻl>`, keyin `BEADS_DIR` / `BEADS_DB`, keyin joriy papkada va undan yuqorida `.beads`. Loyiha sozlamalari bd da saqlanadi va sozlamalar ekranidan (`,`) oʻzgartiriladi.
+bdv ning oʻz konfiguratsiya fayli yoʻq. Bazani u `bd` kabi qidiradi: `--db <yoʻl>`, keyin `BEADS_DIR` / `BEADS_DB`, keyin joriy papkada va undan yuqorida `.beads`. Loyiha sozlamalari bd da saqlanadi va sozlamalar ekranidan (`s`) oʻzgartiriladi.
 
 Interfeys standart holda inglizcha. Lokal `ru` bilan boshlansa, rus tiliga oʻtadi: `LC_ALL`, `LC_MESSAGES`, `LANG` dan birinchi boʻsh boʻlmagani olinadi. `BDV_LANG=en` yoki `BDV_LANG=ru` lokaldan ustun turadi.
 

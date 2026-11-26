@@ -7,18 +7,38 @@ type Hub struct {
 	home    string
 	cfg     Config
 	loadErr error
+	// Записи отправок: читаются при создании и в Reload, пишутся в Record.
+	dispPath string
+	disp     []Dispatch
 }
 
 // NewHub читает настройки bdv (битый файл — умолчания и LoadErr).
 func NewHub(getenv func(string) string, home string) *Hub {
-	h := &Hub{Service: &Service{}, path: ConfigPath(getenv, home), home: home}
-	h.cfg, h.loadErr = LoadConfig(h.path)
+	h := &Hub{Service: &Service{}, path: ConfigPath(getenv, home), home: home, dispPath: DispatchPath(getenv, home)}
+	h.Reload()
 	return h
 }
 
-// Reload перечитывает файл настроек: человек мог исправить битый файл, пока bdv
-// открыт. Ошибка чтения снова в ConfigErr.
-func (h *Hub) Reload() { h.cfg, h.loadErr = LoadConfig(h.path) }
+// Reload перечитывает файл настроек (человек мог исправить битый файл, пока bdv
+// открыт; ошибка чтения снова в ConfigErr) и записи отправок (их пишет и другой bdv).
+func (h *Hub) Reload() {
+	h.cfg, h.loadErr = LoadConfig(h.path)
+	h.disp, _ = LoadDispatches(h.dispPath)
+}
+
+// Record запоминает, куда отправлена задача.
+func (h *Hub) Record(d Dispatch) error {
+	if err := SaveDispatch(h.dispPath, d); err != nil {
+		return err
+	}
+	h.disp, _ = LoadDispatches(h.dispPath)
+	return nil
+}
+
+// Dispatched — последняя отправка задачи issue проекта project.
+func (h *Hub) Dispatched(project, issue string) (Dispatch, bool) {
+	return FindDispatch(h.disp, project, issue)
+}
 
 // Config — текущие настройки.
 func (h *Hub) Config() Config { return h.cfg }

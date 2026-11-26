@@ -158,7 +158,7 @@ type Catalog struct {
 	AgentLoading        string // список ещё собирается
 	AgentNoSessions     string // открытых сессий нет
 	AgentKeys           string // клавиши окна
-	AgentKeysShort      string // клавиши окна без «↑↓ выбор»: влезают в 80 колонок
+	AgentKeysShort      string // клавиши окна без «↑↓ выбор» и r: влезают в 80 колонок
 	AgentEditKeys       string // клавиши правки шаблона
 	AgentNewHintFmt     string // что сделает Enter на «новая сессия»: папка
 	AgentSessHintFmt    string // Enter на сессии: папка сессии
@@ -166,12 +166,13 @@ type Catalog struct {
 	AgentBusyHint       string
 	AgentClipHint       string
 	AgentBgHint         string
-	AgentViaClipboard   string // колонка доставки: буфер
+	AgentViaClipboard   string // колонка доставки: в терминал не вписать, только копия
 	AgentViaOpen        string // колонка доставки фоновой: o открыть
 	AgentSending        string
 	AgentLaunching      string
 	AgentSentFmt        string // команда, сессия, способ
 	AgentCopiedFmt      string // команда, сессия
+	AgentCopiedOnlyFmt  string // c на строке без сессии: команда
 	AgentWhyDraft       string // почему скопировано: черновик
 	AgentWhyNoPrompt    string // почему скопировано: поле ввода не видно
 	// Настройки агента (s в окне).
@@ -179,6 +180,9 @@ type Catalog struct {
 	AgentSettingsFileFmt string // путь файла настроек
 	AgentNameLabel       string
 	AgentDefaultTemplate string
+	AgentSpecTemplate    string // шаблон для эпиков (спек)
+	AgentSession         string // подпись строки сессии в карточке задачи
+	AgentClosed          string // сессии из записи больше нет
 	AgentAccounts        string
 	AgentShown           string
 	AgentHiddenState     string
@@ -533,6 +537,9 @@ func (c *Catalog) AgentSent(cmd, sess, via string) string {
 func (c *Catalog) AgentCopied(cmd, sess string) string {
 	return fmt.Sprintf(c.AgentCopiedFmt, cmd, sess)
 }
+
+// AgentCopiedOnly — команда скопирована (c на строке «новая сессия»).
+func (c *Catalog) AgentCopiedOnly(cmd string) string { return fmt.Sprintf(c.AgentCopiedOnlyFmt, cmd) }
 
 // AgentNoEnter — команда вписана в сессию, но Enter не нажался.
 func (c *Catalog) AgentNoEnter(cmd, sess string) string {

@@ -14,10 +14,16 @@ import (
 // DefaultCommand — шаблон команды по умолчанию.
 const DefaultCommand = "/implement {id}"
 
+// DefaultSpecCommand — шаблон для эпика: эпик — спека (to-spec кладёт её в описание,
+// to-tickets — тикеты его детьми), её делает /implement-spec.
+const DefaultSpecCommand = "/implement-spec {id}"
+
 // Config — настройки отправки агенту: раздел "agent" файла настроек bdv.
 type Config struct {
 	// Command — шаблон команды: {id}, {short}, {title}; "" — DefaultCommand.
 	Command string `json:"command,omitempty"`
+	// SpecCommand — шаблон для эпика; "" — DefaultSpecCommand.
+	SpecCommand string `json:"spec_command,omitempty"`
 	// LastAccount — папка аккаунта последней новой сессии (клавиша A).
 	LastAccount string        `json:"last_account,omitempty"`
 	Accounts    []AccountConf `json:"accounts,omitempty"`
@@ -46,6 +52,14 @@ func (c Config) Template() string {
 		return DefaultCommand
 	}
 	return c.Command
+}
+
+// SpecTemplate — шаблон для эпика с умолчанием.
+func (c Config) SpecTemplate() string {
+	if strings.TrimSpace(c.SpecCommand) == "" {
+		return DefaultSpecCommand
+	}
+	return c.SpecCommand
 }
 
 // Expand подставляет в шаблон полный id, короткий id и заголовок задачи.

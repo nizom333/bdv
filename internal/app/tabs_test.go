@@ -118,7 +118,7 @@ func TestTabsKeysOnlyOutsideModes(t *testing.T) {
 	h.keys("]", "esc")
 	h.wantNoBox()
 	h.wantTab("tasks")
-	h.keys(",", "]", "esc")
+	h.keys("s", "]", "esc")
 	h.wantTab("tasks")
 }
 

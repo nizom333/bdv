@@ -91,8 +91,8 @@ var en = &Catalog{
 	AgentBackground:      "background",
 	AgentLoading:         "looking for sessions…",
 	AgentNoSessions:      "no open sessions",
-	AgentKeys:            "↑↓ select · Enter send · o open · e command · s settings · r refresh · Esc close",
-	AgentKeysShort:       "Enter send · o open · e command · s settings · r refresh · Esc close",
+	AgentKeys:            "↑↓ select · Enter send · c copy · n new · o open · e command · s settings · r refresh · Esc close",
+	AgentKeysShort:       "Enter send · c copy · n new · o open · e command · s settings · Esc",
 	AgentEditKeys:        "Enter this time · Ctrl+S save as default · Esc cancel",
 	AgentNewHintFmt:      "Enter starts claude --bg in %s",
 	AgentSessHintFmt:     "Enter types the command into the session · %s",
@@ -100,18 +100,22 @@ var en = &Catalog{
 	AgentBusyHint:        "busy: the command will wait in its queue",
 	AgentClipHint:        "this terminal can't be typed into: Enter copies the command",
 	AgentBgHint:          "background: Enter copies the command and opens the session (paste it) · Ctrl+Z back",
-	AgentViaClipboard:    "clipboard",
+	AgentViaClipboard:    "⧉ copy only",
 	AgentViaOpen:         "o open",
 	AgentSending:         "sending…",
 	AgentLaunching:       "starting…",
 	AgentSentFmt:         "✓ %s → %s (%s)",
 	AgentCopiedFmt:       "⧉ %s copied · paste into %s",
+	AgentCopiedOnlyFmt:   "⧉ %s copied",
 	AgentWhyDraft:        "its input has text",
 	AgentWhyNoPrompt:     "its input is not visible",
 	AgentSettingsTitle:   "Agent settings",
 	AgentSettingsFileFmt: "saved at once to %s",
 	AgentNameLabel:       "Name:",
 	AgentDefaultTemplate: "Default command",
+	AgentSpecTemplate:    "Epic command",
+	AgentSession:         "Session",
+	AgentClosed:          "closed",
 	AgentAccounts:        "Accounts",
 	AgentShown:           "shown",
 	AgentHiddenState:     "hidden",
@@ -283,7 +287,7 @@ var en = &Catalog{
 			{"[ / ]", "tabs"},
 			{"r", "refresh"},
 			{"c / e", "closed / events"},
-			{",", "bd settings"},
+			{"s", "bd settings"},
 			{"p", "groups"},
 			{"R", "ready: not blocked"},
 			{"?", "help"},
@@ -315,12 +319,12 @@ Comment:     m write · Ctrl+S send · Esc close, draft kept
 Global:      Tab focus · r refresh · c closed · e events · p groups · R ready only (no open blockers) · ? help · q/Ctrl+C quit
 Tabs:        [ ] switch Tasks · Specs · Decisions · Memory · Formulas · r in Memory and Formulas reloads the tab
              c and / work in Specs and Decisions; R, p and e only in Tasks; 1-9 in a spec card open the ticket in Tasks
-Agent:       a Claude Code sessions: Enter send · o open background · e command · A new session at once
+Agent:       a Claude Code sessions: Enter send · c copy · n new · o open · e command · s settings · A new session at once
 Copy:        y copy ID · Y title · D description · M card as markdown
 Mouse:       wheel moves cursor or scrolls · S mouse capture on/off
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)
 Narrow mode: Enter open card · Esc back to tree
-Settings:    , open bd settings · j k move · Enter change · u reset to default · y confirm · Esc back
+Settings:    s open bd settings · j k move · Enter change · u reset to default · y confirm · Esc back
 No database: i offers bd init in the current directory, c switches IDs (hash or sequential 1, 2, 3), y runs it
 `,
 	ErrDBValue:        "--db needs a value",

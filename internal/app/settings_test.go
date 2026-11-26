@@ -59,7 +59,7 @@ func settingsHarness(t *testing.T, fixture string, opts ...func(*Options)) *harn
 // openSettings — «,» и ответ чтения.
 func (h *harness) openSettings() {
 	h.t.Helper()
-	h.keys(",")
+	h.keys("s")
 	if !h.m.set.open || h.m.set.loading {
 		h.t.Fatalf("настройки не открылись:\n%s", h.view())
 	}
@@ -156,7 +156,7 @@ func TestSettingsCatalogCoversTable(t *testing.T) {
 func TestSettingsOpenLoadEsc(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.holdSet = true
-	h.keys(",")
+	h.keys("s")
 	h.wantView("Settings · demo-app", "loading settings…")
 	h.holdSet = false
 	h.release()
@@ -207,7 +207,7 @@ func TestSettingsGetErrorHidesKey(t *testing.T) {
 func TestSettingsLoadError(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.fake.Fail("config-list", "Error: dolt locked\nmore", 1)
-	h.keys(",")
+	h.keys("s")
 	h.wantView("⚠ settings not loaded: Error: dolt locked", "r — retry · Esc — back")
 	h.fake.Fail("config-list", "", 0)
 	h.keys("r")
@@ -228,19 +228,19 @@ func TestSettingsCounterHidesHashKeys(t *testing.T) {
 	h.wantNoView("Min hash length", "Max hash length", "Collision probability")
 }
 
-// «,» не работает в поиске, справке, поле комментария и до загрузки дерева.
+// «s» не открывает настройки в поиске, справке, поле комментария и до загрузки дерева.
 func TestSettingsKeyBlockedInOtherModes(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
-	h.keys("/", ",")
-	if h.m.set.open || h.m.opts.Query != "," {
+	h.keys("/", "s")
+	if h.m.set.open || h.m.opts.Query != "s" {
 		t.Fatalf("поиск: open=%v query=%q", h.m.set.open, h.m.opts.Query)
 	}
-	h.keys("esc", "?", ",")
+	h.keys("esc", "?", "s")
 	if h.m.set.open {
 		t.Fatal("из справки")
 	}
-	h.keys("m", ",")
-	if !h.m.commenting || h.m.set.open || h.m.ta.Value() != "," {
+	h.keys("m", "s")
+	if !h.m.commenting || h.m.set.open || h.m.ta.Value() != "s" {
 		t.Fatalf("комментарий: open=%v text=%q", h.m.set.open, h.m.ta.Value())
 	}
 	h.keys("esc")
@@ -250,12 +250,12 @@ func TestSettingsKeyBlockedInOtherModes(t *testing.T) {
 	h = prepareHarness(t, fixtureMain)
 	h.holdList = true
 	h.start()
-	h.keys(",")
+	h.keys("s")
 	if h.m.set.open {
 		t.Fatal("до загрузки")
 	}
 	n := newNoDB(t)
-	n.keys(",")
+	n.keys("s")
 	if n.m.set.open {
 		t.Fatal("без базы")
 	}
@@ -675,7 +675,7 @@ func TestSettingsScreensFit(t *testing.T) {
 			h.fake.SetConfigList(`{"issue_prefix":"demo-app","status.custom":"` + strings.Repeat("very_long_status_name,", 8) + `qa"}`)
 			h.send(tea.WindowSizeMsg{Width: w, Height: ht})
 			h.holdSet = true
-			h.keys(",")
+			h.keys("s")
 			h.wantFits(w, ht, what+" загрузка")
 			h.holdSet = false
 			h.release()
@@ -749,7 +749,7 @@ func TestSettingsNoCyrillicEN(t *testing.T) {
 	h := settingsHarness(t, fixtureSettings)
 	h.fake.SetConfigList(`{"issue_prefix":"demo-app","status.custom":"awaiting_review"}`)
 	h.holdSet = true
-	h.keys(",")
+	h.keys("s")
 	h.noCyrillic("загрузка настроек")
 	h.holdSet = false
 	h.release()
@@ -782,7 +782,7 @@ func TestSettingsNoCyrillicEN(t *testing.T) {
 	h.release()
 	h.noCyrillic("ошибка записи")
 	h.fake.Fail("config-list", "Error: nope", 1)
-	h.keys("esc", ",")
+	h.keys("esc", "s")
 	h.noCyrillic("ошибка чтения")
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 24})
 	h.noCyrillic("узкий")
@@ -800,7 +800,7 @@ func TestSettingsRussian(t *testing.T) {
 		"y — применить · любая другая клавиша — отмена")
 }
 
-// Справка: «,» — настройки; по-прежнему 80x24 на обоих языках.
+// Справка: «s» — настройки; по-прежнему 80x24 на обоих языках.
 func TestHelpSettingsKey(t *testing.T) {
 	for _, c := range []struct {
 		lang   i18n.Lang
@@ -810,7 +810,7 @@ func TestHelpSettingsKey(t *testing.T) {
 		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
 		h.keys("?")
 		h.wantFits(80, 24, "справка "+c.lang.String())
-		h.wantHelpEntry(",", c.action)
+		h.wantHelpEntry("s", c.action)
 		if _, _, maxOff := h.m.helpWindow(); maxOff != 0 {
 			t.Fatalf("%v: справка прокручивается", c.lang)
 		}
@@ -821,17 +821,17 @@ func TestHelpSettingsKey(t *testing.T) {
 func TestSettingsStaleLoadDropped(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.holdSet = true
-	h.keys(",", "esc")
+	h.keys("s", "esc")
 	h.holdSet = false
 	h.release()
 	if h.m.set.open {
 		t.Fatal("опоздавший ответ открыл настройки")
 	}
 	h.holdSet = true
-	h.keys(",")
+	h.keys("s")
 	stale := h.held
 	h.held = nil
-	h.keys("esc", ",")
+	h.keys("esc", "s")
 	h.held = append(stale, h.held...)
 	h.holdSet = false
 	h.release()
