@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,14 +44,18 @@ type config struct {
 	InitAllowed bool
 	InitDir     string
 	StartNoDB   bool // .beads не найден: TUI стартует сразу на экране без базы
-	// Group — bdv group …: свои группы из командной строки (groupcmd.go), без TUI.
-	// GroupArgs — всё после group, кроме --db.
-	Group     bool
-	GroupArgs []string
+	// Cmd — подкоманда без TUI: group (groupcmd.go), list (listcmd.go) или skill
+	// (skillcmd.go); "" — TUI. CmdArgs — всё после подкоманды, кроме --db.
+	Cmd     string
+	CmdArgs []string
 }
 
+// subcommands — подкоманды bdv без TUI: первое слово вместо ID задачи.
+var subcommands = []string{"group", "list", "skill"}
+
 // parseArgs разбирает аргументы: bdv [--db P | --db=P] [-h|--help] [--version] [id]
-// или bdv [--db P] group … — тогда всё после group, кроме --db, идёт в GroupArgs.
+// или bdv [--db P] <group|list|skill> … — тогда всё после подкоманды, кроме --db,
+// идёт в CmdArgs.
 // Тексты ошибок — из каталога t.
 func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 	var c config
@@ -75,8 +80,8 @@ func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 			}
 		case strings.HasPrefix(a, "-") && a != "-":
 			return config{}, errors.New(t.ErrUnknownFlag(a))
-		case a == "group" && !hasID:
-			c.Group = true
+		case !hasID && slices.Contains(subcommands, a):
+			c.Cmd = a
 			for i++; i < len(args); i++ {
 				switch a := args[i]; {
 				case a == "--db":
@@ -90,7 +95,7 @@ func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 						return config{}, errors.New(t.ErrDBValue)
 					}
 				default:
-					c.GroupArgs = append(c.GroupArgs, a)
+					c.CmdArgs = append(c.CmdArgs, a)
 				}
 			}
 		default:
@@ -281,12 +286,19 @@ func run(args []string, getenv func(string) string, lookPath func(string) (strin
 		fmt.Fprintln(stdout, versionLine())
 		return 0
 	}
-	if c.Group {
+	switch c.Cmd {
+	case "skill":
+		return runSkill(c.CmdArgs, skillDirs(getenv), stdout, stderr, t)
+	case "group", "list":
 		if _, err := lookPath("bd"); err != nil {
 			fmt.Fprintf(stderr, "bdv: %s\n", t.ErrNoBD)
 			return 1
 		}
-		return runGroup(c.GroupArgs, bd.NewClient("bd", c.DB), stdout, stderr, t)
+		src := bd.NewClient("bd", c.DB)
+		if c.Cmd == "list" {
+			return runList(c.CmdArgs, src, stdout, stderr, t)
+		}
+		return runGroup(c.CmdArgs, src, stdout, stderr, t)
 	}
 	c.InitAllowed, c.InitDir = initAllowed(c, getenv), cwd
 	if err := preflight(c, t, getenv, lookPath, cwd); err != nil {

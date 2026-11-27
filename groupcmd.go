@@ -101,15 +101,7 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 		fmt.Fprintf(stderr, "%s\n", t.GroupUsage)
 		return 2
 	}
-	fail := func(err error) int {
-		var be *bd.Error
-		if errors.As(err, &be) {
-			fmt.Fprintf(stderr, "bdv group: %s\n", be.FirstLine())
-		} else {
-			fmt.Fprintf(stderr, "bdv group: %v\n", err)
-		}
-		return 1
-	}
+	fail := func(err error) int { return cliFail(stderr, "group", err) }
 	ctx, cancel := context.WithTimeout(context.Background(), groupTimeout)
 	defer cancel()
 	load := func() (*tree.Forest, error) {

@@ -33,7 +33,10 @@ func TestParseArgs(t *testing.T) {
 		{"неизвестный флаг", []string{"--foo"}, config{}, true},
 		{"неизвестный короткий", []string{"-x"}, config{}, true},
 		{"group", []string{"--db", "/p", "group", "add", "rel", "--db=/q", "a,b", "--json"},
-			config{DB: "/q", Group: true, GroupArgs: []string{"add", "rel", "a,b", "--json"}}, false},
+			config{DB: "/q", Cmd: "group", CmdArgs: []string{"add", "rel", "a,b", "--json"}}, false},
+		{"list", []string{"list", "--group", "rel", "--json"},
+			config{Cmd: "list", CmdArgs: []string{"--group", "rel", "--json"}}, false},
+		{"skill", []string{"skill", "install"}, config{Cmd: "skill", CmdArgs: []string{"install"}}, false},
 		{"group после id — id", []string{"x", "group"}, config{}, true},
 	}
 	for _, c := range cases {

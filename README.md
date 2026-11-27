@@ -53,7 +53,7 @@ bdv is careful with your data. The only writes are: adding a comment (`m`), sent
 - **bd settings** screen (`s`): read and change the project's `bd config` with a confirmation for every change.
 - **`bd init`** offer in a directory without a database, with hash or sequential IDs.
 - **Queue**: a group's tasks or an epic's tickets one by one, each in a new background session; the next starts once bd has closed the previous one.
-- **Your own groups** on top of specs: `v` marks tasks, `t` puts them in a group (the bd label `group:<name>`), the group shows in Specs with progress and execution order; `bdv group` does the same from the command line, with `--json` for agents.
+- **Your own groups** on top of specs: `v` marks tasks, `t` puts them in a group (the bd label `group:<name>`), the group shows in Specs with progress and execution order; `bdv group` does the same from the command line, with `--json` for agents; `bdv list --group …` lists tasks by group, and `bdv skill install` teaches Claude Code agents to use both.
 - **Send a task to Claude Code**: `a` lists your Claude Code sessions (every account) and types `/implement <id>` into the one you pick, or starts a new background session with it (`A`).
 - **Copy** ID, title, description or the whole card as markdown (`y`, `Y`, `D`, `M`).
 - **Languages**: English and Russian interface (`BDV_LANG`).
@@ -196,6 +196,10 @@ bdv group add <group> <id>...      add: ids separated by spaces, commas or --ids
 bdv group remove <group> <id>...   remove from the group
 bdv group delete <group>           dissolve the group
 ```
+
+All tasks with filters: `bdv list`. By default it shows the tasks that are not closed, in tree order, each with its groups and blockers. Filters combine: `--group a,b` (tasks of these groups), `--no-group` (outside any group), `--epic <id>`, `--status s,…`, `--all` (closed ones too), `--ready` (ready to take), `--type`, `-q <text>`. With `--json` every task carries `groups`, `ready` and `waits`. Flags and examples live in `bdv list --help` and `bdv group --help`.
+
+To have Claude Code agents call these commands on their own when you ask them to "group these" or "what's left in the release", install the skill: `bdv skill install` writes `skills/bdv/SKILL.md` into every account you have, `bdv skill install --dir .claude` into the project only. The skill is short: it tells the agent when to call bdv, and the agent takes the flags from `--help`.
 
 ### Queue
 

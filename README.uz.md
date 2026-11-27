@@ -53,7 +53,7 @@ bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallar
 - **bd sozlamalari ekrani** (`s`): loyihaning `bd config` qiymatlarini oʻqish va har bir oʻzgarishni tasdiqlab oʻzgartirish.
 - Bazasiz papkada **`bd init`** taklifi, xesh yoki ketma-ket ID bilan.
 - **Navbat**: guruh vazifalari yoki epik tiketlari birma-bir, har biri yangi fon sessiyada; keyingisi — bd oldingisini yopgach.
-- **Oʻz guruhlaringiz** spekalar ustida: `v` vazifalarni belgilaydi, `t` ularni guruhga qoʻyadi (bd yorligʻi `group:<nom>`), guruh Specs da progress va bajarilish tartibi bilan koʻrinadi; `bdv group` — xuddi shu buyruqlar qatoridan, agentlar uchun `--json` bilan.
+- **Oʻz guruhlaringiz** spekalar ustida: `v` vazifalarni belgilaydi, `t` ularni guruhga qoʻyadi (bd yorligʻi `group:<nom>`), guruh Specs da progress va bajarilish tartibi bilan koʻrinadi; `bdv group` — xuddi shu buyruqlar qatoridan, agentlar uchun `--json` bilan; `bdv list --group …` vazifalarni guruh boʻyicha koʻrsatadi, `bdv skill install` esa Claude Code agentlariga ikkala buyruqdan foydalanishni oʻrgatadi.
 - **Vazifani Claude Code ga yuborish**: `a` Claude Code sessiyalarini (barcha akkauntlar) koʻrsatadi va tanlanganiga `/implement <id>` ni yozadi yoki shu buyruq bilan yangi fon sessiyasini ishga tushiradi (`A`).
 - ID, sarlavha, tavsif yoki butun kartochkani markdown koʻrinishida **nusxalash** (`y`, `Y`, `D`, `M`).
 - **Tillar**: ingliz va rus interfeysi (`BDV_LANG`).
@@ -196,6 +196,10 @@ bdv group add <guruh> <id>...      qoʻshish: id lar boʻsh joy, vergul yoki --i
 bdv group remove <guruh> <id>...   guruhdan olib tashlash
 bdv group delete <guruh>           guruhni tarqatish
 ```
+
+Filtrlar bilan barcha vazifalar: `bdv list`. Odatda u yopilmagan vazifalarni daraxt tartibida koʻrsatadi, har birining guruhlari va blokerlari bilan. Filtrlar birlashadi: `--group a,b` (shu guruhlar vazifalari), `--no-group` (guruhsiz), `--epic <id>`, `--status s,…`, `--all` (yopilganlari ham), `--ready` (olish mumkin), `--type`, `-q <matn>`. `--json` bilan har bir vazifada `groups`, `ready` va `waits` bor. Flaglar va misollar — `bdv list --help` va `bdv group --help` da.
+
+Claude Code agentlari bu buyruqlarni «guruhla» yoki «relizda nima qoldi» deganingizda oʻzlari chaqirishi uchun skillni oʻrnating: `bdv skill install` `skills/bdv/SKILL.md` ni barcha akkauntlaringizga yozadi, `bdv skill install --dir .claude` — faqat loyihaga. Skill qisqa: u agentga bdv ni qachon chaqirishni aytadi, flaglarni esa agent `--help` dan oladi.
 
 ### Navbat
 

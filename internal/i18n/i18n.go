@@ -317,6 +317,12 @@ type Catalog struct {
 	Usage string
 	// bdv group — свои группы из командной строки (groupcmd.go).
 	GroupUsage          string
+	ListUsage           string // bdv list --help
+	ListNoTasks         string // bdv list: под фильтры ничего не подошло
+	ListConflict        string // --group вместе с --no-group
+	SkillUsage          string // bdv skill --help
+	SkillInstalledFmt   string // скилл записан в путь
+	SkillNoDirs         string // нет ни одной папки аккаунта Claude Code
 	GroupAddedFmt       string // добавлено N задач в группу name
 	GroupRemovedFmt     string
 	GroupDeletedFmt     string // группа name распущена, N задач
@@ -698,6 +704,9 @@ func (c *Catalog) GroupDeleted(name string, n int) string {
 
 // GroupNotFound — нет ни группы, ни эпика с таким именем.
 func (c *Catalog) GroupNotFound(name string) string { return fmt.Sprintf(c.GroupNotFoundFmt, name) }
+
+// SkillInstalled — итог bdv skill install для одного файла.
+func (c *Catalog) SkillInstalled(path string) string { return fmt.Sprintf(c.SkillInstalledFmt, path) }
 
 // GroupNoReady — в группе нет задачи, которую можно брать.
 func (c *Catalog) GroupNoReady(name string) string { return fmt.Sprintf(c.GroupNoReadyFmt, name) }

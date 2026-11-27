@@ -359,7 +359,10 @@ var en = &Catalog{
 	},
 	HelpNote: "Select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)",
 
-	Usage: "usage: bdv [--db <path>] [id]\n       bdv [--db <path>] group <command>   (bdv group --help)",
+	Usage: `usage: bdv [--db <path>] [id]        TUI (id — open that task right away)
+       bdv [--db <path>] list …        all tasks with filters        (bdv list --help)
+       bdv [--db <path>] group …       custom task groups            (bdv group --help)
+       bdv skill [install]             skill for Claude agents       (bdv skill --help)`,
 	GroupUsage: `usage: bdv [--db <path>] group <command>
   list                      groups: progress and next task
   show <group|epic>         tasks in execution order
@@ -368,7 +371,36 @@ var en = &Catalog{
   remove <group> <id>...    remove tasks from the group
   delete <group>            dissolve the group
   --json                    machine-readable output
-A group is the bd label group:<name>: bd sees it too (bd list --label group:<name>).`,
+A group is the bd label group:<name>: bd sees it too (bd list --label group:<name>).
+IDs may be short: 12 for bdv-12.
+Examples:
+  bdv group add release-1 12,13,14
+  bdv group show release-1 --json
+  bdv group next release-1        # → bdv-12; the group's tasks — bdv list --group release-1`,
+	ListUsage: `usage: bdv [--db <path>] list [filters]
+  all tasks that are not closed, in tree order (status, priority, date)
+  -g, --group a,b           tasks of these groups (any of them; the flag repeats)
+  --no-group                tasks outside any group
+  --epic <id>               tickets of an epic
+  -s, --status s,…          by status: open, in_progress, blocked, deferred, closed
+  -a, --all                 closed ones too
+  --ready                   open with no open blockers — ready to take
+  --type t,…                by type: task, bug, feature, epic…
+  -q, --query <text>        the ID or title contains the text
+  --json                    machine-readable: with groups, ready and waits (blockers)
+Examples:
+  bdv list --group release-1 --all
+  bdv list --no-group --ready --json`,
+	ListNoTasks:  "no tasks",
+	ListConflict: "--group and --no-group don't go together",
+	SkillUsage: `usage: bdv skill [show | install [--dir <folder>]]
+  show (default)            print the skill for Claude Code agents
+  install                   write <account>/skills/bdv/SKILL.md for every account
+  install --dir .claude     write into the project's .claude (this project only)
+The skill tells an agent when to call bdv list and bdv group; flags come from --help.`,
+	SkillInstalledFmt: "skill written: %s",
+	SkillNoDirs:       "no Claude Code folder found — pass --dir",
+
 	GroupAddedFmt:             "added to group %[2]s: %[1]d",
 	GroupRemovedFmt:           "removed from group %[2]s: %[1]d",
 	GroupDeletedFmt:           "group %s dissolved: %d",

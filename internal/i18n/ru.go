@@ -360,7 +360,10 @@ var ru = &Catalog{
 	},
 	HelpNote: "Выделить текст: Shift+мышь (Ghostty, iTerm2), Fn+мышь (Terminal.app)",
 
-	Usage: "использование: bdv [--db <path>] [id]\n               bdv [--db <path>] group <команда>   (bdv group --help)",
+	Usage: `использование: bdv [--db <path>] [id]        TUI (id — сразу открыть задачу)
+       bdv [--db <path>] list …        все задачи с фильтрами   (bdv list --help)
+       bdv [--db <path>] group …       свои группы задач        (bdv group --help)
+       bdv skill [install]             скилл для агентов Claude (bdv skill --help)`,
 	GroupUsage: `использование: bdv [--db <path>] group <команда>
   list                      группы: прогресс и следующая задача
   show <группа|эпик>        задачи по порядку выполнения
@@ -369,7 +372,36 @@ var ru = &Catalog{
   remove <группа> <id>...   убрать задачи из группы
   delete <группа>           распустить группу
   --json                    вывод для программ
-Группа — метка bd group:<имя>: видна и в bd (bd list --label group:<имя>).`,
+Группа — метка bd group:<имя>: видна и в bd (bd list --label group:<имя>).
+ID можно писать коротко: 12 вместо bdv-12.
+Примеры:
+  bdv group add релиз-1 12,13,14
+  bdv group show релиз-1 --json
+  bdv group next релиз-1          # → bdv-12; задачи группы — bdv list --group релиз-1`,
+	ListUsage: `использование: bdv [--db <path>] list [фильтры]
+  все незакрытые задачи в порядке дерева (статус, приоритет, дата)
+  -g, --group a,b           задачи этих групп (любой из них; флаг можно повторять)
+  --no-group                задачи вне групп
+  --epic <id>               тикеты эпика
+  -s, --status s,…          по статусу: open, in_progress, blocked, deferred, closed
+  -a, --all                 вместе с закрытыми
+  --ready                   открытые без открытых блокеров — их можно брать
+  --type t,…                по типу: task, bug, feature, epic…
+  -q, --query <текст>       ID или заголовок содержит текст
+  --json                    вывод для программ: с группами, ready и waits (блокеры)
+Примеры:
+  bdv list --group релиз-1 --all
+  bdv list --no-group --ready --json`,
+	ListNoTasks:  "задач нет",
+	ListConflict: "--group и --no-group вместе не работают",
+	SkillUsage: `использование: bdv skill [show | install [--dir <папка>]]
+  show (по умолчанию)       напечатать скилл для агентов Claude Code
+  install                   записать в <аккаунт>/skills/bdv/SKILL.md всех аккаунтов
+  install --dir .claude     записать в .claude проекта (скилл только для этого проекта)
+Скилл говорит агенту, когда звать bdv list и bdv group; флаги он берёт из --help.`,
+	SkillInstalledFmt: "скилл записан: %s",
+	SkillNoDirs:       "не нашлось папки Claude Code — укажите --dir",
+
 	GroupAddedFmt:             "добавлено в группу %[2]s: %[1]d",
 	GroupRemovedFmt:           "убрано из группы %[2]s: %[1]d",
 	GroupDeletedFmt:           "группа %s распущена: %d",
