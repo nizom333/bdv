@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
-	"time"
 
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
@@ -35,9 +34,6 @@ type groupSource interface {
 	RemoveLabel(ctx context.Context, ids []string, label string) error
 }
 
-// groupTimeout — сколько ждать bd: список и запись меток обычно меньше секунды.
-const groupTimeout = 30 * time.Second
-
 // groupArgs — разобранные аргументы bdv group: подкоманда, позиционные, --json, --ids.
 type groupArgs struct {
 	cmd  string
@@ -50,20 +46,19 @@ func parseGroupArgs(args []string) (groupArgs, error) {
 	var g groupArgs
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		if _, v, ok, err := flagValue(args, &i, "--ids"); ok {
+			if err != nil {
+				return g, err
+			}
+			g.ids = append(g.ids, splitIDs(v)...)
+			continue
+		}
 		switch {
 		case a == "-h" || a == "--help":
 			g.cmd, g.pos = "help", nil
 			return g, nil
 		case a == "--json":
 			g.json = true
-		case a == "--ids":
-			if i+1 >= len(args) {
-				return g, errors.New("--ids")
-			}
-			i++
-			g.ids = append(g.ids, splitIDs(args[i])...)
-		case strings.HasPrefix(a, "--ids="):
-			g.ids = append(g.ids, splitIDs(strings.TrimPrefix(a, "--ids="))...)
 		case strings.HasPrefix(a, "-") && a != "-":
 			return g, errors.New(a)
 		case g.cmd == "":
@@ -94,7 +89,7 @@ func splitIDs(s string) []string {
 func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.Catalog) int {
 	g, err := parseGroupArgs(args)
 	if err != nil {
-		fmt.Fprintf(stderr, "bdv group: %s\n%s\n", t.ErrUnknownFlag(err.Error()), t.GroupUsage)
+		fmt.Fprintf(stderr, "bdv group: %s\n%s\n", argError(err, t), t.GroupUsage)
 		return 2
 	}
 	usage := func() int {
@@ -102,7 +97,7 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 		return 2
 	}
 	fail := func(err error) int { return cliFail(stderr, "group", err) }
-	ctx, cancel := context.WithTimeout(context.Background(), groupTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), bdTimeout)
 	defer cancel()
 	load := func() (*tree.Forest, error) {
 		issues, err := src.List(ctx)

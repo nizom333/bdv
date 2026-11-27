@@ -518,3 +518,20 @@ func TestEffectiveVersion(t *testing.T) {
 		}
 	}
 }
+
+// Подкоманды через run: справка list и group и весь skill работают без bd; list без
+// bd — ошибка «bd не найден».
+func TestRunSubcommandsWithoutBD(t *testing.T) {
+	start := func(config) error { t.Fatal("TUI не должен стартовать"); return nil }
+	for _, args := range [][]string{{"list", "--help"}, {"group", "help"}, {"group", "-h"}, {"skill"}} {
+		var out, errb bytes.Buffer
+		if code := run(args, noEnv, badLook, t.TempDir(), &out, &errb, start); code != 0 || out.String() == "" {
+			t.Errorf("%v: code %d err %q", args, code, errb.String())
+		}
+	}
+	var out, errb bytes.Buffer
+	if code := run([]string{"list"}, noEnv, badLook, t.TempDir(), &out, &errb, start); code != 1 ||
+		!strings.Contains(errb.String(), "bd not found") {
+		t.Fatalf("list без bd: code %d err %q", code, errb.String())
+	}
+}

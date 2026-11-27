@@ -125,7 +125,7 @@ func (f *Forest) ticketTreeOf(tickets []*bd.Issue) []TicketRow {
 					r.Waits = append(r.Waits, b)
 				}
 			}
-			r.Ready = t.Status == "open" && !f.Waiting(t.ID)
+			r.Ready = f.Ready(t.ID)
 		}
 		rows = append(rows, r)
 		next := lead

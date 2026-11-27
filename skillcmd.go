@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/i18n"
@@ -23,16 +22,15 @@ import (
 //go:embed skill/SKILL.md
 var skillText string
 
-// skillDirs — папки конфигурации видимых аккаунтов Claude Code (как в окне агента).
-func skillDirs(getenv func(string) string) []string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil
-	}
+// skillDirs — существующие папки видимых аккаунтов Claude Code (как в окне агента):
+// без ~/.claude на диске скилл туда не пишется.
+func skillDirs(getenv func(string) string, home string) []string {
 	cfg, _ := agent.LoadConfig(agent.ConfigPath(getenv, home))
 	var dirs []string
 	for _, a := range agent.Accounts(cfg, home) {
-		dirs = append(dirs, a.Dir)
+		if st, err := os.Stat(a.Dir); err == nil && st.IsDir() {
+			dirs = append(dirs, a.Dir)
+		}
 	}
 	return dirs
 }
@@ -46,18 +44,17 @@ func runSkill(args []string, dirs []string, stdout, stderr io.Writer, t *i18n.Ca
 	}
 	cmd, dir := "", ""
 	for i := 0; i < len(args); i++ {
+		if _, v, ok, err := flagValue(args, &i, "--dir"); ok {
+			if err != nil {
+				return usage()
+			}
+			dir = v
+			continue
+		}
 		switch a := args[i]; {
 		case a == "-h" || a == "--help":
 			fmt.Fprintln(stdout, t.SkillUsage)
 			return 0
-		case a == "--dir":
-			if i+1 >= len(args) {
-				return usage()
-			}
-			i++
-			dir = args[i]
-		case strings.HasPrefix(a, "--dir="):
-			dir = strings.TrimPrefix(a, "--dir=")
 		case cmd == "" && (a == "show" || a == "install"):
 			cmd = a
 		default:

@@ -45,6 +45,15 @@ var listValueFlags = map[string]string{
 	"--type": "type", "--epic": "epic", "--query": "query", "-q": "query",
 }
 
+// listValueNames — имена из listValueFlags для flagValue.
+var listValueNames = func() []string {
+	var out []string
+	for n := range listValueFlags {
+		out = append(out, n)
+	}
+	return out
+}()
+
 // errListConflict — --group и --no-group вместе.
 var errListConflict = errors.New("--group --no-group")
 
@@ -66,16 +75,11 @@ func parseListArgs(args []string) (listArgs, error) {
 	}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		name, val, hasVal := strings.Cut(a, "=")
-		if key, ok := listValueFlags[name]; ok {
-			if !hasVal {
-				if i+1 >= len(args) {
-					return l, errors.New(a)
-				}
-				i++
-				val = args[i]
+		if name, val, ok, err := flagValue(args, &i, listValueNames...); ok {
+			if err != nil {
+				return l, err
 			}
-			set(key, val)
+			set(listValueFlags[name], val)
 			continue
 		}
 		switch a {
@@ -106,12 +110,12 @@ type listJSON struct {
 	Status   string   `json:"status"`
 	Priority int      `json:"priority"`
 	Type     string   `json:"type"`
-	Parent   string   `json:"parent,omitempty"`
+	Parent   string   `json:"parent"` // "" — корень
 	Groups   []string `json:"groups"`
 	// Ready — задача открыта и открытых блокеров нет: её можно брать.
 	Ready bool `json:"ready"`
-	// Waits — открытые блокеры (Forest.BlockedBy).
-	Waits []string `json:"waits,omitempty"`
+	// Waits — открытые блокеры (Forest.BlockedBy); у закрытой задачи и без блокеров — [].
+	Waits []string `json:"waits"`
 }
 
 // runList выполняет bdv list; код выхода: 0 — успех (и пустой список), 1 — ошибка bd,
@@ -119,7 +123,7 @@ type listJSON struct {
 func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Catalog) int {
 	l, err := parseListArgs(args)
 	if err != nil {
-		msg := t.ErrUnknownFlag(err.Error())
+		msg := argError(err, t)
 		if errors.Is(err, errListConflict) {
 			msg = t.ListConflict
 		}
@@ -130,18 +134,31 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 		fmt.Fprintln(stdout, t.ListUsage)
 		return 0
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), groupTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), bdTimeout)
 	defer cancel()
 	issues, err := src.List(ctx)
 	if err != nil {
 		return cliFail(stderr, "list", err)
 	}
 	f := tree.Build(issues)
+	// argFail — неверный аргумент, который видно только по задачам: код 2, как у разбора.
+	argFail := func(msg string) int {
+		fmt.Fprintf(stderr, "bdv list: %s\n", msg)
+		return 2
+	}
+	for _, st := range l.statuses {
+		if !knownStatus(issues, st) {
+			return argFail(t.ListBadStatus(st))
+		}
+	}
 	var inEpic map[string]bool
 	if l.epic != "" {
 		ids, err := resolveIDs(f, []string{l.epic}, t)
 		if err != nil {
-			return cliFail(stderr, "list", err)
+			return argFail(err.Error())
+		}
+		if is, _ := f.Issue(ids[0]); is.IssueType != "epic" {
+			return argFail(t.ListNotEpic(ids[0]))
 		}
 		inEpic = map[string]bool{}
 		for _, is := range f.Tickets(ids[0]) {
@@ -159,7 +176,7 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 			len(l.types) > 0 && !slices.Contains(l.types, is.IssueType),
 			l.noGroup && len(groups) > 0,
 			len(l.groups) > 0 && !slices.ContainsFunc(groups, func(g string) bool { return slices.Contains(l.groups, g) }),
-			l.ready && !ready(f, is):
+			l.ready && !f.Ready(is.ID):
 			return false
 		}
 		return true
@@ -174,8 +191,8 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 				groups = []string{}
 			}
 			out = append(out, listJSON{ID: is.ID, Title: is.Title, Status: is.Status, Priority: is.Priority,
-				Type: is.IssueType, Parent: f.ParentID(is.ID), Groups: groups, Ready: ready(f, is),
-				Waits: f.BlockedBy(is.ID)})
+				Type: is.IssueType, Parent: f.ParentID(is.ID), Groups: groups, Ready: f.Ready(is.ID),
+				Waits: openBlockers(f, is)})
 		}
 		return writeJSON(stdout, out)
 	}
@@ -190,7 +207,7 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 		if g := tree.LabelGroupsOf(is); len(g) > 0 {
 			extra = "# " + strings.Join(g, ", ")
 		}
-		if w := f.BlockedBy(is.ID); len(w) > 0 && is.Status != "closed" {
+		if w := openBlockers(f, is); len(w) > 0 {
 			extra = strings.TrimSpace(extra + "  " + card.BlockedMark + " " + card.CleanLine(strings.Join(w, ", ")))
 		}
 		fmt.Fprintf(tw, "%s P%d\t%s\t%s\t%s\n", card.StatusIcon(is.Status), is.Priority,
@@ -200,18 +217,22 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 	return 0
 }
 
-// ready — задачу можно брать: открыта и открытых блокеров нет (как Ready у тикетов).
-func ready(f *tree.Forest, is *bd.Issue) bool {
-	return is.Status == "open" && !f.Waiting(is.ID)
+// openBlockers — открытые блокеры незакрытой задачи; у закрытой ждать нечего: [].
+func openBlockers(f *tree.Forest, is *bd.Issue) []string {
+	if is.Status == "closed" {
+		return []string{}
+	}
+	if w := f.BlockedBy(is.ID); w != nil {
+		return w
+	}
+	return []string{}
 }
 
-// cliFail — ошибка подкоманды cmd в stderr: у ошибки bd — первая строка; код 1.
-func cliFail(w io.Writer, cmd string, err error) int {
-	var be *bd.Error
-	if errors.As(err, &be) {
-		fmt.Fprintf(w, "bdv %s: %s\n", cmd, be.FirstLine())
-	} else {
-		fmt.Fprintf(w, "bdv %s: %v\n", cmd, err)
-	}
-	return 1
+// builtinStatuses — статусы bd (bd list --help); свои статусы проекта тоже годятся.
+var builtinStatuses = []string{"open", "in_progress", "blocked", "deferred", "closed"}
+
+// knownStatus — st встроен в bd или есть хотя бы у одной задачи проекта.
+func knownStatus(issues []bd.Issue, st string) bool {
+	return slices.Contains(builtinStatuses, st) ||
+		slices.ContainsFunc(issues, func(is bd.Issue) bool { return is.Status == st })
 }

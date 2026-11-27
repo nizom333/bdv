@@ -320,6 +320,8 @@ type Catalog struct {
 	ListUsage           string // bdv list --help
 	ListNoTasks         string // bdv list: под фильтры ничего не подошло
 	ListConflict        string // --group вместе с --no-group
+	ListBadStatusFmt    string // неизвестный статус
+	ListNotEpicFmt      string // --epic не на эпике
 	SkillUsage          string // bdv skill --help
 	SkillInstalledFmt   string // скилл записан в путь
 	SkillNoDirs         string // нет ни одной папки аккаунта Claude Code
@@ -377,6 +379,7 @@ type Catalog struct {
 	QueueStoppedFmt           string
 	HelpKeys                  string // текст --help после строки использования
 	ErrDBValue                string
+	ErrFlagValueFmt           string // флагу нужно значение
 	ErrUnknownFlagFmt         string
 	ErrExtraArgFmt            string
 	ErrNoBD                   string
@@ -590,6 +593,9 @@ func pluralRU(n int) int {
 	return 2
 }
 
+// ErrFlagValue — у флага f нет значения.
+func (c *Catalog) ErrFlagValue(f string) string { return fmt.Sprintf(c.ErrFlagValueFmt, f) }
+
 // ErrUnknownFlag — неизвестный флаг командной строки.
 func (c *Catalog) ErrUnknownFlag(f string) string { return fmt.Sprintf(c.ErrUnknownFlagFmt, f) }
 
@@ -704,6 +710,12 @@ func (c *Catalog) GroupDeleted(name string, n int) string {
 
 // GroupNotFound — нет ни группы, ни эпика с таким именем.
 func (c *Catalog) GroupNotFound(name string) string { return fmt.Sprintf(c.GroupNotFoundFmt, name) }
+
+// ListBadStatus — у --status неизвестное значение s.
+func (c *Catalog) ListBadStatus(s string) string { return fmt.Sprintf(c.ListBadStatusFmt, s) }
+
+// ListNotEpic — --epic указывает на задачу id, которая не эпик.
+func (c *Catalog) ListNotEpic(id string) string { return fmt.Sprintf(c.ListNotEpicFmt, id) }
 
 // SkillInstalled — итог bdv skill install для одного файла.
 func (c *Catalog) SkillInstalled(path string) string { return fmt.Sprintf(c.SkillInstalledFmt, path) }

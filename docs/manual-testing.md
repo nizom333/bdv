@@ -207,6 +207,17 @@
 
 - [ ] Откройте `bdv` в своём тестовом проекте, в другом окне измените задачу (`bd update <id> --status ...`). В течение 10 секунд строка дерева и карточка обновились, выбор, раскрытые ветки и свёрнутые группы сохранились.
 
+## Командная строка: list, group, skill
+
+В тестовом проекте с двумя группами (`bdv group add a 1,2`, `bdv group add b 3`) и одной задачей без группы:
+
+- [ ] `bdv list` — незакрытые задачи, у каждой `# группы`, у ждущих `⊘ <блокер>`; `bdv list --all` добавляет закрытые.
+- [ ] `bdv list -g a`, `bdv list --group a,b`, `bdv list --no-group`, `bdv list --ready` выводят ожидаемые задачи; `bd list --label group:a` совпадает с `bdv list -g a --all`.
+- [ ] `bdv list --json | jq '.[0] | keys'` — есть `groups`, `parent`, `ready`, `waits`.
+- [ ] `bdv list --group`, `bdv list --status foo`, `bdv list --epic <id задачи>` — код 2 и понятная ошибка.
+- [ ] `PATH=/usr/bin:/bin bdv list --help` печатает справку без bd; `bdv list` без bd — «bd not found in PATH».
+- [ ] `bdv skill install --dir /tmp/s` создаёт `/tmp/s/skills/bdv/SKILL.md`. `bdv skill install` без `--dir` пишет только в существующие папки аккаунтов (`~/.claude`, `~/.claude-*`), и в новой сессии Claude Code скилл `bdv` виден в `/skills`.
+
 ## Релиз
 
 Порядок выпуска — в `.claude/skills/release/SKILL.md`. Локально (ничего не публикует):

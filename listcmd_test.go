@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/i18n"
 )
 
@@ -118,3 +119,62 @@ func TestListUsage(t *testing.T) {
 		t.Fatalf("help: code %d out %q", code, out)
 	}
 }
+
+// Ошибки аргументов — код 2 с понятным текстом, до вывода списка: флаг без значения
+// (и когда следом идёт другой флаг), пустое значение, неизвестный статус, --epic не
+// на эпике или на неизвестной задаче.
+func TestListArgErrors(t *testing.T) {
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--group"}, "--group needs a value"},
+		{[]string{"--group", "--no-group"}, "--group needs a value"},
+		{[]string{"--group="}, "--group needs a value"},
+		{[]string{"--epic="}, "--epic needs a value"},
+		{[]string{"--status", "foo"}, "unknown status foo"},
+		{[]string{"--epic", "3"}, "bdv-3 is not an epic"},
+		{[]string{"--epic", "99"}, "no issue 99"},
+		{[]string{"--group", "a", "--no-group"}, "don't go together"},
+	}
+	for _, c := range cases {
+		code, out, errs := runL(groupFake(), c.args...)
+		if code != 2 || !strings.Contains(errs, c.want) || out != "" {
+			t.Errorf("%v: code %d out %q err %q", c.args, code, out, errs)
+		}
+	}
+}
+
+// Статус, который есть у задач проекта, но не встроен в bd, годится.
+func TestListCustomStatus(t *testing.T) {
+	f := groupFake()
+	f.issues[2].Status = "review"
+	_, out, _ := runL(f, "--status", "review", "--json")
+	if ids := strings.Join(listIDs(t, out), " "); ids != "bdv-3" {
+		t.Fatalf("ids = %s", ids)
+	}
+}
+
+// waits и parent есть у каждой задачи (пустые — [] и ""); у закрытой задачи блокеров нет.
+func TestListJSONStableKeys(t *testing.T) {
+	f := groupFake()
+	f.issues[0].Dependencies = []bd.Dep{bdDep("bdv-1", "bdv-3")} // закрытая bdv-1 «ждёт» открытую bdv-3
+	_, out, _ := runL(f, "--all", "--json")
+	var raw []map[string]any
+	if err := json.Unmarshal([]byte(out), &raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range raw {
+		if _, ok := r["waits"]; !ok {
+			t.Errorf("%v: нет waits", r["id"])
+		}
+		if _, ok := r["parent"]; !ok {
+			t.Errorf("%v: нет parent", r["id"])
+		}
+		if r["id"] == "bdv-1" && len(r["waits"].([]any)) != 0 {
+			t.Errorf("закрытая bdv-1 ждёт: %v", r["waits"])
+		}
+	}
+}
+
+func bdDep(id, on string) bd.Dep { return bd.Dep{IssueID: id, DependsOnID: on, Type: "blocks"} }

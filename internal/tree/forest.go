@@ -176,6 +176,13 @@ func (f *Forest) Waiting(id string) bool {
 	return false
 }
 
+// Ready — задачу id можно брать: она открыта (не начата) и открытых блокеров нет.
+// Единый признак для ▶ у тикетов, bdv group next и bdv list --ready.
+func (f *Forest) Ready(id string) bool {
+	is, ok := f.byID[id]
+	return ok && is.Status == "open" && !f.Waiting(id)
+}
+
 // Ancestors — предки от корня к родителю, без самого id.
 func Ancestors(f *Forest, id string) []string {
 	var rev []string

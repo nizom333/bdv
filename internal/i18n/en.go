@@ -362,7 +362,9 @@ var en = &Catalog{
 	Usage: `usage: bdv [--db <path>] [id]        TUI (id — open that task right away)
        bdv [--db <path>] list …        all tasks with filters        (bdv list --help)
        bdv [--db <path>] group …       custom task groups            (bdv group --help)
-       bdv skill [install]             skill for Claude agents       (bdv skill --help)`,
+       bdv skill [install]             skill for Claude agents       (bdv skill --help)
+e.g.:  bdv list --group release-1 --ready
+       bdv group add release-1 12,13`,
 	GroupUsage: `usage: bdv [--db <path>] group <command>
   list                      groups: progress and next task
   show <group|epic>         tasks in execution order
@@ -378,10 +380,10 @@ Examples:
   bdv group show release-1 --json
   bdv group next release-1        # → bdv-12; the group's tasks — bdv list --group release-1`,
 	ListUsage: `usage: bdv [--db <path>] list [filters]
-  all tasks that are not closed, in tree order (status, priority, date)
+  all tasks that are not closed, by status, priority and date
   -g, --group a,b           tasks of these groups (any of them; the flag repeats)
   --no-group                tasks outside any group
-  --epic <id>               tickets of an epic
+  --epic <id>               tickets of an epic (its direct children)
   -s, --status s,…          by status: open, in_progress, blocked, deferred, closed
   -a, --all                 closed ones too
   --ready                   open with no open blockers — ready to take
@@ -391,8 +393,10 @@ Examples:
 Examples:
   bdv list --group release-1 --all
   bdv list --no-group --ready --json`,
-	ListNoTasks:  "no tasks",
-	ListConflict: "--group and --no-group don't go together",
+	ListNoTasks:      "no tasks",
+	ListConflict:     "--group and --no-group don't go together",
+	ListBadStatusFmt: "unknown status %s: open, in_progress, blocked, deferred, closed",
+	ListNotEpicFmt:   "%s is not an epic",
 	SkillUsage: `usage: bdv skill [show | install [--dir <folder>]]
   show (default)            print the skill for Claude Code agents
   install                   write <account>/skills/bdv/SKILL.md for every account
@@ -472,6 +476,7 @@ Settings:    s open bd settings · j k move · Enter change · u reset to defaul
 No database: i offers bd init in the current directory, c switches IDs (hash or sequential 1, 2, 3), y runs it
 `,
 	ErrDBValue:        "--db needs a value",
+	ErrFlagValueFmt:   "%s needs a value",
 	ErrUnknownFlagFmt: "unknown flag %s",
 	ErrExtraArgFmt:    "extra argument %q: expected one id",
 	ErrNoBD:           "bd not found in PATH — install beads: https://github.com/steveyegge/beads",

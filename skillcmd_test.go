@@ -58,3 +58,23 @@ func TestSkillErrors(t *testing.T) {
 		}
 	}
 }
+
+// Папки для install — только существующие папки аккаунтов: без ~/.claude на диске
+// скилл туда не пишется.
+func TestSkillDirsOnlyExisting(t *testing.T) {
+	home := t.TempDir()
+	work := filepath.Join(home, ".claude-work")
+	if err := os.MkdirAll(filepath.Join(work, "sessions"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got := skillDirs(noEnv, home)
+	if len(got) != 1 || got[0] != work {
+		t.Fatalf("dirs = %v", got)
+	}
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := skillDirs(noEnv, home); len(got) != 2 {
+		t.Fatalf("с ~/.claude: %v", got)
+	}
+}

@@ -108,6 +108,31 @@ func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 	return c, nil
 }
 
+// runSubcommand выполняет bdv group, list или skill. bd нужен group и list, кроме
+// справки; skill bd не трогает.
+func runSubcommand(c config, getenv func(string) string, lookPath func(string) (string, error),
+	stdout, stderr io.Writer, t *i18n.Catalog) int {
+	if c.Cmd == "skill" {
+		home, _ := os.UserHomeDir()
+		var dirs []string
+		if home != "" {
+			dirs = skillDirs(getenv, home)
+		}
+		return runSkill(c.CmdArgs, dirs, stdout, stderr, t)
+	}
+	if !wantsHelp(c.CmdArgs) {
+		if _, err := lookPath("bd"); err != nil {
+			fmt.Fprintf(stderr, "bdv: %s\n", t.ErrNoBD)
+			return 1
+		}
+	}
+	src := bd.NewClient("bd", c.DB)
+	if c.Cmd == "list" {
+		return runList(c.CmdArgs, src, stdout, stderr, t)
+	}
+	return runGroup(c.CmdArgs, src, stdout, stderr, t)
+}
+
 // findBeads ищет каталог .beads от start вверх до корня; файл с таким именем не считается.
 // home ("" — неизвестен): $HOME/.beads — глобальная папка bd (machine-id, eventsData),
 // а не проект, поэтому она не считается, а выше HOME поиск не идёт. Вне HOME — до корня.
@@ -286,19 +311,8 @@ func run(args []string, getenv func(string) string, lookPath func(string) (strin
 		fmt.Fprintln(stdout, versionLine())
 		return 0
 	}
-	switch c.Cmd {
-	case "skill":
-		return runSkill(c.CmdArgs, skillDirs(getenv), stdout, stderr, t)
-	case "group", "list":
-		if _, err := lookPath("bd"); err != nil {
-			fmt.Fprintf(stderr, "bdv: %s\n", t.ErrNoBD)
-			return 1
-		}
-		src := bd.NewClient("bd", c.DB)
-		if c.Cmd == "list" {
-			return runList(c.CmdArgs, src, stdout, stderr, t)
-		}
-		return runGroup(c.CmdArgs, src, stdout, stderr, t)
+	if c.Cmd != "" {
+		return runSubcommand(c, getenv, lookPath, stdout, stderr, t)
 	}
 	c.InitAllowed, c.InitDir = initAllowed(c, getenv), cwd
 	if err := preflight(c, t, getenv, lookPath, cwd); err != nil {

@@ -361,9 +361,11 @@ var ru = &Catalog{
 	HelpNote: "Выделить текст: Shift+мышь (Ghostty, iTerm2), Fn+мышь (Terminal.app)",
 
 	Usage: `использование: bdv [--db <path>] [id]        TUI (id — сразу открыть задачу)
-       bdv [--db <path>] list …        все задачи с фильтрами   (bdv list --help)
-       bdv [--db <path>] group …       свои группы задач        (bdv group --help)
-       bdv skill [install]             скилл для агентов Claude (bdv skill --help)`,
+               bdv [--db <path>] list …        все задачи с фильтрами   (bdv list --help)
+               bdv [--db <path>] group …       свои группы задач        (bdv group --help)
+               bdv skill [install]             скилл для агентов Claude (bdv skill --help)
+примеры:       bdv list --group релиз-1 --ready
+               bdv group add релиз-1 12,13`,
 	GroupUsage: `использование: bdv [--db <path>] group <команда>
   list                      группы: прогресс и следующая задача
   show <группа|эпик>        задачи по порядку выполнения
@@ -379,10 +381,10 @@ ID можно писать коротко: 12 вместо bdv-12.
   bdv group show релиз-1 --json
   bdv group next релиз-1          # → bdv-12; задачи группы — bdv list --group релиз-1`,
 	ListUsage: `использование: bdv [--db <path>] list [фильтры]
-  все незакрытые задачи в порядке дерева (статус, приоритет, дата)
+  все незакрытые задачи по статусу, приоритету и дате
   -g, --group a,b           задачи этих групп (любой из них; флаг можно повторять)
   --no-group                задачи вне групп
-  --epic <id>               тикеты эпика
+  --epic <id>               тикеты эпика (его прямые дети)
   -s, --status s,…          по статусу: open, in_progress, blocked, deferred, closed
   -a, --all                 вместе с закрытыми
   --ready                   открытые без открытых блокеров — их можно брать
@@ -392,8 +394,10 @@ ID можно писать коротко: 12 вместо bdv-12.
 Примеры:
   bdv list --group релиз-1 --all
   bdv list --no-group --ready --json`,
-	ListNoTasks:  "задач нет",
-	ListConflict: "--group и --no-group вместе не работают",
+	ListNoTasks:      "задач нет",
+	ListConflict:     "--group и --no-group вместе не работают",
+	ListBadStatusFmt: "неизвестный статус %s: open, in_progress, blocked, deferred, closed",
+	ListNotEpicFmt:   "%s — не эпик",
 	SkillUsage: `использование: bdv skill [show | install [--dir <папка>]]
   show (по умолчанию)       напечатать скилл для агентов Claude Code
   install                   записать в <аккаунт>/skills/bdv/SKILL.md всех аккаунтов
@@ -473,6 +477,7 @@ ID можно писать коротко: 12 вместо bdv-12.
 Нет базы:   i предлагает bd init в текущей папке, c переключает ID (хеш или последовательные 1, 2, 3), y запускает
 `,
 	ErrDBValue:        "флагу --db нужно значение",
+	ErrFlagValueFmt:   "флагу %s нужно значение",
 	ErrUnknownFlagFmt: "неизвестный флаг %s",
 	ErrExtraArgFmt:    "лишний аргумент %q: ожидается один id",
 	ErrNoBD:           "команда bd не найдена в PATH — установите beads: https://github.com/steveyegge/beads",
