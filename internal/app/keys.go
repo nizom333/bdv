@@ -2,12 +2,14 @@ package app
 
 import (
 	"io"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/card"
+	"github.com/nizom333/bdv/internal/keymap"
 	"github.com/nizom333/bdv/internal/tree"
 )
 
@@ -67,7 +69,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.searchKey(msg)
 	}
 	sessions := m.tab == tabSessions && m.o.Agents != nil
-	if sessions && (m.sessConfirm != "" || k == "c" || k == "x") {
+	if sessions && (m.sessConfirm != "" || slices.Contains(keymap.SessionsTabKeys, k)) {
 		// Ответ на «остановить?» (y как есть, что бы ни было отдано клавише y), c
 		// (команда сессии) и x (остановить) — клавиши самой вкладки, они не меняются.
 		if cmd, ok := m.sessKey(k); ok {

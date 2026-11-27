@@ -112,6 +112,7 @@ type Catalog struct {
 	KeysWhere         string            // где хранятся свои клавиши
 	KeyTakenFmt       string            // клавиша %s занята действием %s
 	KeyReservedFmt    string            // клавишу %s нельзя отдать действию
+	KeyPinnedFmt      string            // клавиша %s — только для действия %s
 	KeyDefaultFmt     string            // пометка изменённой: умолчание %s
 	KeysSaveFailedFmt string            // config.json не записан
 	KeysBrokenFmt     string            // раздел keys не прочитался
@@ -457,6 +458,11 @@ func (c *Catalog) KeysSkipped(list string) string { return fmt.Sprintf(c.KeysSki
 
 // KeyTaken — отказ: клавиша key уже у действия by.
 func (c *Catalog) KeyTaken(key, by string) string { return fmt.Sprintf(c.KeyTakenFmt, key, by) }
+
+// KeyPinned — отказ: клавиша key закреплена за действием for.
+func (c *Catalog) KeyPinned(key, forAction string) string {
+	return fmt.Sprintf(c.KeyPinnedFmt, key, forAction, key)
+}
 
 // KeyReserved — отказ: клавиша key не отдаётся действию.
 func (c *Catalog) KeyReserved(key string) string { return fmt.Sprintf(c.KeyReservedFmt, key) }

@@ -66,7 +66,9 @@ func TestKeysPageRejectAndReset(t *testing.T) {
 	h.keys("tab")
 	h.toKeyRow(keymap.CopyCommand)
 	h.keys("enter", "c")
-	h.wantView("c is taken: closed tasks")
+	h.wantView("c is only for closed tasks")
+	h.keys("enter", "y")
+	h.wantView("y is taken: copy ID")
 	h.keys("enter", "j")
 	h.wantView("j can't be changed")
 	if len(saved) != 0 {

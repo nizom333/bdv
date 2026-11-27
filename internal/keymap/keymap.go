@@ -129,7 +129,7 @@ func New(over map[string]string) (m Map, bad []string) {
 		switch _, known := defaults[a]; {
 		case !known:
 			bad = append(bad, name)
-		case !allowed(a, k):
+		case check(a, k) != nil:
 			bad = append(bad, name+"="+k)
 		case k != defaults[a]:
 			want[a] = k
@@ -204,12 +204,13 @@ func (m Map) Set(a Action, k string) (Map, error) {
 	if _, ok := defaults[a]; !ok {
 		return m, fmt.Errorf("keymap: unknown action %s", a)
 	}
-	// Сначала «занята»: так человек узнаёт, у какого действия клавиша.
+	// Сначала — что клавишу не отдать вовсе (закреплена, неменяемая): иначе «занята»
+	// уводит не туда — освобождать её бесполезно.
+	if err := check(a, k); err != nil {
+		return m, err
+	}
 	if by, ok := m.act[k]; ok && by != a {
 		return m, TakenError{Key: k, By: by}
-	}
-	if !allowed(a, k) {
-		return m, ErrReserved
 	}
 	n := m.clone()
 	delete(n.act, n.key[a])
@@ -268,17 +269,33 @@ func (m Map) clone() Map {
 	return n
 }
 
-// only — клавиши, которые можно отдать только одному действию: c во вкладке «Сессии» —
-// «скопировать команду сессии», и другое действие на ней там бы пропадало.
-var only = map[string]Action{"c": ToggleClosed}
+// SessionsTabKeys — клавиши вкладки «Сессии», которые не меняются: c — скопировать
+// команду сессии, x — остановить. x не отдаётся никому (reserved), c — только
+// «закрытым задачам» (pinned): на главном экране это их место, а во вкладке «Сессии»
+// другое действие на c пропадало бы.
+var SessionsTabKeys = []string{"c", "x"}
 
-// allowed — клавишу k можно отдать действию a: одна клавиша, не неменяемая и не
-// закреплённая за другим действием (only).
-func allowed(a Action, k string) bool {
-	if o, ok := only[k]; ok && o != a {
-		return false
+// pinned — клавиша → единственное действие, которому её можно отдать.
+var pinned = map[string]Action{"c": ToggleClosed}
+
+// PinnedError — клавиша закреплена за действием For и другому не отдаётся.
+type PinnedError struct {
+	Key string
+	For Action
+}
+
+// Error — текст для журналов; на экране отказ пишет каталог (KeyPinned).
+func (e PinnedError) Error() string { return fmt.Sprintf("keymap: %s is only for %s", e.Key, e.For) }
+
+// check — можно ли отдать действию a клавишу k: nil, PinnedError или ErrReserved.
+func check(a Action, k string) error {
+	if p, ok := pinned[k]; ok && p != a {
+		return PinnedError{Key: k, For: p}
 	}
-	return !reserved[k] && singleKey(k)
+	if reserved[k] || !singleKey(k) {
+		return ErrReserved
+	}
+	return nil
 }
 
 // singleKey — k — одна клавиша: символ или сочетание вида ctrl+x / alt+x.

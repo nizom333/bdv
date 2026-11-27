@@ -44,7 +44,10 @@ func (m *Model) keysPageKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		next, err := m.keys.Set(a, layoutKey(k))
 		var taken keymap.TakenError
+		var pin keymap.PinnedError
 		switch {
+		case errors.As(err, &pin):
+			p.note = m.t.KeyPinned(card.CleanLine(pin.Key), m.keyLabel(pin.For))
 		case errors.As(err, &taken):
 			p.note = m.t.KeyTaken(card.CleanLine(taken.Key), m.keyLabel(taken.By))
 		case err != nil:

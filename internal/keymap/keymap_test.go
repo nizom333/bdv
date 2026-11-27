@@ -60,10 +60,10 @@ func TestSetRejects(t *testing.T) {
 			t.Errorf("%q: %v", k, err)
 		}
 	}
-	_, err := m.Set(CopyID, "c")
+	_, err := m.Set(CopyID, "Y")
 	var taken TakenError
-	if !errors.As(err, &taken) || taken.By != ToggleClosed {
-		t.Fatalf("c занята: %v", err)
+	if !errors.As(err, &taken) || taken.By != CopyTitle {
+		t.Fatalf("Y занята: %v", err)
 	}
 }
 
@@ -143,8 +143,13 @@ func TestCOnlyForClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Set(OpenSession, "c"); !errors.Is(err, ErrReserved) {
+	var pinned PinnedError
+	if _, err := m.Set(OpenSession, "c"); !errors.As(err, &pinned) || pinned.For != ToggleClosed {
 		t.Fatalf("open_session→c: %v", err)
+	}
+	// И пока c у «закрытых», отказ тот же — а не «занята»: перенос «закрытых» не поможет.
+	if _, err := Default().Set(OpenSession, "c"); !errors.As(err, &pinned) {
+		t.Fatalf("по умолчанию open_session→c: %v", err)
 	}
 	if _, err := m.Set(ToggleClosed, "c"); err != nil {
 		t.Fatalf("toggle_closed→c: %v", err)
