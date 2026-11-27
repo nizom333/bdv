@@ -42,9 +42,14 @@ type config struct {
 	InitAllowed bool
 	InitDir     string
 	StartNoDB   bool // .beads не найден: TUI стартует сразу на экране без базы
+	// Group — bdv group …: свои группы из командной строки (groupcmd.go), без TUI.
+	// GroupArgs — всё после group, кроме --db.
+	Group     bool
+	GroupArgs []string
 }
 
-// parseArgs разбирает аргументы: bdv [--db P | --db=P] [-h|--help] [--version] [id].
+// parseArgs разбирает аргументы: bdv [--db P | --db=P] [-h|--help] [--version] [id]
+// или bdv [--db P] group … — тогда всё после group, кроме --db, идёт в GroupArgs.
 // Тексты ошибок — из каталога t.
 func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 	var c config
@@ -69,6 +74,24 @@ func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 			}
 		case strings.HasPrefix(a, "-") && a != "-":
 			return config{}, errors.New(t.ErrUnknownFlag(a))
+		case a == "group" && !hasID:
+			c.Group = true
+			for i++; i < len(args); i++ {
+				switch a := args[i]; {
+				case a == "--db":
+					if i+1 >= len(args) {
+						return config{}, errors.New(t.ErrDBValue)
+					}
+					i++
+					c.DB = args[i]
+				case strings.HasPrefix(a, "--db="):
+					if c.DB = strings.TrimPrefix(a, "--db="); c.DB == "" {
+						return config{}, errors.New(t.ErrDBValue)
+					}
+				default:
+					c.GroupArgs = append(c.GroupArgs, a)
+				}
+			}
 		default:
 			if hasID {
 				return config{}, errors.New(t.ErrExtraArg(a))
@@ -256,6 +279,13 @@ func run(args []string, getenv func(string) string, lookPath func(string) (strin
 	if c.Version {
 		fmt.Fprintln(stdout, versionLine())
 		return 0
+	}
+	if c.Group {
+		if _, err := lookPath("bd"); err != nil {
+			fmt.Fprintf(stderr, "bdv: %s\n", t.ErrNoBD)
+			return 1
+		}
+		return runGroup(c.GroupArgs, bd.NewClient("bd", c.DB), stdout, stderr, t)
 	}
 	c.InitAllowed, c.InitDir = initAllowed(c, getenv), cwd
 	if err := preflight(c, t, getenv, lookPath, cwd); err != nil {

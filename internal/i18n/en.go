@@ -346,7 +346,26 @@ var en = &Catalog{
 	},
 	HelpNote: "Select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)",
 
-	Usage: "usage: bdv [--db <path>] [id]",
+	Usage: "usage: bdv [--db <path>] [id]\n       bdv [--db <path>] group <command>   (bdv group --help)",
+	GroupUsage: `usage: bdv [--db <path>] group <command>
+  list                      groups: progress and next task
+  show <group|epic>         tasks in execution order
+  next <group|epic>         ID of the first task ready to take (exit 1 — none)
+  add <group> <id>...       add tasks: ids separated by spaces or commas, or --ids a,b
+  remove <group> <id>...    remove tasks from the group
+  delete <group>            dissolve the group
+  --json                    machine-readable output
+A group is the bd label group:<name>: bd sees it too (bd list --label group:<name>).`,
+	GroupAddedFmt:       "added to group %[2]s: %[1]d",
+	GroupRemovedFmt:     "removed from group %[2]s: %[1]d",
+	GroupDeletedFmt:     "group %s dissolved: %d",
+	GroupNone:           "no groups — bdv group add <name> <id>...",
+	GroupNotFoundFmt:    "no group or epic %s",
+	GroupNoReadyFmt:     "%s has no tasks ready to take",
+	GroupBadName:        "group name: letters, digits and - _ . / (not starting with -)",
+	GroupUnknownIDFmt:   "no issue %s",
+	GroupAmbiguousIDFmt: "%s matches several issues: %s",
+	GroupUnknownCmdFmt:  "unknown command %s",
 	HelpKeys: `
 Tree:        ↑↓/j k move · →/l expand · ←/h collapse or go to parent · Enter/Space expand or collapse · g/G top or bottom
 Card:        ↑↓/j k scroll · PgUp/PgDn page · 1-9 follow link (in any focus)

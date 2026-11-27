@@ -310,6 +310,36 @@ func (c Client) SetConfig(ctx context.Context, key, value string) error {
 	return c.interruptible(ctx, sub)
 }
 
+// AddLabel ставит метку label задачам ids: «bd [--db P] label add <id>... <label>» —
+// запись, поэтому без --readonly. Своя группа bdv — метка group:<имя>. Учитывается в Wait.
+func (c Client) AddLabel(ctx context.Context, ids []string, label string) error {
+	return c.label(ctx, "add", ids, label)
+}
+
+// RemoveLabel снимает метку label с задач ids: «bd [--db P] label remove <id>... <label>».
+func (c Client) RemoveLabel(ctx context.Context, ids []string, label string) error {
+	return c.label(ctx, "remove", ids, label)
+}
+
+// label — bd label add|remove. ID и метка, начинающиеся с «-», bd принял бы за флаги:
+// такие не передаются.
+func (c Client) label(ctx context.Context, op string, ids []string, label string) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("bd label %s: %w", op, err)
+	}
+	if len(ids) == 0 {
+		return fmt.Errorf("bd label %s: no issues", op)
+	}
+	for _, a := range append(slices.Clone(ids), label) {
+		if a == "" || strings.HasPrefix(a, "-") {
+			return fmt.Errorf("bd label %s: bad argument %q", op, a)
+		}
+	}
+	defer c.track()()
+	sub := append([]string{"label", op}, ids...)
+	return c.interruptible(ctx, append(sub, label))
+}
+
 // interruptible запускает запись sub так же, как bd init: при отмене контекста bd получает
 // SIGINT (через WaitDelay — SIGKILL) и успевает прибраться. stdout не нужен.
 func (c Client) interruptible(ctx context.Context, sub []string) error {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -31,6 +32,9 @@ func TestParseArgs(t *testing.T) {
 		{"version", []string{"--version"}, config{Version: true}, false},
 		{"неизвестный флаг", []string{"--foo"}, config{}, true},
 		{"неизвестный короткий", []string{"-x"}, config{}, true},
+		{"group", []string{"--db", "/p", "group", "add", "rel", "--db=/q", "a,b", "--json"},
+			config{DB: "/q", Group: true, GroupArgs: []string{"add", "rel", "a,b", "--json"}}, false},
+		{"group после id — id", []string{"x", "group"}, config{}, true},
 	}
 	for _, c := range cases {
 		got, err := parseArgs(c.args, en)
@@ -38,7 +42,7 @@ func TestParseArgs(t *testing.T) {
 			t.Errorf("%s: err=%v", c.name, err)
 			continue
 		}
-		if !c.wantErr && got != c.want {
+		if !c.wantErr && !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %+v want %+v", c.name, got, c.want)
 		}
 	}

@@ -105,6 +105,16 @@ func (f *Forest) Count(pred func(*bd.Issue) bool) int {
 	return n
 }
 
+// IDs — ID всех задач леса, по алфавиту.
+func (f *Forest) IDs() []string {
+	out := make([]string, 0, len(f.byID))
+	for id := range f.byID {
+		out = append(out, id)
+	}
+	slices.Sort(out)
+	return out
+}
+
 // Len — число задач в лесу, без фильтров.
 func (f *Forest) Len() int { return len(f.byID) }
 

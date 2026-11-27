@@ -1,5 +1,5 @@
 // Пакет bd — адаптер к CLI bd (beads): чтение с --readonly, разбор JSON и записи:
-// comments add, init, config set и config unset.
+// comments add, init, config set, config unset и label add/remove (свои группы).
 package bd
 
 import "time"

@@ -45,8 +45,10 @@ func later(a, b *bd.Issue, depthOf func(*bd.Issue) int) bool {
 // из тикетов спеки, что выполнится последним (самым глубоким), остальные открытые
 // блокеры — в Waits. Внутри уровня — по приоритету, затем по дате создания и id.
 // Круг зависимостей не зацикливает: тикет выводится один раз.
-func (f *Forest) TicketTree(id string) []TicketRow {
-	tickets := f.Tickets(id)
+func (f *Forest) TicketTree(id string) []TicketRow { return f.ticketTreeOf(f.Tickets(id)) }
+
+// ticketTreeOf — TicketTree по набору тикетов tickets: блокеры и корни ищутся среди них.
+func (f *Forest) ticketTreeOf(tickets []*bd.Issue) []TicketRow {
 	in := map[string]*bd.Issue{}
 	for _, t := range tickets {
 		in[t.ID] = t

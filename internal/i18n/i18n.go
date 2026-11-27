@@ -314,13 +314,25 @@ type Catalog struct {
 	HelpNote   string // строка во всю ширину под колонками: как выделять текст мышью
 
 	// Командная строка: --help, аргументы, preflight.
-	Usage             string
-	HelpKeys          string // текст --help после строки использования
-	ErrDBValue        string
-	ErrUnknownFlagFmt string
-	ErrExtraArgFmt    string
-	ErrNoBD           string
-	ErrNoBeadsFmt     string
+	Usage string
+	// bdv group — свои группы из командной строки (groupcmd.go).
+	GroupUsage          string
+	GroupAddedFmt       string // добавлено N задач в группу name
+	GroupRemovedFmt     string
+	GroupDeletedFmt     string // группа name распущена, N задач
+	GroupNone           string
+	GroupNotFoundFmt    string
+	GroupNoReadyFmt     string
+	GroupBadName        string
+	GroupUnknownIDFmt   string
+	GroupAmbiguousIDFmt string // короткий ID подходит к нескольким: id, кандидаты
+	GroupUnknownCmdFmt  string
+	HelpKeys            string // текст --help после строки использования
+	ErrDBValue          string
+	ErrUnknownFlagFmt   string
+	ErrExtraArgFmt      string
+	ErrNoBD             string
+	ErrNoBeadsFmt       string
 }
 
 // InitConfirm — вопрос перед bd init в папке dir.
@@ -628,3 +640,33 @@ func (c *Catalog) AgentSettingsFile(p string) string { return fmt.Sprintf(c.Agen
 
 // AgentNameTaken — имя уже у другого аккаунта.
 func (c *Catalog) AgentNameTaken(name string) string { return fmt.Sprintf(c.AgentNameTakenFmt, name) }
+
+// GroupAdded — итог bdv group add.
+func (c *Catalog) GroupAdded(n int, name string) string { return fmt.Sprintf(c.GroupAddedFmt, n, name) }
+
+// GroupRemoved — итог bdv group remove.
+func (c *Catalog) GroupRemoved(n int, name string) string {
+	return fmt.Sprintf(c.GroupRemovedFmt, n, name)
+}
+
+// GroupDeleted — итог bdv group delete.
+func (c *Catalog) GroupDeleted(name string, n int) string {
+	return fmt.Sprintf(c.GroupDeletedFmt, name, n)
+}
+
+// GroupNotFound — нет ни группы, ни эпика с таким именем.
+func (c *Catalog) GroupNotFound(name string) string { return fmt.Sprintf(c.GroupNotFoundFmt, name) }
+
+// GroupNoReady — в группе нет задачи, которую можно брать.
+func (c *Catalog) GroupNoReady(name string) string { return fmt.Sprintf(c.GroupNoReadyFmt, name) }
+
+// GroupUnknownID — задачи нет.
+func (c *Catalog) GroupUnknownID(id string) string { return fmt.Sprintf(c.GroupUnknownIDFmt, id) }
+
+// GroupAmbiguousID — короткий ID подходит к нескольким задачам.
+func (c *Catalog) GroupAmbiguousID(id, hits string) string {
+	return fmt.Sprintf(c.GroupAmbiguousIDFmt, id, hits)
+}
+
+// GroupUnknownCmd — неизвестная подкоманда bdv group.
+func (c *Catalog) GroupUnknownCmd(cmd string) string { return fmt.Sprintf(c.GroupUnknownCmdFmt, cmd) }

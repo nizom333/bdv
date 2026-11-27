@@ -907,3 +907,43 @@ func TestListSumSkipsUnchanged(t *testing.T) {
 		t.Fatalf("changed: %v %d %v %v", got, sum3, same, err)
 	}
 }
+
+// bd label add/remove — запись своих групп: без --readonly, с --db, все ID одним вызовом,
+// метка последней.
+func TestLabelArgs(t *testing.T) {
+	f := testbd.New(t)
+	c := bd.NewClient("", "/x/.beads")
+	if err := c.AddLabel(context.Background(), []string{"bdv-1", "bdv-2"}, "group:rel"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RemoveLabel(context.Background(), []string{"bdv-2"}, "group:rel"); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{"--db", "/x/.beads", "label", "add", "bdv-1", "bdv-2", "group:rel"},
+		{"--db", "/x/.beads", "label", "remove", "bdv-2", "group:rel"},
+	}
+	if got := f.Calls(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("calls = %q, want %q", got, want)
+	}
+}
+
+// Аргумент с «-» в начале bd принял бы за флаг: bd не запускается. Ошибка bd — *Error.
+func TestLabelRejectsFlagsAndReportsErrors(t *testing.T) {
+	f := testbd.New(t)
+	c := bd.NewClient("", "")
+	if err := c.AddLabel(context.Background(), []string{"--all"}, "group:x"); err == nil {
+		t.Fatal("flag-like id accepted")
+	}
+	if err := c.AddLabel(context.Background(), nil, "group:x"); err == nil {
+		t.Fatal("no ids accepted")
+	}
+	if n := len(f.Calls()); n != 0 {
+		t.Fatalf("bd called: %q", f.Calls())
+	}
+	f.Fail("label-add", "Error: issue not found\n", 1)
+	var be *bd.Error
+	if err := c.AddLabel(context.Background(), []string{"nope"}, "group:x"); !errors.As(err, &be) || be.FirstLine() != "Error: issue not found" {
+		t.Fatalf("err = %v", err)
+	}
+}

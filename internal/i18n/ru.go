@@ -347,7 +347,26 @@ var ru = &Catalog{
 	},
 	HelpNote: "Выделить текст: Shift+мышь (Ghostty, iTerm2), Fn+мышь (Terminal.app)",
 
-	Usage: "использование: bdv [--db <path>] [id]",
+	Usage: "использование: bdv [--db <path>] [id]\n               bdv [--db <path>] group <команда>   (bdv group --help)",
+	GroupUsage: `использование: bdv [--db <path>] group <команда>
+  list                      группы: прогресс и следующая задача
+  show <группа|эпик>        задачи по порядку выполнения
+  next <группа|эпик>        ID первой задачи, которую можно брать (код 1 — таких нет)
+  add <группа> <id>...      добавить задачи: id через пробел или запятую, или --ids a,b
+  remove <группа> <id>...   убрать задачи из группы
+  delete <группа>           распустить группу
+  --json                    вывод для программ
+Группа — метка bd group:<имя>: видна и в bd (bd list --label group:<имя>).`,
+	GroupAddedFmt:       "добавлено в группу %[2]s: %[1]d",
+	GroupRemovedFmt:     "убрано из группы %[2]s: %[1]d",
+	GroupDeletedFmt:     "группа %s распущена: %d",
+	GroupNone:           "групп нет — bdv group add <имя> <id>...",
+	GroupNotFoundFmt:    "нет группы или эпика %s",
+	GroupNoReadyFmt:     "в %s нет задач, которые можно брать",
+	GroupBadName:        "имя группы: буквы, цифры и - _ . / (не с «-»)",
+	GroupUnknownIDFmt:   "нет задачи %s",
+	GroupAmbiguousIDFmt: "%s подходит к нескольким задачам: %s",
+	GroupUnknownCmdFmt:  "неизвестная команда %s",
 	HelpKeys: `
 Дерево:     ↑↓/j k перемещение · →/l раскрыть · ←/h свернуть или к родителю · Enter/Space раскрыть или свернуть · g/G начало или конец
 Карточка:   ↑↓/j k прокрутка · PgUp/PgDn по страницам · 1-9 переход по связи (в любом фокусе)

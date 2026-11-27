@@ -40,6 +40,7 @@ while [ $# -gt 0 ]; do
       if [ "$2" != get ]; then id=""; fi
       break;;
     types) cmd="types"; break;;
+    label) cmd="label-$2"; break;;
     memories) cmd="memories"; break;;
     formula) cmd="formula-$2"; break;;
     comments)
