@@ -131,9 +131,9 @@ func (m Model) keysPageView() string {
 	note := faintSt.Render(m.t.KeysWhere)
 	switch {
 	case m.o.KeysErr != nil:
-		note = warnSt.Render(m.t.KeysNoSave)
+		note = warnSt.Render(m.t.KeysNoSaveBroken)
 	case m.o.SaveKeys == nil:
-		note = warnSt.Render(m.t.KeysNoSaveRun)
+		note = warnSt.Render(m.t.KeysNoSaveNoHome)
 	}
 	if p.note != "" {
 		note = warnSt.Render(p.note)

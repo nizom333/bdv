@@ -135,3 +135,21 @@ func TestNewWholeMap(t *testing.T) {
 		t.Fatalf("занятая: bad %v", bad)
 	}
 }
+
+// c — клавиша вкладки «Сессии» (скопировать команду сессии): её можно оставить или
+// вернуть «закрытым», но не отдать другому действию.
+func TestCOnlyForClosed(t *testing.T) {
+	m, err := Default().Set(ToggleClosed, "H")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Set(OpenSession, "c"); !errors.Is(err, ErrReserved) {
+		t.Fatalf("open_session→c: %v", err)
+	}
+	if _, err := m.Set(ToggleClosed, "c"); err != nil {
+		t.Fatalf("toggle_closed→c: %v", err)
+	}
+	if _, bad := New(map[string]string{"toggle_closed": "H", "open_session": "c"}); len(bad) != 1 {
+		t.Fatalf("из файла: bad %v", bad)
+	}
+}

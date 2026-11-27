@@ -131,3 +131,13 @@ func TestKeysPageNoDBClosesOnLoad(t *testing.T) {
 	}
 	h.wantTree("Задача")
 }
+
+// Сохранять некуда (нет домашней папки) — страница говорит, что клавиши только на этот
+// запуск, а не про битый раздел keys.
+func TestKeysPageNoHome(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	h.openSettings()
+	h.keys("tab")
+	h.wantView("this run only")
+	h.wantNoView("fix the keys section")
+}

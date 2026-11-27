@@ -115,8 +115,8 @@ type Catalog struct {
 	KeyDefaultFmt     string            // пометка изменённой: умолчание %s
 	KeysSaveFailedFmt string            // config.json не записан
 	KeysBrokenFmt     string            // раздел keys не прочитался
-	KeysNoSave        string            // клавиши не сохраняются: раздел keys битый
-	KeysNoSaveRun     string            // клавиши не сохраняются: некуда (нет домашней папки)
+	KeysNoSaveBroken  string            // клавиши не сохраняются: раздел keys битый
+	KeysNoSaveNoHome  string            // клавиши не сохраняются: некуда (нет домашней папки)
 	KeyLabels         map[string]string // keymap.Action → название действия
 	CopiedTitle       string            // Y: скопирован заголовок
 	CopiedDesc        string            // D: скопировано описание

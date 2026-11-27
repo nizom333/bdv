@@ -50,8 +50,8 @@ var ru = &Catalog{
 	KeyDefaultFmt:     "по умолчанию %s",
 	KeysSaveFailedFmt: "⚠ клавиши не сохранены: %s",
 	KeysBrokenFmt:     "⚠ клавиши из config.json не прочитаны, действуют умолчания: %s",
-	KeysNoSave:        "⚠ клавиши не сохраняются: сначала исправьте раздел keys в ~/.config/bdv/config.json",
-	KeysNoSaveRun:     "⚠ клавиши действуют только в этом запуске: нет домашней папки, чтобы их сохранить",
+	KeysNoSaveBroken:  "⚠ клавиши не сохраняются: сначала исправьте раздел keys в ~/.config/bdv/config.json",
+	KeysNoSaveNoHome:  "⚠ клавиши действуют только в этом запуске: нет домашней папки, чтобы их сохранить",
 	KeyLabels: map[string]string{
 		"copy_id": "копировать ID", "copy_title": "копировать заголовок", "copy_desc": "копировать описание",
 		"copy_card": "копировать карточку (markdown)", "copy_command": "копировать команду агенту",

@@ -50,8 +50,8 @@ var en = &Catalog{
 	KeyDefaultFmt:     "default %s",
 	KeysSaveFailedFmt: "⚠ keys not saved: %s",
 	KeysBrokenFmt:     "⚠ keys not read from config.json, defaults in use: %s",
-	KeysNoSave:        "⚠ keys are not saved: fix the keys section of ~/.config/bdv/config.json first",
-	KeysNoSaveRun:     "⚠ keys work in this run only: there is no home folder to save them in",
+	KeysNoSaveBroken:  "⚠ keys are not saved: fix the keys section of ~/.config/bdv/config.json first",
+	KeysNoSaveNoHome:  "⚠ keys work in this run only: there is no home folder to save them in",
 	KeyLabels: map[string]string{
 		"copy_id": "copy ID", "copy_title": "copy title", "copy_desc": "copy description",
 		"copy_card": "copy card (markdown)", "copy_command": "copy agent command",
