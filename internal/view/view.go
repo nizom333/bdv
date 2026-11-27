@@ -89,7 +89,13 @@ const staleAfter = 90 * 24 * time.Hour
 func Prune(dir string) {
 	paths, _ := filepath.Glob(filepath.Join(dir, "*"+ext))
 	for _, p := range paths {
-		if s, ok := Load(p); !ok || s.Project == "" || projectGone(s.Project, p) {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			// Нет доступа или файл занят (Windows, другой bdv пишет): не повод удалять.
+			continue
+		}
+		var s State
+		if json.Unmarshal(b, &s) != nil || s.Project == "" || projectGone(s.Project, p) {
 			os.Remove(p)
 		}
 	}
@@ -108,7 +114,8 @@ func Prune(dir string) {
 // staleAfter с последнего открытия (время файла вида p). Другая ошибка stat (нет
 // доступа) — не повод удалять.
 func projectGone(project, p string) bool {
-	if _, err := os.Stat(project); !errors.Is(err, fs.ErrNotExist) {
+	// Lstat: ссылка на проект на отключённом диске — сама на месте, проект не удалён.
+	if _, err := os.Lstat(project); !errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
 	if parentHolds(filepath.Dir(project)) {
@@ -118,16 +125,20 @@ func projectGone(project, p string) bool {
 	return err == nil && time.Since(st.ModTime()) > staleAfter
 }
 
-// mountDirs — каталоги, где лежат подключённые тома: проект прямо в них — корень диска.
-var mountDirs = []string{"Volumes", "mnt", "media"}
+// mountRoots — каталоги подключённых томов от корня: проект прямо в них — корень
+// диска. userMountRoots — то же, но тома лежат в <каталог>/<user>. Переменные — для тестов.
+var (
+	mountRoots     = []string{"/Volumes", "/mnt", "/media", "/run/media"}
+	userMountRoots = []string{"/media", "/run/media"}
+)
 
-// parentHolds — папка parent есть, в ней что-то лежит и она не каталог томов
-// (/Volumes, /mnt, /media, /media/<user>, /run/media/<user>) и не корень: значит,
-// проект из неё удалили, а не отключили. Пустая папка — может быть точкой
-// монтирования без диска.
+// parentHolds — папка parent есть, в ней что-то лежит, и она не каталог томов
+// (mountRoots, /media/<user>, /run/media/<user>) и не корень диска: значит, проект
+// из неё удалили, а не отключили. Пустая папка — может быть точкой монтирования без
+// диска.
 func parentHolds(parent string) bool {
-	if filepath.Dir(parent) == parent || slices.Contains(mountDirs, filepath.Base(parent)) ||
-		filepath.Base(filepath.Dir(parent)) == "media" {
+	if filepath.Dir(parent) == parent || slices.Contains(mountRoots, parent) ||
+		slices.Contains(userMountRoots, filepath.Dir(parent)) {
 		return false
 	}
 	entries, err := os.ReadDir(parent)

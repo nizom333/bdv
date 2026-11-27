@@ -109,29 +109,74 @@ func TestPruneUnmounted(t *testing.T) {
 }
 
 // Похоже на отключённый диск — вид ждёт 90 дней, даже если родитель папки проекта на
-// месте: проект — корень тома (родитель Volumes, mnt, media), или родитель — пустая
-// папка (точка монтирования Linux без диска).
+// месте: проект — корень тома (родитель — каталог томов от корня или /media/<user>),
+// или родитель — пустая папка (точка монтирования Linux без диска). Папка с именем
+// media не у корня — обычная папка: удалённый из неё проект убирается сразу.
 func TestPruneMountPoints(t *testing.T) {
 	dir, base := t.TempDir(), t.TempDir()
-	for _, d := range []string{"Volumes/Другой", "mnt/usb"} {
+	vols, media := filepath.Join(base, "Volumes"), filepath.Join(base, "media")
+	defer func(r, u []string) { mountRoots, userMountRoots = r, u }(mountRoots, userMountRoots)
+	mountRoots, userMountRoots = []string{vols, media}, []string{media}
+	for _, d := range []string{"Volumes/Другой", "media/u/Флешка", "mnt/usb", "home/media/сосед"} {
 		if err := os.MkdirAll(filepath.Join(base, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	projects := []string{
-		filepath.Join(base, "Volumes", "Диск"),    // корень тома
+	wait := []string{
+		filepath.Join(vols, "Диск"),               // корень тома
+		filepath.Join(media, "u", "Диск"),         // /media/<user>/<том>
 		filepath.Join(base, "mnt", "usb", "proj"), // пустая точка монтирования
 	}
-	for _, p := range projects {
+	gone := filepath.Join(base, "home", "media", "proj") // media не у корня
+	for _, p := range append(wait, gone) {
 		if err := Save(File(dir, p), State{Project: p}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	Prune(dir)
-	for _, p := range projects {
+	for _, p := range wait {
 		if _, err := os.Stat(File(dir, p)); err != nil {
 			t.Errorf("%s: вид удалён сразу: %v", p, err)
 		}
+	}
+	if _, err := os.Stat(File(dir, gone)); err == nil {
+		t.Errorf("%s: удалённый проект не убран", gone)
+	}
+}
+
+// Ссылка на проект на отключённом диске: сама ссылка на месте — проект не удалён.
+func TestPruneSymlinkKept(t *testing.T) {
+	dir, base := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(base, "сосед"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(base, "proj")
+	if err := os.Symlink(filepath.Join(base, "нет-диска", "proj"), link); err != nil {
+		t.Skip(err)
+	}
+	if err := Save(File(dir, link), State{Project: link}); err != nil {
+		t.Fatal(err)
+	}
+	Prune(dir)
+	if _, err := os.Stat(File(dir, link)); err != nil {
+		t.Fatalf("вид проекта-ссылки удалён: %v", err)
+	}
+}
+
+// Файл вида не читается (нет доступа, занят другим bdv) — не повод его удалять;
+// удаляется только прочитанный битый файл.
+func TestPruneUnreadableKept(t *testing.T) {
+	dir := t.TempDir()
+	p := File(dir, filepath.Join(t.TempDir(), "нет"))
+	if err := os.WriteFile(p, []byte("{}"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(p); err == nil {
+		t.Skip("файл читается и без прав (root)")
+	}
+	Prune(dir)
+	if _, err := os.Lstat(p); err != nil {
+		t.Fatalf("нечитаемый вид удалён: %v", err)
 	}
 }
 

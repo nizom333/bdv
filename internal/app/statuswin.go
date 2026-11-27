@@ -22,8 +22,8 @@ import (
 // builtinStatuses — встроенные статусы bd в порядке окна.
 var builtinStatuses = []string{"open", "in_progress", "blocked", "deferred", "closed"}
 
-// statusPicker — окно статусов: открыто ли, строка курсора и статусы строк.
-type statusPicker struct {
+// statusWin — окно статусов: открыто ли, строка курсора и статусы строк.
+type statusWin struct {
 	open   bool
 	cursor int
 	items  []string
@@ -58,31 +58,31 @@ func (m Model) statusShown(st string) bool {
 	return !m.opts.Hidden[st]
 }
 
-// openStatuses — клавиша f во вкладках из леса.
-func (m *Model) openStatuses() tea.Cmd {
-	m.statuses = statusPicker{open: true, items: m.statusItems()}
+// openStatusWin — клавиша f во вкладках из леса.
+func (m *Model) openStatusWin() tea.Cmd {
+	m.statusWin = statusWin{open: true, items: m.statusItems()}
 	return nil
 }
 
-// statusesKey — клавиши окна статусов: j/k движение, Space/Enter переключить, a показать
+// statusWinKey — клавиши окна статусов: j/k движение, Space/Enter переключить, a показать
 // все, Esc и f закрыть. Прочие клавиши ничего не делают.
-func (m *Model) statusesKey(msg tea.KeyMsg) tea.Cmd {
+func (m *Model) statusWinKey(msg tea.KeyMsg) tea.Cmd {
 	switch layoutKey(msg.String()) {
 	case "j", "down":
-		m.statuses.cursor = min(m.statuses.cursor+1, len(m.statuses.items)-1)
+		m.statusWin.cursor = min(m.statusWin.cursor+1, len(m.statusWin.items)-1)
 	case "k", "up":
-		m.statuses.cursor = max(m.statuses.cursor-1, 0)
+		m.statusWin.cursor = max(m.statusWin.cursor-1, 0)
 	case " ", "space", "enter":
-		st := m.statuses.items[m.statuses.cursor]
+		st := m.statusWin.items[m.statusWin.cursor]
 		m.setStatusShown(st, !m.statusShown(st))
 		return m.rebuild()
 	case "a":
-		for _, st := range m.statuses.items {
+		for _, st := range m.statusWin.items {
 			m.setStatusShown(st, true)
 		}
 		return m.rebuild()
 	case "esc", "f":
-		m.statuses.open = false
+		m.statusWin.open = false
 	}
 	return nil
 }
@@ -137,26 +137,26 @@ func (m Model) hiddenStatuses() []string {
 	}
 	sort.Strings(extra)
 	for _, st := range append(slices.Clone(builtinStatuses), extra...) {
-		if st != "closed" && m.opts.Hidden[st] { // closed скрывает c, не окно
+		if m.opts.Hidden[st] {
 			out = append(out, card.CleanLine(st))
 		}
 	}
 	return out
 }
 
-// statusesLines — рамка окна статусов.
-func (m Model) statusesLines() []string {
+// statusWinLines — рамка окна статусов.
+func (m Model) statusWinLines() []string {
 	w := min(m.width, 50) // строка клавиш по-русски влезает целиком
 	tw := w - 4
 	indent := "  "
 	body := []string{""}
-	for i, st := range m.statuses.items {
+	for i, st := range m.statusWin.items {
 		box := "[ ]"
 		if m.statusShown(st) {
 			box = "[x]"
 		}
 		line := box + " " + card.StatusStyle(st).Render(card.StatusIcon(st)) + " " + card.CleanLine(st)
-		if i == m.statuses.cursor {
+		if i == m.statusWin.cursor {
 			line = selOn.Render(fit(line, tw))
 		}
 		body = append(body, indent+fit(line, tw))
@@ -165,9 +165,9 @@ func (m Model) statusesLines() []string {
 	return frame(m.t.StatusTitle, body, w, true)
 }
 
-// statusesView — окно статусов поверх главного экрана.
-func (m Model) statusesView() string {
-	box := m.statusesLines()
+// statusWinView — окно статусов поверх главного экрана.
+func (m Model) statusWinView() string {
+	box := m.statusWinLines()
 	x0, y0 := m.boxOrigin(box)
 	return m.overMain(x0, y0, box)
 }

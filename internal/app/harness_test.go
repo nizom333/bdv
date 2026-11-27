@@ -89,7 +89,7 @@ type harness struct {
 	holdInit bool // ответы bd init задерживаются в held
 	holdSet  bool // ответы чтения настроек задерживаются в held
 	holdSave bool // ответы bd config set/unset с экрана настроек задерживаются в held
-	holdTab  bool // ответы чтений вкладок Memory и Formulas задерживаются в held
+	holdTab  bool // ответы чтений вкладок Memory и Templates задерживаются в held
 	holdAg   bool // ответы списков сессий Claude Code (окно и карточка) задерживаются в held
 	quit     bool
 	copied   []string     // что модель отдала в Options.Copy (подмена по умолчанию)

@@ -35,8 +35,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return m.queueKey(msg)
 		case ovAgent:
 			return m.agentKey(msg)
-		case ovStatuses:
-			return m.statusesKey(msg)
+		case ovStatusWin:
+			return m.statusWinKey(msg)
 		}
 	}
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !m.typing {
@@ -143,7 +143,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		m.opts.ShowClosed = !m.opts.ShowClosed
 		return m.rebuild()
 	case "f":
-		return m.openStatuses()
+		return m.openStatusWin()
 	case "e":
 		m.opts.ShowEvents = !m.opts.ShowEvents
 		return m.rebuild()

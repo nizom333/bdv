@@ -217,7 +217,7 @@ func TestTabsKeepOwnState(t *testing.T) {
 	h.wantSelected("dc2")
 }
 
-// R, p и e действуют только в Tasks; в Memory и Formulas не действуют и c, и /.
+// R, p и e действуют только в Tasks; в Memory и Templates не действуют и c, и /.
 func TestTabsTaskOnlyKeys(t *testing.T) {
 	h := filledSpecs(t)
 	before := h.m.VisibleIDs()
@@ -320,7 +320,7 @@ func TestMemoryTabEmptyAndError(t *testing.T) {
 	h.wantNoView("not loaded")
 }
 
-// Formulas: формулы (bd formula list) и шаблоны (эпики с меткой template и молекулы
+// Templates: формулы (bd formula list) и шаблоны (эпики с меткой template и молекулы
 // из bd list --include-templates); имена очищены; справа описание как markdown.
 func TestTemplatesTab(t *testing.T) {
 	h := filledSpecs(t)

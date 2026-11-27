@@ -12,13 +12,13 @@ import (
 type overlay int
 
 const (
-	noOverlay  overlay = iota
-	ovComment          // поле комментария (comment.go)
-	ovGroup            // строка имени группы t/T (groups.go)
-	ovSettings         // экран настроек (settings.go)
-	ovQueue            // окно очереди (queue.go)
-	ovAgent            // окно отправки агенту (agent.go)
-	ovStatuses         // окно статусов f (statuspicker.go)
+	noOverlay   overlay = iota
+	ovComment           // поле комментария (comment.go)
+	ovGroup             // строка имени группы t/T (groups.go)
+	ovSettings          // экран настроек (settings.go)
+	ovQueue             // окно очереди (queue.go)
+	ovAgent             // окно отправки агенту (agent.go)
+	ovStatusWin         // окно статусов f (statuswin.go)
 )
 
 // overlay — открытое поверх экрана. Порядок проверки — на случай, если флаги разошлись:
@@ -35,8 +35,8 @@ func (m Model) overlay() overlay {
 		return ovQueue
 	case m.ag.open:
 		return ovAgent
-	case m.statuses.open:
-		return ovStatuses
+	case m.statusWin.open:
+		return ovStatusWin
 	}
 	return noOverlay
 }

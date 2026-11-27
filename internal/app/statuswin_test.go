@@ -11,7 +11,7 @@ import (
 // f открывает окно статусов: встроенные статусы по порядку и свои статусы проекта;
 // Space скрывает статус сразу (дерево под окном меняется), строка closed — то же, что c,
 // a показывает все, Esc закрывает. Пока окно открыто, клавиши дерева не действуют.
-func TestStatusPicker(t *testing.T) {
+func TestStatusWin(t *testing.T) {
 	h := newHarness(t, fixtureMain)
 	h.fake.SetList(fixtureMain)
 	h.keys("f")
@@ -41,7 +41,7 @@ func TestStatusPicker(t *testing.T) {
 }
 
 // Свой статус проекта (есть у задачи) — в окне после встроенных.
-func TestStatusPickerCustom(t *testing.T) {
+func TestStatusWinCustom(t *testing.T) {
 	h := newHarness(t, `[{"id":"r","title":"На ревью","status":"review","priority":2,"issue_type":"task",
  "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"}]`)
 	h.keys("f")
@@ -54,11 +54,11 @@ func TestStatusPickerCustom(t *testing.T) {
 }
 
 // Окно статусов — во вкладках из леса; в «Памяти» f ничего не делает.
-func TestStatusPickerOnlyIssueTabs(t *testing.T) {
+func TestStatusWinOnlyIssueTabs(t *testing.T) {
 	h := specsHarness(t)
 	h.m.enterTab(tabMemory)
 	h.keys("f")
-	if h.m.statuses.open {
+	if h.m.statusWin.open {
 		t.Fatal("окно статусов открылось во вкладке памяти")
 	}
 }
@@ -76,7 +76,7 @@ func TestStatusHiddenRevealed(t *testing.T) {
 }
 
 // Строка клавиш окна влезает целиком на обоих языках: Space — главная клавиша окна.
-func TestStatusPickerKeysFit(t *testing.T) {
+func TestStatusWinKeysFit(t *testing.T) {
 	for _, l := range []i18n.Lang{i18n.EN, i18n.RU} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = l })
 		h.keys("f")

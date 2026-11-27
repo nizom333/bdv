@@ -272,8 +272,8 @@ type Model struct {
 	marked map[string]bool
 	gp     groupPrompt
 
-	// statuses — окно статусов f (statuspicker.go).
-	statuses statusPicker
+	// statusWin — окно статусов f (statuswin.go).
+	statusWin statusWin
 
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State

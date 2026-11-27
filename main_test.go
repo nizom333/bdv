@@ -9,6 +9,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"github.com/nizom333/bdv/internal/app"
@@ -556,10 +557,19 @@ func TestWithView(t *testing.T) {
 	if err := o.SaveView(view.State{Project: proj, Tab: "specs"}); err != nil {
 		t.Fatal(err)
 	}
+	// Второй запуск читает вид и отмечает время открытия (уборка ждёт 90 дней с него).
+	f := view.File(filepath.Join(state, "bdv", "projects"), proj)
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(f, old, old); err != nil {
+		t.Fatal(err)
+	}
 	o = app.Options{ProjectDir: proj}
 	withView(&o, env, "/h")
 	if o.View == nil || o.View.Tab != "specs" {
 		t.Fatalf("второй запуск: View %+v", o.View)
+	}
+	if st, err := os.Stat(f); err != nil || time.Since(st.ModTime()) > time.Hour {
+		t.Fatalf("время открытия не отмечено: %v %v", st, err)
 	}
 	o = app.Options{}
 	withView(&o, env, "/h")

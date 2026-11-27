@@ -43,8 +43,8 @@ func DispatchDir(getenv func(string) string, home string) string {
 
 // ProjectFile — файл состояния проекта в dir: свой у каждого проекта, поэтому bdv в
 // разных проектах не пишут один файл. Имя — папка проекта и хеш пути (у «a-b» и «a/b»
-// разные), затем ext — своё у каждого вида файла (".json" — записи отправок,
-// ".queue.json" — очередь).
+// разные), затем ext — своё у каждого вида файла: ".json" — записи отправок,
+// ".queue.json" — очередь, ".view.json" — вид (internal/view).
 func ProjectFile(dir, project, ext string) string {
 	sum := sha1.Sum([]byte(filepath.Clean(project)))
 	name := strings.Trim(unsafeName.ReplaceAllString(filepath.Base(project), "-"), "-")
