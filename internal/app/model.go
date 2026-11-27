@@ -22,6 +22,7 @@ import (
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/queue"
 	"github.com/nizom333/bdv/internal/tree"
+	"github.com/nizom333/bdv/internal/view"
 )
 
 // Source — источник данных; в проде это bd.Client.
@@ -86,6 +87,10 @@ type Options struct {
 	// Term — куда писать сырые последовательности терминала, которых нет в командах
 	// Bubble Tea v1 (alternate scroll, DECSET 1007); nil → os.Stdout.
 	Term io.Writer
+	// View — сохранённый вид проекта (фильтры и вкладка, viewstate.go); nil — по умолчанию.
+	View *view.State
+	// SaveView получает вид при каждом его изменении; nil — вид не сохраняется.
+	SaveView func(view.State) error
 }
 
 // Сообщения модели.
@@ -267,6 +272,12 @@ type Model struct {
 	marked map[string]bool
 	gp     groupPrompt
 
+	// sw — окно статусов f (statuswin.go).
+	sw statusWin
+
+	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
+	savedView view.State
+
 	// Очередь (queue.go): её движок и окно.
 	qe queue.Engine
 	qw queueWin
@@ -315,7 +326,7 @@ func New(o Options) Model {
 	in.CharLimit = 200
 	// Без мигания: курсор не порождает таймеров.
 	in.Cursor.SetMode(cursor.CursorStatic)
-	return Model{
+	m := Model{
 		o:               o,
 		t:               i18n.For(o.Lang),
 		ctx:             ctx,
@@ -341,6 +352,12 @@ func New(o Options) Model {
 		forceComments:   map[string]bool{},
 		marked:          map[string]bool{},
 	}
+	if o.View != nil {
+		m.applyView(*o.View)
+	}
+	// Вид на старте — уже сохранённый: пишется только изменение.
+	m.savedView = m.viewState()
+	return m
 }
 
 // Init запускает первую загрузку и таймер опроса. При StartNoDB (main не нашёл .beads)
@@ -356,6 +373,7 @@ func (m Model) Init() tea.Cmd {
 // Update маршрутизирует сообщения.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := m.update(msg)
+	m.persistView()
 	return m, cmd
 }
 
@@ -563,6 +581,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 		return m.queueStep()
 	}
 	m.listSum = msg.sum
+	var startTab tea.Cmd
 	// Порядок важен: раскрытие замораживается по старому лесу и старым строкам,
 	// пока они ещё не заменены новыми.
 	old := m.forest
@@ -604,6 +623,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 		m.selected = m.applyInitialID()
 		m.loadQueue()
 		old = m.forest
+		startTab = m.startTabLoad()
 	} else {
 		m.dropStale(old)
 	}
@@ -613,7 +633,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 	// Замену исчезнувшей задаче ищем по старому лесу: в новом её может не быть.
 	// force: рендеры сброшены, карточку перерисовываем, даже если выбор не сменился;
 	// selectIndex же дозапросит подробности, выброшенные из кеша.
-	return tea.Batch(m.selectIndex(m.targetIndex(old), true), m.queueStep())
+	return tea.Batch(m.selectIndex(m.targetIndex(old), true), m.queueStep(), startTab)
 }
 
 // freezeExpansion закрепляет в m.exp видимые ветки (Row.HasChildren в строках rows
@@ -680,7 +700,8 @@ func (m *Model) applyInitialID() string {
 	return id
 }
 
-// reveal раскрывает предков id и его группу и включает фильтры, которые её скрывают,
+// reveal раскрывает предков id и его группу и включает фильтры, которые её скрывают
+// (c, e, скрытый статус),
 // а фильтр «готовые» для ждущей задачи (tree.Forest.Waiting) выключает (Query не трогает).
 // Если задачи нет в лесу, пишет об этом в статус и возвращает false.
 func (m *Model) reveal(id string) bool {
@@ -693,6 +714,7 @@ func (m *Model) reveal(id string) bool {
 	if iss.Status == "closed" {
 		m.opts.ShowClosed = true
 	}
+	delete(m.opts.Hidden, iss.Status) // скрытый окном f статус
 	if iss.IssueType == "event" {
 		m.opts.ShowEvents = true
 	}

@@ -100,3 +100,21 @@ func TestDepth(t *testing.T) {
 		t.Fatalf("rows %+v", rows)
 	}
 }
+
+// Hidden скрывает задачи этих статусов в дереве и плоских списках; открытый ребёнок
+// скрытого родителя оставляет родителя контекстом, как при c.
+func TestHiddenStatuses(t *testing.T) {
+	f := Build([]bd.Issue{
+		iss("a", "", "open", "task", 2, "01"),
+		iss("b", "", "deferred", "task", 2, "02"),
+		iss("c", "", "blocked", "epic", 2, "03"),
+		iss("c.1", "c", "open", "task", 2, "04"),
+	})
+	o := Options{Hidden: map[string]bool{"deferred": true, "blocked": true}}
+	if got := ids(Rows(f, o, nil)); !reflect.DeepEqual(got, []string{"a", "c", "c.1"}) {
+		t.Fatalf("rows %v", got)
+	}
+	if got := ids(Flat(f, o, func(*bd.Issue) bool { return true })); !reflect.DeepEqual(got, []string{"a", "c.1"}) {
+		t.Fatalf("flat %v", got)
+	}
+}

@@ -86,6 +86,8 @@ func (m Model) View() string {
 		return m.queueView()
 	case ovAgent:
 		return m.agentView()
+	case ovStatus:
+		return m.statusView()
 	}
 	// Поле комментария и строка имени группы — внизу главного экрана.
 	return m.mainView()
@@ -235,6 +237,9 @@ func (m Model) emptyText() string {
 	}
 	if m.opts.ReadyOnly {
 		return m.t.NoReady
+	}
+	if len(m.hiddenStatuses()) > 0 {
+		return m.t.NoShownStatuses
 	}
 	if m.opts.ShowClosed || m.forest == nil || m.forest.Len() == 0 {
 		return m.t.NoIssues
@@ -396,6 +401,9 @@ func (m Model) statusLine() string {
 	// Режимы — только там, где они действуют: c — во вкладках из леса, e, p и R — в Tasks.
 	if m.opts.ShowClosed && m.tab.issues() {
 		parts = append(parts, m.t.ClosedToggle)
+	}
+	if h := m.hidingText(); h != "" && m.tab.issues() {
+		parts = append(parts, h)
 	}
 	if m.tab == tabTasks {
 		if m.opts.ShowEvents {

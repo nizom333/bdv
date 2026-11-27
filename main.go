@@ -23,6 +23,7 @@ import (
 	"github.com/nizom333/bdv/internal/app"
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/i18n"
+	"github.com/nizom333/bdv/internal/view"
 )
 
 // Заполняются через -ldflags (см. Makefile).
@@ -365,6 +366,23 @@ func appOptions(c config, src app.Source, style string) app.Options {
 	}
 }
 
+// withView подключает к модели вид проекта (internal/view): файл рядом с записями
+// отправок, свой у каждого проекта. Заодно убирает файлы вида проектов, которых больше
+// нет на диске. Без папки проекта вид не хранится.
+func withView(o *app.Options, getenv func(string) string, home string) {
+	if o.ProjectDir == "" {
+		return
+	}
+	dir := agent.DispatchDir(getenv, home)
+	view.Prune(dir)
+	p := view.File(dir, o.ProjectDir)
+	// Хеш в имени короткий: файл чужого проекта с тем же именем не берётся.
+	if s, ok := view.Load(p); ok && s.Project == o.ProjectDir {
+		o.View = &s
+	}
+	o.SaveView = func(s view.State) error { return view.Save(p, s) }
+}
+
 // startTUI запускает программу Bubble Tea.
 func startTUI(c config) error {
 	// Фон терминала определяется один раз до старта программы, пока Bubble Tea ещё
@@ -378,6 +396,9 @@ func startTUI(c config) error {
 			o.Agents = agent.NewHub(os.Getenv, home)
 			o.Home = home
 		}
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		withView(&o, os.Getenv, home)
 	}
 	m := app.New(o)
 	// 30 кадров в секунду, а не 60 по умолчанию: в простое вдвое меньше пробуждений

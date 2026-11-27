@@ -51,7 +51,7 @@ func TestJumpFromDecisionsToRememberedTaskRefreshesCard(t *testing.T) {
 // Узкий режим, карточка в фокусе: переход на пустую вкладку возвращает фокус к списку,
 // а не оставляет пустую рамку карточки.
 func TestEmptyTabNarrowFocusesTree(t *testing.T) {
-	h := specsHarness(t)
+	h := filledSpecs(t)
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 24})
 	h.keys("enter")
 	h.wantFocus("detail")
@@ -60,6 +60,11 @@ func TestEmptyTabNarrowFocusesTree(t *testing.T) {
 	h.wantFocus("detail") // выбор есть — фокус остаётся
 	h.keys("]", "]")
 	h.wantTab("memory")
+	h.keys("enter")
+	h.wantFocus("detail")
+	// Память опустела, пока открыта: фокус возвращается к списку.
+	h.fake.SetMemories(`{}`)
+	h.keys("r")
 	h.wantSelected("")
 	h.wantFocus("tree")
 	h.wantTree("No memories")
@@ -70,7 +75,7 @@ func TestEmptyTabNarrowFocusesTree(t *testing.T) {
 
 // r в ленивой вкладке перечитывает только её данные, не список задач.
 func TestLazyTabReloadSkipsList(t *testing.T) {
-	h := specsHarness(t)
+	h := filledSpecs(t)
 	h.keys("[", "[")
 	h.wantTab("memory")
 	lists, mems := h.fake.Count("list"), h.fake.Count("memories")

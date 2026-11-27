@@ -11,7 +11,9 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/nizom333/bdv/internal/app"
 	"github.com/nizom333/bdv/internal/i18n"
+	"github.com/nizom333/bdv/internal/view"
 )
 
 func TestParseArgs(t *testing.T) {
@@ -533,5 +535,35 @@ func TestRunSubcommandsWithoutBD(t *testing.T) {
 	if code := run([]string{"list"}, noEnv, badLook, t.TempDir(), &out, &errb, start); code != 1 ||
 		!strings.Contains(errb.String(), "bd not found") {
 		t.Fatalf("list без bd: code %d err %q", code, errb.String())
+	}
+}
+
+// withView: файл вида проекта читается, если он того же проекта, и пишется туда же;
+// без папки проекта вид не подключается.
+func TestWithView(t *testing.T) {
+	state, proj := t.TempDir(), t.TempDir()
+	env := func(k string) string {
+		if k == "XDG_STATE_HOME" {
+			return state
+		}
+		return ""
+	}
+	o := app.Options{ProjectDir: proj}
+	withView(&o, env, "/h")
+	if o.View != nil || o.SaveView == nil {
+		t.Fatalf("первый запуск: View %v SaveView nil=%v", o.View, o.SaveView == nil)
+	}
+	if err := o.SaveView(view.State{Project: proj, Tab: "specs"}); err != nil {
+		t.Fatal(err)
+	}
+	o = app.Options{ProjectDir: proj}
+	withView(&o, env, "/h")
+	if o.View == nil || o.View.Tab != "specs" {
+		t.Fatalf("второй запуск: View %+v", o.View)
+	}
+	o = app.Options{}
+	withView(&o, env, "/h")
+	if o.SaveView != nil {
+		t.Fatal("без папки проекта вид не сохраняется")
 	}
 }

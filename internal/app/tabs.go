@@ -131,8 +131,32 @@ type (
 func (m Model) Tab() string { return m.tab.String() }
 
 // tabShown — вкладка есть в строке вкладок и в переключении: «Сессии» — только если
-// claude есть в PATH (без него сессий нет).
-func (m Model) tabShown(t tab) bool { return t != tabSessions || m.o.Agents != nil }
+// claude есть в PATH (без него сессий нет); Решения, Шаблоны и Память — только если
+// в них что-то есть: пустые не занимают место. Активная видна всегда, чтобы не пропасть
+// из-под курсора.
+func (m Model) tabShown(t tab) bool {
+	switch t {
+	case tabSessions:
+		return m.o.Agents != nil
+	case tabDecisions, tabMemory, tabFormulas:
+		return t == m.tab || m.tabHasItems(t)
+	}
+	return true
+}
+
+// tabHasItems — во вкладке есть строки при любых фильтрах: решения (и закрытые) или
+// загруженные записи.
+func (m Model) tabHasItems(t tab) bool {
+	if l := m.lazyOf(t); l != nil {
+		return len(l.items) > 0
+	}
+	return m.forest != nil && m.forest.Count(t.member) > 0
+}
+
+// loadOptional читает Память и Шаблоны в фоне: по ним видно, показывать ли вкладки.
+func (m *Model) loadOptional() tea.Cmd {
+	return tea.Batch(m.loadTab(tabMemory), m.loadTab(tabFormulas))
+}
 
 // lazyOf — данные ленивой вкладки t; nil для вкладок из леса.
 func (m *Model) lazyOf(t tab) *lazyTab {
@@ -278,7 +302,12 @@ func (m *Model) applyLazy(t tab, items []entry, err error) tea.Cmd {
 		return nil
 	}
 	m.computeRows()
-	return m.selectIndex(m.targetIndex(m.forest), true)
+	cmd := m.selectIndex(m.targetIndex(m.forest), true)
+	if m.selected == "" {
+		// Вкладка опустела: фокус к списку, как при входе в пустую (switchTab).
+		m.focus = focusTree
+	}
+	return cmd
 }
 
 // tabRows — строки вкладки t для текущих фильтров (Tasks — дерево, Specs и Decisions —
@@ -473,6 +502,9 @@ func (m Model) tabEmpty() string {
 	if q := strings.TrimSpace(m.opts.Query); q != "" {
 		return m.t.NoMatches(card.CleanLine(q))
 	}
+	if len(m.hiddenStatuses()) > 0 && m.forest.Count(m.tab.member) > 0 {
+		return m.t.NoShownStatuses
+	}
 	none, noOpen := m.t.NoSpecs, m.t.NoOpenSpecs
 	if m.tab == tabDecisions {
 		none, noOpen = m.t.NoDecisions, m.t.NoOpenDecisions
@@ -561,12 +593,12 @@ func (m Model) selectedIssue() *bd.Issue {
 }
 
 // tabKeyAllowed — клавиша k действует в активной вкладке: R, p и e — только в Tasks,
-// c и / — во вкладках из леса. Остальные клавиши одинаковы во всех вкладках.
+// c, f и / — во вкладках из леса. Остальные клавиши одинаковы во всех вкладках.
 func (m Model) tabKeyAllowed(k string) bool {
 	switch k {
 	case "R", "p", "e":
 		return m.tab == tabTasks
-	case "c", "/":
+	case "c", "f", "/":
 		return m.tab.issues()
 	}
 	return true

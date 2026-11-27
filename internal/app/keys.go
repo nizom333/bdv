@@ -35,6 +35,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return m.queueKey(msg)
 		case ovAgent:
 			return m.agentKey(msg)
+		case ovStatus:
+			return m.statusKey(msg)
 		}
 	}
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !m.typing {
@@ -100,7 +102,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return m.loadTab(m.tab)
 		}
 		m.forgetDetailErrors()
-		return tea.Batch(m.reload(), m.ensureDetail(), m.ensureSessionLive(m.selected))
+		// Заодно Память и Шаблоны: появившиеся записи открывают их вкладки.
+		return tea.Batch(m.reload(), m.ensureDetail(), m.ensureSessionLive(m.selected), m.loadOptional())
 	case "y", "Y", "D", "M":
 		return m.copySelected(rune(k[0]))
 	case "S":
@@ -139,6 +142,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	case "c":
 		m.opts.ShowClosed = !m.opts.ShowClosed
 		return m.rebuild()
+	case "f":
+		return m.openStatusWin()
 	case "e":
 		m.opts.ShowEvents = !m.opts.ShowEvents
 		return m.rebuild()

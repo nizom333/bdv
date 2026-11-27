@@ -11,9 +11,11 @@ import (
 // Options — фильтры отображения. Query — подстрока поиска по ID и заголовку (без учёта регистра).
 // GroupByPriority собирает корни под заголовки групп по приоритету. ReadyOnly оставляет
 // только задачи, которые не ждут (Forest.Waiting); предки таких задач видны как
-// контекст, как при поиске.
+// контекст, как при поиске. Hidden — скрытые статусы (окно f); closed скрывает не он,
+// а ShowClosed (клавиша c).
 type Options struct {
 	ShowClosed, ShowEvents bool
+	Hidden                 map[string]bool
 	Query                  string
 	GroupByPriority        bool
 	ReadyOnly              bool
@@ -88,7 +90,7 @@ func (r Row) Key() string {
 
 // Passes — фильтры статуса и типа (без Query).
 func Passes(iss *bd.Issue, o Options) bool {
-	if iss.Status == "closed" && !o.ShowClosed {
+	if iss.Status == "closed" && !o.ShowClosed || o.Hidden[iss.Status] {
 		return false
 	}
 	if iss.IssueType == "event" && !o.ShowEvents {

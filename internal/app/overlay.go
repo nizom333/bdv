@@ -18,6 +18,7 @@ const (
 	ovSettings         // экран настроек (settings.go)
 	ovQueue            // окно очереди (queue.go)
 	ovAgent            // окно отправки агенту (agent.go)
+	ovStatus           // окно статусов f (statuswin.go)
 )
 
 // overlay — открытое поверх экрана. Порядок проверки — на случай, если флаги разошлись:
@@ -34,6 +35,8 @@ func (m Model) overlay() overlay {
 		return ovQueue
 	case m.ag.open:
 		return ovAgent
+	case m.sw.open:
+		return ovStatus
 	}
 	return noOverlay
 }

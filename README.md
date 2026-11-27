@@ -12,7 +12,7 @@
 
 ```text
 demo-app  ◐ 2 in progress · ○ 8 open · ● 0 blocked · ⊘ 2 waiting
- Tasks │ Specs 2 │ Decisions 0 │ Memory │ Formulas
+  Tasks   Specs 2
 ╭─ ◆ Tasks (10) ────────────────────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
 │ ▾ P0 · 1                              ││ Checkout flow                                               │
 │     ○ x2b Prices rounded wrong for JPY││  IN PROGRESS   P1  [epic]                                   │
@@ -39,13 +39,14 @@ updated 02:11:12                                                [ ] tabs · / se
 
 The top line shows the project name and a status summary, the line under it the tabs. Below them, the task tree built from parent-child links is on the left and the full card of the selected task is on the right; a status line is at the bottom. Data refreshes on its own every 10 seconds, so you can keep bdv open while an agent creates, updates and closes tasks.
 
-bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) and the queue do not touch bd: they type into your Claude Code sessions, start `claude --bg`, and write only `~/.config/bdv/config.json` and their own records of where tasks were sent and how the queue is going, one file per project in `~/.local/state/bdv/projects/`. `bdv skill install` writes only `skills/bdv/SKILL.md` into your Claude Code folders, and only when you run it.
+bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) and the queue do not touch bd: they type into your Claude Code sessions, start `claude --bg`, and write only `~/.config/bdv/config.json` and their own records of where tasks were sent and how the queue is going, one file per project in `~/.local/state/bdv/projects/`. The project view lives there too (`<dir>-<hash>.view.json`, see "Filters and view"). `bdv skill install` writes only `skills/bdv/SKILL.md` into your Claude Code folders, and only when you run it.
 
 ## Features
 
 - **Task tree** from parent-child links: open tasks on top, closed tasks and events hidden until you ask (`c`, `e`), IDs shown without the shared project prefix.
 - **Priority groups**: root tasks under `P0`…`P4` headers (`p` toggles); a group card lists its tasks.
-- **Tabs**: Tasks, Specs (epics with `███░░░░░ 3/8` progress), Decisions, Memory (`bd memories`) and Formulas (`bd formula list` and templates).
+- **Tabs**: Tasks, Specs (epics with `███░░░░░ 3/8` progress), Decisions, Memory (`bd memories`) and Templates (`bd formula list` and templates); empty Decisions, Memory and Templates are hidden.
+- **Status filter** (`f`) and a **remembered view**: filters and the tab are kept per project.
 - **Task card**: markdown description, notes, spec fields (Spec, Design, Acceptance), parent, children, blockers, related tasks and comments; `1`–`9` follow links.
 - **Search** that filters as you type, Cyrillic included.
 - **Blocked tasks** marked with a red `⊘` and counted in the top line; `R` shows only tasks that are ready to work on.
@@ -220,7 +221,7 @@ bdv runs the queue, so it has to stay open. The state is kept in `~/.local/state
 
 ### Tabs
 
-`[` and `]` switch tabs in a cycle: `Tasks  Specs N  Decisions N  Memory N  Formulas N  Sessions N`. The active tab is highlighted, empty ones are dimmed; Sessions is there when `claude` is installed. Each tab remembers its own selection, scroll position and search; the tree's expanded branches and groups stay as they were. `Tab`, card scrolling, copying, comments and `1`–`9` work the same everywhere; `R`, `p` and `e` only act in Tasks, and `c` and `/` act in Tasks, Specs and Decisions. The status line shows the keys of the current tab.
+`[` and `]` switch tabs in a cycle: `Tasks  Specs N  Decisions N  Memory N  Templates N  Sessions N`. The active tab is highlighted. Decisions, Memory and Templates show up only when they have something in them (the open tab stays even if it empties); Sessions is there when `claude` is installed. Each tab remembers its own selection, scroll position and search; the tree's expanded branches and groups stay as they were. `Tab`, card scrolling, copying, comments and `1`–`9` work the same everywhere; `R`, `p` and `e` only act in Tasks, and `c`, `f` and `/` act in Tasks, Specs and Decisions. The status line shows the keys of the current tab.
 
 ```text
 ╭─ ◆ Specs (2) ─────────────────────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
@@ -230,12 +231,31 @@ bdv runs the queue, so it has to stay open. The state is kept in `~/.local/state
 
 - **Tasks** is the tree described above.
 - **Specs** lists epics, except templates (epics labelled `template`): this is how the to-spec skill publishes a spec, with the spec in the epic's description and its tickets as children. Each line has the status icon, ID, title and progress over the direct children, `███░░░░░ 3/8` (closed of all; event records are not counted). The card shows the whole description, the progress among the chips and a `Tickets` section with every ticket in the order they can be done: a ticket sits under the blocker that finishes last, with an arrow (`├→`, `└→`); its other open blockers are listed on the right (`⊘ waits e.3`), and a ticket that is not started and has nothing open blocking it is marked `▶ ready`. `1`–`9` switch to Tasks and select that ticket. Priority groups do not apply here. Your own groups (`#`, see "Your own groups") come before the epics.
-- **Decisions** lists tasks of type `decision` as a flat list with the usual card.
-- **Memory** shows `bd memories` (key on the left, text as markdown on the right), `No memories` if there are none.
+- **Decisions** lists tasks of type `decision` (`bd create -t decision`): why something was done this way. A flat list with the usual card.
+- **Memory** shows the notes bd keeps for agents (`bd remember`, `bd memories`): key on the left, text as markdown on the right.
 - **Sessions** lists the Claude Code sessions of this project, like the agent window (Desktop's child sessions as a tree), and closed sessions bdv sent tasks to. A line shows the state icon, the name, the task bdv last sent there and where the session runs. The card shows the state, account, folder, session ID, start time, the tasks bdv sent there (`1`–`9` open them) and the command to open the session in another terminal (`cd … && claude --resume <id>`). `o` opens it here (background: `claude attach`, Herdr: `hc attach`) or copies that command, `c` copies it, `x` stops the session after `y` (background: `claude stop` and `claude rm`, in a terminal: SIGTERM to its process — the conversation is kept and `--resume` brings it back; Claude Desktop sessions are stopped in Desktop) or forgets a closed one, `r` reloads.
-- **Formulas** shows `bd formula list` and templates (epics labelled `template` and bd template molecules, from `bd list --include-templates`): names on the left, the description on the right. bdv never runs formulas.
+- **Templates** shows the blueprints bd turns into ready sets of tasks: formulas (`bd formula list`) and templates (epics labelled `template` and bd template molecules, from `bd list --include-templates`). Names on the left, the description on the right. bdv never runs formulas.
 
-Memory and Formulas are read with `bd --readonly memories --json`, `bd --readonly formula list --json` and `bd --readonly list --include-templates --flat --json --all -n 0` the first time you open the tab, and again when you press `r` there. A failed read is shown in the panel; the other tabs keep working.
+Memory and Templates are read with `bd --readonly memories --json`, `bd --readonly formula list --json` and `bd --readonly list --include-templates --flat --json --all -n 0` in the background at startup (that is how bdv knows whether to show the tabs), on `r` in the tab itself and on `r` in Tasks, Specs and Decisions. A failed read is shown in the panel; the other tabs keep working.
+
+### Filters and view
+
+`f` opens the status window: bd's built-in statuses and the project's own statuses, with checkboxes. `Space` shows or hides the tasks of a status (the tree under the window changes at once), `a` shows all, `Esc` closes. The `closed` line is the same as `c`. Hidden statuses are listed in the status line (`hiding blocked, deferred`); a task of a hidden status with open children stays in the tree as context, like a closed one with `c`.
+
+```text
+╭─ ◆ Statuses ───────────────────────────────────╮
+│                                                │
+│  [x] ○ open                                    │
+│  [ ] ◐ in_progress                             │
+│  [x] ● blocked                                 │
+│  [x] ❄ deferred                                │
+│  [ ] ✓ closed                                  │
+│                                                │
+│  Space show/hide  a all  Esc close             │
+╰────────────────────────────────────────────────╯
+```
+
+The view is remembered per project: hidden statuses, `c`, `e`, `p`, `R` and the open tab. Search and the cursor are not kept. The file is `~/.local/state/bdv/projects/<dir>-<hash>.view.json` (`$XDG_STATE_HOME`), next to the dispatch records: one per project, so bdv in different projects never write the same file; it is written through a temp file each time the view changes. A broken file is quietly replaced by the default view. At startup bdv deletes the view files of projects whose folders are gone. `bdv <id>` always opens Tasks and shows that task's status even if it is hidden.
 
 ## Keys
 
@@ -248,7 +268,7 @@ Memory and Formulas are read with `bd --readonly memories --json`, `bd --readonl
 | Agent | `a` send the task to a Claude Code session · `A` new session at once · in the window: `Enter` send · `c` copy · `n` new session · `←` `→` account of the new session · `o` open · `e` command · `s` settings · `r` refresh · `Esc` close |
 | Queue | `a` on a group (in Specs) or **Queue of tickets** in an epic's agent window · `Enter` start · `←` `→` account · `e` command · `Space` pause or resume · `o` session · `x` then `y` stop · `Esc` close |
 | Groups | `v` mark a task · `Shift+↑↓` mark a range · `t` add to a group · `T` remove from a group · `Tab` complete the name · `Esc` clear the marks |
-| Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Formulas: reload the tab) · `c` closed · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
+| Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Templates: reload the tab) · `c` closed · `f` statuses · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
 | Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Esc` back to the tree |
 | Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) |
 | Mouse | wheel moves the cursor or scrolls · `S` turns mouse capture off and on |

@@ -57,6 +57,17 @@ func specsHarness(t *testing.T, opts ...func(*Options)) *harness {
 	return newHarness(t, fixtureSpecs, opts...)
 }
 
+// filledSpecs — specsHarness, где у Памяти и Шаблонов есть записи: они читаются при
+// запуске, поэтому ответы задаются до start, и обе вкладки видны.
+func filledSpecs(t *testing.T, opts ...func(*Options)) *harness {
+	t.Helper()
+	h := prepareHarness(t, fixtureSpecs, opts...)
+	h.fake.SetMemories(fixtureMemories)
+	h.fake.SetFormulas(fixtureFormulas)
+	h.fake.SetTemplates(fixtureTemplates)
+	return h.start()
+}
+
 // treeText — строки дерева без отступов по краям через пробел: перенесённый текст
 // (ошибка в панели) ищется как одна строка.
 func (h *harness) treeText() string {
@@ -79,16 +90,13 @@ func (h *harness) wantTree(subs ...string) {
 	}
 }
 
-// Строка вкладок под верхней строкой: Tasks, Specs N, Decisions N, Memory, Formulas;
-// [ и ] переключают по кругу, вкладка по умолчанию — Tasks.
+// Строка вкладок под верхней строкой: Tasks, Specs N, Decisions N, Memory N, Templates N
+// (Память и Шаблоны прочитаны при запуске); [ и ] переключают по кругу, вкладка по
+// умолчанию — Tasks.
 func TestTabsBarAndCycle(t *testing.T) {
-	h := specsHarness(t)
-	h.fake.SetMemories(fixtureMemories)
-	h.fake.SetFormulas(fixtureFormulas)
-	h.fake.SetTemplates(fixtureTemplates)
+	h := filledSpecs(t)
 	h.wantTab("tasks")
-	// До первого входа Memory и Formulas без числа: они ещё не загружены.
-	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Tasks Specs 2 Decisions 1 Memory Formulas" {
+	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Tasks Specs 2 Decisions 1 Memory 2 Templates 3" {
 		t.Fatalf("строка вкладок %q", got)
 	}
 	for _, want := range []string{"specs", "decisions", "memory", "formulas", "tasks"} {
@@ -99,9 +107,9 @@ func TestTabsBarAndCycle(t *testing.T) {
 	h.wantTab("formulas")
 	h.keys("[", "[", "[", "[")
 	h.wantTab("tasks")
-	// После загрузки Memory и Formulas строка показывает их число; c меняет Specs N.
+	// c меняет Specs N и Decisions N.
 	h.keys("c")
-	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Tasks Specs 3 Decisions 2 Memory 2 Formulas 3" {
+	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Tasks Specs 3 Decisions 2 Memory 2 Templates 3" {
 		t.Fatalf("строка вкладок %q", got)
 	}
 }
@@ -211,7 +219,7 @@ func TestTabsKeepOwnState(t *testing.T) {
 
 // R, p и e действуют только в Tasks; в Memory и Formulas не действуют и c, и /.
 func TestTabsTaskOnlyKeys(t *testing.T) {
-	h := specsHarness(t)
+	h := filledSpecs(t)
 	before := h.m.VisibleIDs()
 	h.keys("]", "R", "p", "e")
 	h.wantIDs("sp", "sp2")
@@ -248,19 +256,14 @@ func TestDecisionsTab(t *testing.T) {
 	h.wantShow("dc2", 1)
 }
 
-// Memory: загрузка при первом входе (не раньше), ключи слева по порядку, текст справа
-// как markdown; повторный вход не перечитывает, r — перечитывает.
-func TestMemoryTabLazyLoad(t *testing.T) {
-	h := specsHarness(t)
-	h.fake.SetMemories(fixtureMemories)
-	h.wantCount("memories", 0)
-	h.holdTab = true
+// Memory: читается один раз при запуске, ключи слева по порядку, текст справа как
+// markdown; вход во вкладку не перечитывает, r — перечитывает.
+func TestMemoryTabLoad(t *testing.T) {
+	h := filledSpecs(t)
+	h.wantCount("memories", 1)
 	h.keys("]", "]", "]")
 	h.wantTab("memory")
 	h.wantCount("memories", 1)
-	h.wantTree("Loading…")
-	h.release()
-	h.holdTab = false
 	h.wantTree("alpha", "zeta")
 	h.wantSelected("memory:alpha")
 	h.wantCardLine0("alpha")
@@ -286,11 +289,15 @@ func TestMemoryTabLazyLoad(t *testing.T) {
 	h.wantShow("memory:zeta", 0)
 }
 
-// Пустая память — «No memories»; ошибка — в панели, остальные вкладки работают; r повторяет.
+// Память опустела, пока вкладка открыта, — «No memories», вкладка остаётся; ошибка —
+// в панели. После ухода пустая вкладка скрыта, а r в другой вкладке перечитывает
+// память: появились записи — вкладка снова видна.
 func TestMemoryTabEmptyAndError(t *testing.T) {
-	h := specsHarness(t)
+	h := filledSpecs(t)
 	h.keys("[", "[")
 	h.wantTab("memory")
+	h.fake.SetMemories(`{}`)
+	h.keys("r")
 	h.wantTree("No memories")
 	if !strings.Contains(h.tabBar(), "Memory 0") {
 		t.Fatalf("строка вкладок %q", h.tabBar())
@@ -301,10 +308,14 @@ func TestMemoryTabEmptyAndError(t *testing.T) {
 	h.keys("[")
 	h.wantTab("decisions")
 	h.wantIDs("dc")
-	h.keys("]")
+	if strings.Contains(h.tabBar(), "Memory") {
+		t.Fatalf("пустая память видна после ухода: %q", h.tabBar())
+	}
 	h.fake.Fail("memories", "", 0)
 	h.fake.SetMemories(fixtureMemories)
 	h.keys("r")
+	h.keys("]")
+	h.wantTab("memory")
 	h.wantTree("alpha", "zeta")
 	h.wantNoView("not loaded")
 }
@@ -312,9 +323,7 @@ func TestMemoryTabEmptyAndError(t *testing.T) {
 // Formulas: формулы (bd formula list) и шаблоны (эпики с меткой template и молекулы
 // из bd list --include-templates); имена очищены; справа описание как markdown.
 func TestFormulasTab(t *testing.T) {
-	h := specsHarness(t)
-	h.fake.SetFormulas(fixtureFormulas)
-	h.fake.SetTemplates(fixtureTemplates)
+	h := filledSpecs(t)
 	h.keys("[")
 	h.wantTab("formulas")
 	h.wantCount("formula-list", 1)
@@ -337,15 +346,19 @@ func TestFormulasTab(t *testing.T) {
 	h.wantIDs("template:mol", "template:tpl")
 }
 
-// Formulas: пусто — «No formulas or templates»; ошибка одного из чтений — в панели.
+// Шаблоны опустели при открытой вкладке — «No templates»; ошибка одного из чтений — в панели.
 func TestFormulasTabEmptyAndError(t *testing.T) {
-	h := specsHarness(t)
+	h := filledSpecs(t)
 	h.keys("[")
-	h.wantTree("No formulas or templates")
+	h.wantTab("formulas")
+	h.fake.SetFormulas(`null`)
+	h.fake.SetTemplates(`[]`)
+	h.keys("r")
+	h.wantTree("No templates")
 	h.fake.Fail("formula-list", "Error: bad formula file", 1)
 	h.fake.SetTemplates(fixtureTemplates)
 	h.keys("r")
-	h.wantTree("⚠ formulas not loaded: Error: bad formula file")
+	h.wantTree("⚠ templates not loaded: Error: bad formula file")
 	h.keys("]")
 	h.wantTab("tasks")
 	h.wantSelected("sp")
@@ -355,10 +368,7 @@ func TestFormulasTabEmptyAndError(t *testing.T) {
 // окно меньше 20x6 — одна строка «window too small».
 func TestTabsFit(t *testing.T) {
 	for _, l := range []i18n.Lang{i18n.EN, i18n.RU} {
-		h := specsHarness(t, func(o *Options) { o.Lang = l; o.Project = "very-long-project-name-for-the-top-bar" })
-		h.fake.SetMemories(fixtureMemories)
-		h.fake.SetFormulas(fixtureFormulas)
-		h.fake.SetTemplates(fixtureTemplates)
+		h := filledSpecs(t, func(o *Options) { o.Lang = l; o.Project = "very-long-project-name-for-the-top-bar" })
 		for _, sz := range [][2]int{{80, 24}, {70, 24}} {
 			h.send(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 			for i := 0; i < 5; i++ {
@@ -401,22 +411,33 @@ func TestHelpTabsFits80x24(t *testing.T) {
 	}
 }
 
-// Русские названия вкладок и тексты панелей.
+// Русские названия вкладок и заголовки панелей: у Решений, Памяти и Шаблонов — подпись,
+// что это такое.
 func TestTabsRussian(t *testing.T) {
-	h := specsHarness(t, func(o *Options) { o.Lang = i18n.RU })
-	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Задачи Спеки 2 Решения 1 Память Формулы" {
+	h := filledSpecs(t, func(o *Options) { o.Lang = i18n.RU })
+	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Задачи Спеки 2 Решения 1 Память 2 Шаблоны 3" {
 		t.Fatalf("строка вкладок %q", got)
+	}
+	title := func(want string) {
+		t.Helper()
+		if got := strings.TrimPrefix(h.treeTitle(), activeMark+" "); got != want {
+			t.Fatalf("заголовок панели %q, want %q", got, want)
+		}
 	}
 	h.keys("]")
 	h.wantTree("███░░░░░ 1/3")
-	if got := strings.TrimPrefix(h.treeTitle(), activeMark+" "); got != "Спеки (2)" {
-		t.Fatalf("заголовок панели %q", got)
-	}
-	h.keys("]", "]")
-	h.wantTree("Памяти нет")
+	title("Спеки (2)")
+	h.keys("]")
+	title("Решения (1) — почему сделали так")
+	h.keys("]")
+	title("Память (2) — заметки bd для агентов")
 	h.wantStatus("[ ] вкладки", "r обновить")
 	h.keys("]")
-	h.wantTree("Нет формул и шаблонов")
+	title("Шаблоны (3) — заготовки наборов задач")
+	h.fake.SetFormulas(`null`)
+	h.fake.SetTemplates(`[]`)
+	h.keys("r")
+	h.wantTree("Шаблонов нет")
 }
 
 // Английский интерфейс без кириллицы во всех вкладках (данные латиницей).
@@ -442,14 +463,12 @@ func TestTabsNoCyrillicInEnglish(t *testing.T) {
 
 // Новые чтения — с --readonly первым аргументом, записей нет.
 func TestTabsReadonlyDiscipline(t *testing.T) {
-	h := specsHarness(t)
-	h.fake.SetMemories(fixtureMemories)
-	h.fake.SetFormulas(fixtureFormulas)
-	h.fake.SetTemplates(fixtureTemplates)
+	h := filledSpecs(t)
+	// Запуск читает обе; r в Памяти — память, r в Шаблонах — шаблоны, r в Tasks — обе.
 	h.keys("]", "]", "]", "r", "]", "r", "]", "r")
 	h.tick()
 	seen := wantWriteDiscipline(t, h.fake.Calls())
-	if seen["memories"] != 2 || seen["formula-list"] != 2 || seen["list-templates"] != 2 {
+	if seen["memories"] != 3 || seen["formula-list"] != 3 || seen["list-templates"] != 3 {
 		t.Fatalf("вызовы: %v", seen)
 	}
 	for _, w := range writeSubs {

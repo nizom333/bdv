@@ -31,6 +31,10 @@ var en = &Catalog{
 	RefreshFailedFmt: "update failed: %s",
 	FilterFmt:        "filter: %s",
 	ClosedToggle:     "closed",
+	HidingFmt:        "hiding %s",
+	NoShownStatuses:  "No tasks in the shown statuses — press f to pick statuses",
+	StatusTitle:      "Statuses",
+	StatusKeys:       "Space show/hide · a all · Esc close",
 	EventsToggle:     "events",
 	NoGroupsToggle:   "no groups",
 	ReadyToggle:      "ready",
@@ -49,20 +53,20 @@ var en = &Catalog{
 	TabSpecs:          "Specs",
 	TabDecisions:      "Decisions",
 	TabMemory:         "Memory",
-	TabFormulas:       "Formulas",
+	TabFormulas:       "Templates",
 	SpecsFmt:          "Specs (%d)",
-	DecisionsFmt:      "Decisions (%d)",
-	MemoryFmt:         "Memory (%d)",
-	FormulasFmt:       "Formulas (%d)",
+	DecisionsFmt:      "Decisions (%d) — why it was done this way",
+	MemoryFmt:         "Memory (%d) — notes bd keeps for agents",
+	FormulasFmt:       "Templates (%d) — blueprints for sets of tasks",
 	TabLoading:        "Loading…",
 	NoSpecs:           "No specs",
 	NoOpenSpecs:       "No open specs — press c to show closed",
 	NoDecisions:       "No decisions",
 	NoOpenDecisions:   "No open decisions — press c to show closed",
 	NoMemories:        "No memories",
-	NoFormulas:        "No formulas or templates",
+	NoFormulas:        "No templates",
 	MemoryFailedFmt:   "memories not loaded: %s",
-	FormulasFailedFmt: "formulas not loaded: %s",
+	FormulasFailedFmt: "templates not loaded: %s",
 	KindFormula:       "formula",
 	KindTemplate:      "template",
 	TabsHint:          "[ ] tabs",
@@ -460,9 +464,12 @@ Tree:        ↑↓/j k move · →/l expand · ←/h collapse or go to parent �
 Card:        ↑↓/j k scroll · PgUp/PgDn page · 1-9 follow link (in any focus)
 Search:      / open · typing filters at once · Enter pin · Esc clear
 Comment:     m write · Ctrl+S send · Esc close, draft kept
-Global:      Tab focus · r refresh · c closed · e events · p priority groups · R ready only (no open blockers) · ? help · q/Ctrl+C quit
-Tabs:        [ ] switch Tasks · Specs · Decisions · Memory · Formulas · Sessions · r in Memory, Formulas and Sessions reloads the tab
-             c and / work in Specs and Decisions; R, p and e only in Tasks; 1-9 in a spec card open the ticket in Tasks
+Global:      Tab focus · r refresh · c closed · f statuses · e events · p priority groups · R ready only (no open blockers) · ? help · q/Ctrl+C quit
+             filters and the tab are remembered per project
+Tabs:        [ ] switch Tasks · Specs · Decisions · Memory · Templates · Sessions · r in Memory, Templates and Sessions reloads the tab
+             Decisions — issues of type decision: why it was done this way · Templates — blueprints bd turns into sets of tasks
+             Memory — notes bd keeps for agents (bd remember) · empty Decisions, Templates and Memory are hidden
+             c, f and / work in Specs and Decisions; R, p and e only in Tasks; 1-9 in a spec card open the ticket in Tasks
 Agent:       a Claude Code sessions: Enter send · c copy · n new · ←→ account · o open · e command · s settings · A new session at once
 Groups:      v mark · Shift+↑↓ mark a range · t add to group · T remove · Esc clear · groups are in Specs
              bdv group --help — groups from the command line (for agents: --json)

@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -269,7 +270,7 @@ func TestSettingsTreeKeysInert(t *testing.T) {
 	h.openSettings()
 	before := h.m.opts
 	h.keys("q", "c", "p", "R", "e", "/", "m", "?", "S", "tab", "y")
-	if h.quit || h.m.opts != before || h.m.typing || h.m.commenting || h.m.help || h.m.mouseOff || len(h.copied) != 0 {
+	if h.quit || !reflect.DeepEqual(h.m.opts, before) || h.m.typing || h.m.commenting || h.m.help || h.m.mouseOff || len(h.copied) != 0 {
 		t.Fatalf("клавиши дерева сработали: quit=%v opts=%+v typing=%v", h.quit, h.m.opts, h.m.typing)
 	}
 	if !h.m.set.open {

@@ -93,6 +93,10 @@ type Catalog struct {
 	RefreshFailedFmt string // первая строка ошибки обновления
 	FilterFmt        string // закреплённый запрос
 	ClosedToggle     string // показаны закрытые
+	HidingFmt        string // скрыты статусы (окно f): список через запятую
+	NoShownStatuses  string // пустой список, а статусы скрыты окном f
+	StatusTitle      string // заголовок окна статусов
+	StatusKeys       string // строка клавиш окна статусов
 	EventsToggle     string // показаны события
 	NoGroupsToggle   string // группировка по приоритету выключена
 	ReadyToggle      string // фильтр «готовые к работе» (R)
@@ -430,6 +434,9 @@ func (c *Catalog) NotFound(id string) string { return fmt.Sprintf(c.NotFoundFmt,
 
 // Updated — время t последнего успешного обновления.
 func (c *Catalog) Updated(t string) string { return fmt.Sprintf(c.UpdatedFmt, t) }
+
+// Hiding — скрытые статусы в статус-строке.
+func (c *Catalog) Hiding(list string) string { return fmt.Sprintf(c.HidingFmt, list) }
 
 // RefreshFailed — ошибка фонового обновления.
 func (c *Catalog) RefreshFailed(msg string) string { return fmt.Sprintf(c.RefreshFailedFmt, msg) }

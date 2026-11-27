@@ -12,7 +12,7 @@
 
 ```text
 demo-app  ◐ 2 in progress · ○ 8 open · ● 0 blocked · ⊘ 2 waiting
- Tasks │ Specs 2 │ Decisions 0 │ Memory │ Formulas
+  Tasks   Specs 2
 ╭─ ◆ Tasks (10) ────────────────────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
 │ ▾ P0 · 1                              ││ Checkout flow                                               │
 │     ○ x2b Prices rounded wrong for JPY││  IN PROGRESS   P1  [epic]                                   │
@@ -39,13 +39,14 @@ updated 02:11:12                                                [ ] tabs · / se
 
 Yuqori qatorda loyiha nomi va statuslar boʻyicha xulosa, uning ostida — varaqlar (tabs). Pastda chapda ota–bola bogʻlanishlari asosidagi vazifalar daraxti, oʻngda tanlangan vazifaning toʻliq kartochkasi, eng pastda holat qatori. Maʼlumotlar har 10 soniyada oʻzi yangilanadi, shuning uchun agent vazifalarni yaratib, oʻzgartirib va yopib turganda bdv’ni ochiq qoldirish mumkin. bdv interfeysi ingliz va rus tillarida; oʻzbek tilidagi interfeys hozircha yoʻq.
 
-bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin; oʻz guruhlaringiz yorliqlari, `bd label add|remove <id>… group:<nom>` — guruh nomini kiritib `Enter` bosganingizdan keyin (`t`/`T`) yoki `bdv group` dan. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) va navbat bd ga tegmaydi: ular Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani va navbat holati haqidagi oʻz yozuvlariga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi. `bdv skill install` faqat siz ishga tushirganingizda Claude Code papkalariga `skills/bdv/SKILL.md` ni yozadi.
+bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin; oʻz guruhlaringiz yorliqlari, `bd label add|remove <id>… group:<nom>` — guruh nomini kiritib `Enter` bosganingizdan keyin (`t`/`T`) yoki `bdv group` dan. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) va navbat bd ga tegmaydi: ular Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani va navbat holati haqidagi oʻz yozuvlariga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi. Loyiha koʻrinishi ham shu yerda (`<papka>-<xesh>.view.json`, «Filtrlar va koʻrinish» ga qarang). `bdv skill install` faqat siz ishga tushirganingizda Claude Code papkalariga `skills/bdv/SKILL.md` ni yozadi.
 
 ## Imkoniyatlar
 
 - **Vazifalar daraxti** ota–bola bogʻlanishlari boʻyicha: ochiqlari yuqorida, yopilganlar va hodisalar soʻramaguningizcha yashirin (`c`, `e`), ID loyihaning umumiy prefiksisiz koʻrsatiladi.
 - **Ustuvorlik guruhlari**: ildiz vazifalar `P0`…`P4` sarlavhalari ostida (`p` yoqadi va oʻchiradi); guruh kartochkasi uning vazifalarini sanab beradi.
-- **Varaqlar**: Tasks, Specs (`███░░░░░ 3/8` progressli epiklar), Decisions, Memory (`bd memories`) va Formulas (`bd formula list` va shablonlar).
+- **Varaqlar**: Tasks, Specs (`███░░░░░ 3/8` progressli epiklar), Decisions, Memory (`bd memories`) va Templates (`bd formula list` va shablonlar); boʻsh Decisions, Memory va Templates yashiriladi.
+- **Statuslar boʻyicha filtr** (`f`) va **koʻrinishni eslab qolish**: filtrlar va varaq har bir loyiha uchun saqlanadi.
 - **Vazifa kartochkasi**: markdown tavsif, eslatmalar, spetsifikatsiya maydonlari (Spec, Design, Acceptance), ota, bolalar, blokerlar, bogʻliq vazifalar va izohlar; `1`–`9` havolalar boʻyicha oʻtadi.
 - **Qidiruv** yozish jarayonida darhol filtrlaydi, kirill yozuvi ham.
 - **Bloklangan vazifalar** qizil `⊘` bilan belgilanadi va yuqori qatorda sanaladi; `R` faqat ishga tayyorlarini qoldiradi.
@@ -220,7 +221,7 @@ Navbatni bdv boshqaradi, shuning uchun u ochiq turishi kerak. Holati `~/.local/s
 
 ### Varaqlar
 
-`[` va `]` varaqlarni aylana boʻylab almashtiradi: `Tasks  Specs N  Decisions N  Memory N  Formulas N  Sessions N`. Faol varaq ajratib koʻrsatiladi, boʻshlari xira; Sessions `claude` oʻrnatilgan boʻlsa bor. Har bir varaq oʻz tanlovi, aylantirish holati va qidiruvini eslab qoladi; daraxtning ochilgan shoxlari va guruhlari oʻz holicha qoladi. `Tab`, kartochkani aylantirish, nusxalash, izohlar va `1`–`9` hamma joyda bir xil ishlaydi; `R`, `p` va `e` faqat Tasks da, `c` va `/` esa Tasks, Specs va Decisions da ishlaydi. Holat qatorida joriy varaqning tugmalari koʻrsatiladi.
+`[` va `]` varaqlarni aylana boʻylab almashtiradi: `Tasks  Specs N  Decisions N  Memory N  Templates N  Sessions N`. Faol varaq ajratib koʻrsatiladi. Decisions, Memory va Templates faqat ichida biror narsa boʻlsa koʻrinadi (ochiq varaq boʻshab qolsa ham yoʻqolmaydi); Sessions `claude` oʻrnatilgan boʻlsa bor. Har bir varaq oʻz tanlovi, aylantirish holati va qidiruvini eslab qoladi; daraxtning ochilgan shoxlari va guruhlari oʻz holicha qoladi. `Tab`, kartochkani aylantirish, nusxalash, izohlar va `1`–`9` hamma joyda bir xil ishlaydi; `R`, `p` va `e` faqat Tasks da, `c`, `f` va `/` esa Tasks, Specs va Decisions da ishlaydi. Holat qatorida joriy varaqning tugmalari koʻrsatiladi.
 
 ```text
 ╭─ ◆ Specs (2) ─────────────────────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
@@ -230,12 +231,31 @@ Navbatni bdv boshqaradi, shuning uchun u ochiq turishi kerak. Holati `~/.local/s
 
 - **Tasks** — yuqorida tasvirlangan daraxt.
 - **Specs** — shablonlardan (`template` belgili epiklardan) tashqari epiklar: to-spec koʻnikmasi spetsifikatsiyani shunday eʼlon qiladi — spetsifikatsiya epik tavsifida, tiketlar uning bolalari. Har bir qatorda status belgisi, ID, sarlavha va bevosita bolalar boʻyicha progress bor, `███░░░░░ 3/8` (hammasidan yopilganlari; hodisa yozuvlari hisobga olinmaydi). Kartochka tavsifni toʻliq, chiplar orasida progressni va bajarilish tartibidagi barcha tiketlar bilan `Tickets` boʻlimini koʻrsatadi: tiket oxirgi tugaydigan blokeri ostida, strelka bilan (`├→`, `└→`) turadi; uning boshqa ochiq blokerlari oʻngda (`⊘ waits e.3`), boshlanmagan va ochiq blokeri yoʻq tiket `▶ ready` bilan belgilanadi. `1`–`9` Tasks ga oʻtib, oʻsha tiketni tanlaydi. Ustuvorlik guruhlari bu yerda ishlamaydi.
-- **Decisions** — `decision` turidagi vazifalar oddiy kartochka bilan tekis roʻyxatda.
-- **Memory** — `bd memories` (chapda kalit, oʻngda markdown matn), yozuvlar boʻlmasa `No memories`.
+- **Decisions** — `decision` turidagi vazifalar (`bd create -t decision`): nega aynan shunday qilingani. Oddiy kartochka bilan tekis roʻyxat.
+- **Memory** — bd agentlar uchun saqlaydigan eslatmalar (`bd remember`, `bd memories`): chapda kalit, oʻngda markdown matn.
 - **Sessions** / **Сессии** — shu loyihaning Claude Code sessiyalari, agent oynasidagidek (Desktop ning ichki sessiyalari daraxt koʻrinishida), hamda bdv vazifa yuborgan yopilgan sessiyalar. Qatorda holat belgisi, nom, bdv unga oxirgi yuborgan vazifa va sessiya qayerda ishlayotgani. Kartochka: holat, akkaunt, papka, sessiya id si, ishga tushgan vaqt, bdv yuborgan vazifalar (`1`–`9` ularni ochadi) va sessiyani boshqa terminalda ochish buyrugʻi (`cd … && claude --resume <id>`). `o` uni shu yerda ochadi (fon — `claude attach`, Herdr — `hc attach`) yoki shu buyruqni nusxalaydi, `c` nusxalaydi, `x` `y` dan keyin sessiyani toʻxtatadi (fon — `claude stop` va `claude rm`, terminalda — jarayoniga SIGTERM: yozishma saqlanadi, `--resume` uni qaytaradi; Claude Desktop sessiyalari Desktop da toʻxtatiladi) yoki yopilganini unutadi, `r` qayta oʻqiydi.
-- **Formulas** — `bd formula list` va shablonlar (`template` belgili epiklar va `bd list --include-templates` dagi bd shablon molekulalari): chapda nomlar, oʻngda tavsif. bdv formulalarni hech qachon ishga tushirmaydi.
+- **Templates** — bd tayyor vazifalar toʻplamini yaratadigan andozalar: formulalar (`bd formula list`) va shablonlar (`template` belgili epiklar va `bd list --include-templates` dagi bd shablon molekulalari). Chapda nomlar, oʻngda tavsif. bdv formulalarni hech qachon ishga tushirmaydi.
 
-Memory va Formulas varaq birinchi marta ochilganda va unda `r` bosilganda `bd --readonly memories --json`, `bd --readonly formula list --json` va `bd --readonly list --include-templates --flat --json --all -n 0` orqali oʻqiladi. Oʻqish xatosi panelda koʻrsatiladi; qolgan varaqlar ishlashda davom etadi.
+Memory va Templates `bd --readonly memories --json`, `bd --readonly formula list --json` va `bd --readonly list --include-templates --flat --json --all -n 0` orqali ishga tushganda fonda (varaqlarni koʻrsatish kerakmi — shundan bilinadi), varaqning oʻzida `r` bosilganda va Tasks, Specs, Decisions da `r` bosilganda oʻqiladi. Oʻqish xatosi panelda koʻrsatiladi; qolgan varaqlar ishlashda davom etadi.
+
+### Filtrlar va koʻrinish
+
+`f` statuslar oynasini ochadi: bd ning oʻrnatilgan statuslari va loyihaning oʻz statuslari, belgilash katakchalari bilan. `Space` status vazifalarini koʻrsatadi yoki yashiradi (oyna ostidagi daraxt darhol oʻzgaradi), `a` hammasini koʻrsatadi, `Esc` yopadi. `closed` qatori `c` bilan bir xil. Yashirilgan statuslar holat qatorida sanaladi (`hiding blocked, deferred`); ochiq bolalari bor yashirin statusli vazifa daraxtda kontekst sifatida qoladi, `c` dagi yopilgan vazifa kabi.
+
+```text
+╭─ ◆ Statuses ───────────────────────────────────╮
+│                                                │
+│  [x] ○ open                                    │
+│  [ ] ◐ in_progress                             │
+│  [x] ● blocked                                 │
+│  [x] ❄ deferred                                │
+│  [ ] ✓ closed                                  │
+│                                                │
+│  Space show/hide  a all  Esc close             │
+╰────────────────────────────────────────────────╯
+```
+
+Koʻrinish har bir loyiha uchun eslab qolinadi: yashirilgan statuslar, `c`, `e`, `p`, `R` va ochiq varaq. Qidiruv va kursor saqlanmaydi. Fayl — `~/.local/state/bdv/projects/<papka>-<xesh>.view.json` (`$XDG_STATE_HOME`), yuborish yozuvlari yonida: har loyihaniki alohida, shuning uchun turli loyihalardagi bdv bir faylga yozmaydi; koʻrinish har oʻzgarganda vaqtinchalik fayl orqali yoziladi. Buzilgan fayl jimgina standart koʻrinish bilan almashtiriladi. Ishga tushganda bdv papkasi endi yoʻq loyihalarning koʻrinish fayllarini oʻchiradi. `bdv <id>` doim Tasks ni ochadi va shu vazifaning statusini, yashirin boʻlsa ham, koʻrsatadi.
 
 ## Tugmalar
 
@@ -248,7 +268,7 @@ Memory va Formulas varaq birinchi marta ochilganda va unda `r` bosilganda `bd --
 | Agent | `a` vazifani Claude Code sessiyasiga yuborish · `A` darhol yangi sessiya · oynada: `Enter` yuborish · `c` nusxalash · `n` yangi sessiya · `←` `→` yangi sessiya akkaunti · `o` ochish · `e` buyruq · `s` sozlamalar · `r` yangilash · `Esc` yopish |
 | Navbat | guruhda `a` (Specs da) yoki epik agent oynasida **Queue of tickets** · `Enter` boshlash · `←` `→` akkaunt · `e` buyruq · `Space` pauza yoki davom · `o` sessiya · `x` keyin `y` toʻxtatish · `Esc` yopish |
 | Guruhlar | `v` vazifani belgilash · `Shift+↑↓` ketma-ket belgilash · `t` guruhga · `T` guruhdan olib tashlash · `Tab` nomni toʻldirish · `Esc` belgilarni olib tashlash |
-| Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Formulas da — varaqni qayta oʻqish) · `c` yopilganlar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `s` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
+| Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Templates da — varaqni qayta oʻqish) · `c` yopilganlar · `f` statuslar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `s` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
 | Sozlamalar | `s` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Esc` daraxtga qaytish |
 | Nusxalash | `y` ID · `Y` sarlavha · `D` tavsif (xom markdown) · `M` kartochka markdown koʻrinishida (sarlavha, ID, status, ustuvorlik, tur, tavsif, eslatmalar) |
 | Sichqoncha | gʻildirak kursorni suradi yoki aylantiradi · `S` sichqonchani ushlashni oʻchiradi va yoqadi |
