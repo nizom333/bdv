@@ -163,7 +163,7 @@ func TestSettingsOpenLoadEsc(t *testing.T) {
 	h.release()
 	h.wantView("IDs", "Statuses & types", "Creating issues", "Storage (advanced)",
 		"ID prefix", "demo-app", "ID mode", "hash (default)", "Require description", "false (default)",
-		"j k move · Enter change · u reset · Esc back")
+		"j k move · Enter change · u reset · Tab bdv keys · Esc back")
 	// Под выбранной строкой — описание и ключ bd.
 	h.wantView("change with bd rename-prefix", "issue_prefix")
 	h.keys("j")
@@ -269,7 +269,7 @@ func TestSettingsTreeKeysInert(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.openSettings()
 	before := h.m.opts
-	h.keys("q", "c", "p", "R", "e", "/", "m", "?", "S", "tab", "y")
+	h.keys("q", "c", "p", "R", "e", "/", "m", "?", "S", "tab", "tab", "y") // Tab — страница клавиш и назад
 	if h.quit || !reflect.DeepEqual(h.m.opts, before) || h.m.typing || h.m.commenting || h.m.help || h.m.mouseOff || len(h.copied) != 0 {
 		t.Fatalf("клавиши дерева сработали: quit=%v opts=%+v typing=%v", h.quit, h.m.opts, h.m.typing)
 	}
@@ -794,7 +794,7 @@ func TestSettingsRussian(t *testing.T) {
 	h := settingsHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
 	h.openSettings()
 	h.wantView("Настройки · demo-app", "ID задач", "Префикс ID", "hash (по умолчанию)",
-		"j k выбор · Enter изменить · u сброс · Esc назад", "меняется командой bd rename-prefix")
+		"j k выбор · Enter изменить · u сброс · Tab клавиши bdv · Esc назад", "меняется командой bd rename-prefix")
 	h.gotoSetting("issue_id_mode")
 	h.keys("enter")
 	h.wantView("issue_id_mode: hash (по умолчанию) → counter", "Действует только на новые задачи",
@@ -806,7 +806,7 @@ func TestHelpSettingsKey(t *testing.T) {
 	for _, c := range []struct {
 		lang   i18n.Lang
 		action string
-	}{{i18n.EN, "bd settings"}, {i18n.RU, "настройки bd"}} {
+	}{{i18n.EN, "settings: bd, keys"}, {i18n.RU, "настройки: bd, клавиши"}} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = c.lang })
 		h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 		h.keys("?")

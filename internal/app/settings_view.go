@@ -49,6 +49,9 @@ func (m Model) settingsConfirmFits() bool {
 
 // settingsView — экран настроек в рамке на всё окно; последняя строка тела — подсказка.
 func (m Model) settingsView() string {
+	if m.set.keys.on {
+		return m.keysPageView()
+	}
 	tw, bodyH := m.settingsBox()
 	var body []string
 	hint := m.t.SettingsKeys

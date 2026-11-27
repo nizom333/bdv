@@ -1,0 +1,94 @@
+package app
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nizom333/bdv/internal/keymap"
+)
+
+// keysHarness — настройки с записью клавиш в saved.
+func keysHarness(t *testing.T, saved *[]map[string]string) *harness {
+	t.Helper()
+	return settingsHarness(t, fixtureMain, func(o *Options) {
+		o.InitialID = "ep.1"
+		o.SaveKeys = func(over map[string]string) error {
+			*saved = append(*saved, over)
+			return nil
+		}
+	})
+}
+
+// toKeyRow — курсор страницы клавиш на действие a.
+func (h *harness) toKeyRow(a keymap.Action) {
+	h.t.Helper()
+	i := slices.IndexFunc(keymap.Defs, func(d keymap.Def) bool { return d.Action == a })
+	h.keys("g")
+	for range i {
+		h.keys("j")
+	}
+}
+
+// Tab в настройках — страница «Клавиши bdv»: Enter и новая клавиша меняют клавишу
+// действия сразу и сохраняют; экран и справка понимают новую клавишу.
+func TestKeysPageChange(t *testing.T) {
+	var saved []map[string]string
+	h := keysHarness(t, &saved)
+	h.openSettings()
+	h.keys("tab")
+	h.wantView("bdv keys", "copy agent command", "closed tasks")
+	h.toKeyRow(keymap.CopyCommand)
+	h.keys("enter")
+	h.wantView("press the new key")
+	h.keys("K")
+	if want := []map[string]string{{"copy_command": "K"}}; !reflect.DeepEqual(saved, want) {
+		t.Fatalf("saved %v", saved)
+	}
+	h.keys("esc")
+	h.keys("K")
+	if !slices.Equal(h.copied, []string{"/implement ep.1"}) {
+		t.Fatalf("K не копирует команду: %q", h.copied)
+	}
+	if !strings.Contains(h.statusLine(), "copied: /implement") {
+		t.Fatalf("статус %q", h.statusLine())
+	}
+}
+
+// Занятая и неменяемая клавиши — отказ с причиной; u возвращает умолчание.
+func TestKeysPageRejectAndReset(t *testing.T) {
+	var saved []map[string]string
+	h := keysHarness(t, &saved)
+	h.openSettings()
+	h.keys("tab")
+	h.toKeyRow(keymap.CopyCommand)
+	h.keys("enter", "c")
+	h.wantView("c is taken: closed tasks")
+	h.keys("enter", "j")
+	h.wantView("j can't be changed")
+	if len(saved) != 0 {
+		t.Fatalf("отказ сохранён: %v", saved)
+	}
+	h.keys("enter", "K", "u")
+	if want := []map[string]string{{"copy_command": "K"}, {}}; !reflect.DeepEqual(saved, want) {
+		t.Fatalf("saved %v", saved)
+	}
+	h.keys("esc", "C")
+	if len(h.copied) != 1 {
+		t.Fatalf("после u C не копирует: %q", h.copied)
+	}
+}
+
+// Esc во время ввода клавиши — отмена, без записи; Tab возвращает настройки bd.
+func TestKeysPageCancel(t *testing.T) {
+	var saved []map[string]string
+	h := keysHarness(t, &saved)
+	h.openSettings()
+	h.keys("tab", "enter", "esc")
+	if len(saved) != 0 || !h.m.set.open {
+		t.Fatalf("saved %v open %v", saved, h.m.set.open)
+	}
+	h.keys("tab")
+	h.wantView("ID prefix")
+}

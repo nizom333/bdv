@@ -79,6 +79,9 @@ type settingsState struct {
 	saveKey string            // ключ идущей записи
 	rowErr  map[string]string // ошибка записи под строкой, по ключу
 	notice  string            // отказ под выбранной строкой (u сломал бы min ≤ max); до следующей клавиши
+
+	// keys — страница «Клавиши bdv» (Tab, keyspage.go).
+	keys keysPage
 }
 
 // Сообщения экрана настроек.
@@ -226,6 +229,16 @@ func (m *Model) settingsKey(msg tea.KeyMsg) tea.Cmd {
 		return m.quit()
 	}
 	if m.set.saving {
+		return nil
+	}
+	if m.set.keys.on {
+		cmd := m.keysPageKey(msg)
+		m.keysScroll()
+		return cmd
+	}
+	if k == "tab" && m.set.mode == setMain && !m.set.inputActive() {
+		// Вторая страница экрана — клавиши bdv; ей не нужно чтение настроек bd.
+		m.set.keys = keysPage{on: true}
 		return nil
 	}
 	if !m.set.inputActive() {

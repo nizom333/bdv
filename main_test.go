@@ -604,3 +604,31 @@ func TestWithViewUnreadable(t *testing.T) {
 		t.Fatalf("нечитаемый вид: View %v, SaveView задан=%v", o.View, o.SaveView != nil)
 	}
 }
+
+// --help показывает клавиши с метками {k:…} подставленными: по умолчанию и свои из
+// раздела keys config.json.
+func TestHelpKeysRendered(t *testing.T) {
+	var out, errb bytes.Buffer
+	run([]string{"--help"}, noEnv, okLook, t.TempDir(), &out, &errb, func(config) error { return nil })
+	if s := out.String(); strings.Contains(s, "{k:") || !strings.Contains(s, "C command for the agent") {
+		t.Fatalf("по умолчанию: %q", s)
+	}
+	cfg := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cfg, "bdv"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg, "bdv", "config.json"), []byte(`{"keys":{"copy_command":"K"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	getenv := func(k string) string {
+		if k == "XDG_CONFIG_HOME" {
+			return cfg
+		}
+		return ""
+	}
+	run([]string{"--help"}, getenv, okLook, t.TempDir(), &out, &errb, func(config) error { return nil })
+	if s := out.String(); !strings.Contains(s, "K command for the agent") {
+		t.Fatalf("свои клавиши: %q", s)
+	}
+}

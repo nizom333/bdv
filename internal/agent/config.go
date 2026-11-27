@@ -79,31 +79,43 @@ func (c Config) Expand(id, short, title string) string {
 
 // LoadConfig читает раздел "agent"; нет файла — пустые настройки без ошибки.
 func LoadConfig(path string) (Config, error) {
-	top, err := readTop(path)
-	if err != nil {
-		return Config{}, err
-	}
 	var c Config
-	if raw, ok := top["agent"]; ok {
-		if err := json.Unmarshal(raw, &c); err != nil {
-			return Config{}, fmt.Errorf("%s: %w", path, err)
-		}
+	if err := LoadSection(path, "agent", &c); err != nil {
+		return Config{}, err
 	}
 	return c, nil
 }
 
-// SaveConfig записывает раздел "agent", сохраняя остальные разделы файла. Битый файл
-// не перезаписывается: ошибка чтения возвращается как есть.
-func SaveConfig(path string, c Config) error {
+// SaveConfig записывает раздел "agent", сохраняя остальные разделы файла.
+func SaveConfig(path string, c Config) error { return SaveSection(path, "agent", c) }
+
+// LoadSection читает раздел name файла настроек bdv (config.json: "agent", "keys") в v;
+// нет файла или раздела — v не меняется, без ошибки.
+func LoadSection(path, name string, v any) error {
 	top, err := readTop(path)
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(c)
+	if raw, ok := top[name]; ok {
+		if err := json.Unmarshal(raw, v); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	return nil
+}
+
+// SaveSection записывает раздел name, сохраняя остальные разделы файла. Битый файл
+// не перезаписывается: ошибка чтения возвращается как есть.
+func SaveSection(path, name string, v any) error {
+	top, err := readTop(path)
 	if err != nil {
 		return err
 	}
-	top["agent"] = raw
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	top[name] = raw
 	b, err := json.MarshalIndent(top, "", "  ")
 	if err != nil {
 		return err

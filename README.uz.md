@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 Yuqori qatorda loyiha nomi va statuslar boʻyicha xulosa, uning ostida — varaqlar (tabs). Pastda chapda ota–bola bogʻlanishlari asosidagi vazifalar daraxti, oʻngda tanlangan vazifaning toʻliq kartochkasi, eng pastda holat qatori. Maʼlumotlar har 10 soniyada oʻzi yangilanadi, shuning uchun agent vazifalarni yaratib, oʻzgartirib va yopib turganda bdv’ni ochiq qoldirish mumkin. bdv interfeysi ingliz va rus tillarida; oʻzbek tilidagi interfeys hozircha yoʻq.
 
-bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin; oʻz guruhlaringiz yorliqlari, `bd label add|remove <id>… group:<nom>` — guruh nomini kiritib `Enter` bosganingizdan keyin (`t`/`T`) yoki `bdv group` dan. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) va navbat bd ga tegmaydi: ular Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani va navbat holati haqidagi oʻz yozuvlariga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi. Loyiha koʻrinishi ham shu yerda (`<papka>-<xesh>.view.json`, «Filtrlar va koʻrinish» ga qarang). `bdv skill install` faqat siz ishga tushirganingizda Claude Code papkalariga `skills/bdv/SKILL.md` ni yozadi.
+bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin; oʻz guruhlaringiz yorliqlari, `bd label add|remove <id>… group:<nom>` — guruh nomini kiritib `Enter` bosganingizdan keyin (`t`/`T`) yoki `bdv group` dan. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) va navbat bd ga tegmaydi: ular Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga (oʻz tugmalaringiz ham shu yerda) hamda vazifalar qayerga yuborilgani va navbat holati haqidagi oʻz yozuvlariga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi. Loyiha koʻrinishi ham shu yerda (`<papka>-<xesh>.view.json`, «Filtrlar va koʻrinish» ga qarang). `bdv skill install` faqat siz ishga tushirganingizda Claude Code papkalariga `skills/bdv/SKILL.md` ni yozadi.
 
 ## Imkoniyatlar
 
@@ -269,15 +269,27 @@ Koʻrinish har bir loyiha uchun eslab qolinadi: yashirilgan statuslar, `c`, `e`,
 | Navbat | guruhda `a` (Specs da) yoki epik agent oynasida **Queue of tickets** · `Enter` boshlash · `←` `→` akkaunt · `e` buyruq · `Space` pauza yoki davom · `o` sessiya · `x` keyin `y` toʻxtatish · `Esc` yopish |
 | Guruhlar | `v` vazifani belgilash · `Shift+↑↓` ketma-ket belgilash · `t` guruhga · `T` guruhdan olib tashlash · `Tab` nomni toʻldirish · `Esc` belgilarni olib tashlash |
 | Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Templates da — varaqni qayta oʻqish) · `c` yopilganlar · `f` statuslar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `s` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
-| Sozlamalar | `s` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Esc` daraxtga qaytish |
-| Nusxalash | `y` ID · `Y` sarlavha · `D` tavsif (xom markdown) · `M` kartochka markdown koʻrinishida (sarlavha, ID, status, ustuvorlik, tur, tavsif, eslatmalar) |
+| Sozlamalar | `s` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Tab` bdv tugmalari · `Esc` daraxtga qaytish |
+| Nusxalash | `y` ID · `Y` sarlavha · `D` tavsif (xom markdown) · `M` kartochka markdown koʻrinishida (sarlavha, ID, status, ustuvorlik, tur, tavsif, eslatmalar) · `C` agent buyrugʻi (`/implement <id>`, epik uchun `/implement-spec <id>`) |
 | Sichqoncha | gʻildirak kursorni suradi yoki aylantiradi · `S` sichqonchani ushlashni oʻchiradi va yoqadi |
 | Kartochkasiz, tor rejim | `z` kartochkani yashirish yoki koʻrsatish (daraxt butun ekranda; 80 ustundan tor boʻlsa doim shunday) · `Enter` kartochkani ochish · `Esc` daraxtga qaytish |
 | Bazasiz | `i` `bd init` ni taklif qilish · `c` ID ni almashtirish: xesh yoki ketma-ket · `y` ishga tushirish · `r` qayta urinish · `q` chiqish |
 
 Tugmalar rus klaviatura tartibida ham ishlaydi: matn maydonlaridan tashqarida bdv kirill harfini xuddi shu joydagi tugma deb oʻqiydi (`ь` — `m`, `ф` — `a`), `,` va `.` (u yerda `?` va `/` tugmalari) yordam va qidiruvni ochadi.
 
-`?` xuddi shu roʻyxatni bdv ichida koʻrsatadi, `bdv --help` uni chop etadi.
+`?` xuddi shu roʻyxatni bdv ichida koʻrsatadi, `bdv --help` uni chop etadi — ikkalasi ham oʻz tugmalaringiz bilan.
+
+`C` tanlangan vazifa uchun agent oynasi yuboradigan buyruqni agent shablonlari boʻyicha nusxalaydi (`/implement <id>`, epik uchun `/implement-spec <id>`; shablonlar agent oynasida `s` bilan oʻzgartiriladi): uni istalgan Claude Code sessiyasiga qoʻyish mumkin.
+
+### Oʻz tugmalaringiz
+
+Sozlamalar ekranida (`s`) `Tab` **bdv tugmalari** ni ochadi: asosiy ekran amallari — nusxalash, `c` `f` `e` `p` `R` filtrlari, varaqlar, qidiruv, yangilash, izoh, agent, guruhlar, sichqoncha va kartochka. Qatorda `Enter` yangi tugmani kutadi va darhol saqlaydi; `u` standartni qaytaradi. Band tugmani bdv bermaydi va kimniki ekanini aytadi (`c is taken: closed tasks`). Navigatsiya (strelkalar, `j k h l g G`, PgUp/PgDn), `Enter`, `Space`, `Esc`, `Tab`, `1`–`9`, `Shift+↑↓`, `Ctrl+C` va `?` `s` `q` oʻzgarmaydi: yordam, sozlamalar va chiqish doim joyida; oynalar ichidagi tugmalar (agent, navbat, statuslar, sozlamalar) ham oʻz holicha. Amalga yangi tugma berilgach, eskisi hech narsa qilmaydi. Yordam, holat qatori va boʻsh panel maslahatlari sizning tugmalaringizni koʻrsatadi. Tugmalar barcha loyihalar uchun umumiy va `~/.config/bdv/config.json` da, faqat standartdan farqlari bilan saqlanadi:
+
+```json
+{ "keys": { "copy_command": "K", "toggle_closed": "x" } }
+```
+
+Nomaʼlum amal, band yoki ruxsat etilmagan tugma oʻtkazib yuboriladi va bdv ishga tushganda ularni holat qatorida aytadi.
 
 Sichqoncha gʻildiragi kursor ostidagi panelni aylantiradi (daraxt ustida tanlovni suradi); bosishlar eʼtiborga olinmaydi.
 

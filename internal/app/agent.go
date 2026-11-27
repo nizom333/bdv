@@ -171,6 +171,24 @@ func (a agentState) cmd() string {
 	return agent.Config{Command: a.tpl}.Expand(a.issue, a.short, a.title)
 }
 
+// isSpec — задача — спека: эпик, но не шаблон-эпик (формула). Для неё — шаблон спеки.
+func isSpec(iss *bd.Issue) bool { return iss.IssueType == "epic" && !bd.IsTemplate(*iss) }
+
+// agentCommand — команда агенту для задачи iss по шаблону настроек агента (для эпика —
+// шаблону спеки), как её собрало бы окно агента; без claude — шаблоны по умолчанию.
+func (m Model) agentCommand(iss *bd.Issue) string {
+	var cfg agent.Config
+	if m.o.Agents != nil {
+		cfg = m.o.Agents.Config()
+	}
+	tpl := cfg.Template()
+	if isSpec(iss) {
+		tpl = cfg.SpecTemplate()
+	}
+	return agent.Config{Command: tpl}.Expand(card.CleanLine(iss.ID),
+		card.CleanLine(strings.TrimPrefix(iss.ID, m.prefix)), card.CleanLine(iss.Title))
+}
+
 // accName — имя аккаунта на экране.
 func (m Model) accName(a agent.Account) string {
 	if a.Name == "" && a.Main {
@@ -244,8 +262,7 @@ func (m *Model) initAgent() {
 		accs:   m.o.Agents.Accounts(),
 	}
 	m.ag.newDir = cfg.LastAccount
-	if iss.IssueType == "epic" && !bd.IsTemplate(*iss) {
-		// Эпик — спека; шаблон-эпик (формула) — нет.
+	if isSpec(iss) {
 		m.ag.epic, m.ag.tpl = true, cfg.SpecTemplate()
 	}
 	if err := m.o.Agents.ConfigErr(); err != nil {

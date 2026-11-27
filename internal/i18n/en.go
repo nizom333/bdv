@@ -20,34 +20,54 @@ var en = &Catalog{
 	ExitStatusFmt:    "exit status %d",
 
 	TasksFmt:     "Tasks (%d)",
-	EmptyTree:    "No open tasks — press c to show closed",
+	EmptyTree:    "No open tasks — press {k:c} to show closed",
 	NoIssues:     "No tasks",
 	NoMatchesFmt: "Nothing found: %s",
-	NoReady:      "No ready tasks — press R to show all",
+	NoReady:      "No ready tasks — press {k:R} to show all",
 	WaitingFmt:   "%d waiting",
 	NotFoundFmt:  "task %s not found",
 
-	UpdatedFmt:       "updated %s",
-	RefreshFailedFmt: "update failed: %s",
-	FilterFmt:        "filter: %s",
-	ClosedToggle:     "closed",
-	HidingFmt:        "hiding %s",
-	NoShownStatuses:  "No tasks in the shown statuses — press f to pick statuses",
-	StatusTitle:      "Statuses",
-	StatusKeys:       "Space show/hide · a all · Esc close",
-	EventsToggle:     "events",
-	NoGroupsToggle:   "no groups",
-	ReadyToggle:      "ready",
-	CopiedFmt:        "copied ID: %s",
+	UpdatedFmt:        "updated %s",
+	RefreshFailedFmt:  "update failed: %s",
+	FilterFmt:         "filter: %s",
+	ClosedToggle:      "closed",
+	HidingFmt:         "hiding %s",
+	NoShownStatuses:   "No tasks in the shown statuses — press {k:f} to pick statuses",
+	StatusTitle:       "Statuses",
+	StatusKeys:        "Space show/hide · a all · Esc close",
+	EventsToggle:      "events",
+	NoGroupsToggle:    "no groups",
+	ReadyToggle:       "ready",
+	CopiedFmt:         "copied ID: %s",
+	KeysSkippedFmt:    "⚠ keys in config.json skipped (taken or not allowed): %s",
+	KeysTitle:         "bdv keys — for all projects",
+	KeysHint:          "j k move · Enter change · u default · Tab bd settings · Esc back",
+	KeysCapture:       "press the new key · Esc cancel",
+	KeysWhere:         "saved in ~/.config/bdv/config.json (keys) · navigation, Enter, Esc, Tab, 1–9, ? s q stay",
+	KeyTakenFmt:       "%s is taken: %s",
+	KeyReservedFmt:    "%s can't be changed or used here",
+	KeyDefaultFmt:     "default %s",
+	KeysSaveFailedFmt: "⚠ keys not saved: %s",
+	KeyLabels: map[string]string{
+		"copy_id": "copy ID", "copy_title": "copy title", "copy_desc": "copy description",
+		"copy_card": "copy card (markdown)", "copy_command": "copy agent command",
+		"toggle_closed": "closed tasks", "statuses": "status filter", "toggle_events": "events",
+		"toggle_groups": "priority groups", "ready_only": "ready only",
+		"tab_prev": "previous tab", "tab_next": "next tab", "search": "search", "refresh": "refresh",
+		"comment": "comment", "agent": "agent window", "agent_new": "new agent session",
+		"open_session": "open session", "mark": "mark task", "group_add": "add to group",
+		"group_remove": "remove from group", "mouse": "mouse capture", "hide_card": "hide card",
+	},
+	CopiedCommandFmt: "copied: %s — paste it into a Claude Code session",
 	CopiedTitle:      "copied title",
 	CopiedDesc:       "copied description",
 	CopiedCard:       "copied card",
 	NothingToCopy:    "nothing to copy",
 	CopyFailedFmt:    "copy failed: %s",
 	MouseOffToggle:   "mouse off",
-	SearchHint:       "/ search",
+	SearchHint:       "{k:/} search",
 	HelpHint:         "? help",
-	CommentHint:      "m comment",
+	CommentHint:      "{k:m} comment",
 
 	TabTasks:           "Tasks",
 	TabSpecs:           "Specs",
@@ -60,17 +80,17 @@ var en = &Catalog{
 	TemplatesFmt:       "Templates (%d) — blueprints for sets of tasks",
 	TabLoading:         "Loading…",
 	NoSpecs:            "No specs",
-	NoOpenSpecs:        "No open specs — press c to show closed",
+	NoOpenSpecs:        "No open specs — press {k:c} to show closed",
 	NoDecisions:        "No decisions",
-	NoOpenDecisions:    "No open decisions — press c to show closed",
+	NoOpenDecisions:    "No open decisions — press {k:c} to show closed",
 	NoMemories:         "No memories",
 	NoTemplates:        "No templates",
 	MemoryFailedFmt:    "memories not loaded: %s",
 	TemplatesFailedFmt: "templates not loaded: %s",
 	KindFormula:        "formula",
 	KindTemplate:       "template",
-	TabsHint:           "[ ] tabs",
-	ReloadHint:         "r reload",
+	TabsHint:           "{k:[} {k:]} tabs",
+	ReloadHint:         "{k:r} reload",
 
 	CommentTitleFmt:   "Comment on %s:",
 	CommentKeys:       "Ctrl+S send · Esc cancel",
@@ -79,7 +99,7 @@ var en = &Catalog{
 	CommentFailedFmt:  "comment not added: %s",
 	CommentTimeoutFmt: "%s; may have been saved — check comments before resending",
 
-	AgentHint:            "a agent",
+	AgentHint:            "{k:a} agent",
 	AgentTitle:           "Claude Code",
 	AgentCommandSection:  "Command",
 	AgentSessionsSection: "Sessions",
@@ -193,7 +213,7 @@ var en = &Catalog{
 	SettingsLoading:       "loading settings…",
 	SettingsLoadFailedFmt: "settings not loaded: %s",
 	SettingsLoadHint:      "r — retry · Esc — back",
-	SettingsKeys:          "j k move · Enter change · u reset · Esc back",
+	SettingsKeys:          "j k move · Enter change · u reset · Tab bdv keys · Esc back",
 	SettingsSaving:        "saving…",
 	SettingsSections:      []string{"IDs", "Statuses & types", "Creating issues", "Storage (advanced)"},
 	SettingDefault:        "(default)",
@@ -290,16 +310,16 @@ var en = &Catalog{
 			{"1–9", "follow link"},
 		}},
 		{"Search", []HelpKey{
-			{"/", "open, filters as you type"},
+			{"{k:/}", "open, filters as you type"},
 			{"Enter / Esc", "pin / clear"},
 		}},
 		{"Comment", []HelpKey{
-			{"m", "write a comment"},
+			{"{k:m}", "write a comment"},
 			{"Ctrl+S", "send"},
 			{"Esc", "close, keep draft"},
 		}},
-		{"Agent window · a, A", []HelpKey{
-			{"a / A", "open / new session now"},
+		{"Agent window · {k:a}, {k:A}", []HelpKey{
+			{"{k:a} / {k:A}", "open / new session now"},
 			{"Enter", "send to the session"},
 			{"e", "edit the command"},
 			{"c", "copy the command"},
@@ -309,7 +329,7 @@ var en = &Catalog{
 			{"s / r", "settings / refresh"},
 			{"Esc", "close"},
 		}},
-		{"Queue · a on a group", []HelpKey{
+		{"Queue · {k:a} on a group", []HelpKey{
 			{"Enter", "start"},
 			{"Space", "pause / resume"},
 			{"x / o", "stop (y) / session"},
@@ -323,25 +343,27 @@ var en = &Catalog{
 	HelpRight: []HelpSection{
 		{"Global", []HelpKey{
 			{"Tab", "focus"},
-			{"[ / ]", "tabs"},
-			{"r", "refresh"},
-			{"c / e", "closed / events"},
-			{"s", "bd settings"},
-			{"p", "priority groups"},
-			{"R", "ready: not blocked"},
+			{"{k:[} / {k:]}", "tabs"},
+			{"{k:r}", "refresh"},
+			{"{k:c} / {k:e}", "closed / events"},
+			{"{k:f}", "statuses"},
+			{"s", "settings: bd, keys"},
+			{"{k:p}", "priority groups"},
+			{"{k:R}", "ready: not blocked"},
 			{"?", "help"},
 			{"q / Ctrl+C", "quit"},
 		}},
 		{"Copy", []HelpKey{
-			{"y", "copy ID"},
-			{"Y", "copy title"},
-			{"D", "copy description"},
-			{"M", "copy card (markdown)"},
+			{"{k:y}", "copy ID"},
+			{"{k:Y}", "copy title"},
+			{"{k:D}", "copy description"},
+			{"{k:M}", "copy card (markdown)"},
+			{"{k:C}", "agent command"},
 		}},
 		{"Task groups", []HelpKey{
-			{"v", "mark a task"},
+			{"{k:v}", "mark a task"},
 			{"Shift+↑↓", "mark a range"},
-			{"t / T", "add to / remove from"},
+			{"{k:t} / {k:T}", "add to / remove from"},
 			{"Tab", "complete the name"},
 			{"Esc", "clear marks"},
 		}},
@@ -349,15 +371,15 @@ var en = &Catalog{
 			{"o / Enter", "open here or copy"},
 			{"c", "copy claude --resume"},
 			{"x, y", "stop the session"},
-			{"r", "reload"},
+			{"{k:r}", "reload"},
 			{"1–9", "go to its task"},
 		}},
 		{"Mouse", []HelpKey{
 			{"wheel", "cursor / scroll"},
-			{"S", "capture on / off"},
+			{"{k:S}", "capture on / off"},
 		}},
 		{"Narrow mode", []HelpKey{
-			{"z / Enter", "hide / open card"},
+			{"{k:z} / Enter", "hide / open card"},
 			{"Esc", "back to tree"},
 		}},
 	},
@@ -419,14 +441,14 @@ The skill tells an agent when to call bdv list and bdv group; flags come from --
 	GroupUnknownIDFmt:         "no issue %s",
 	GroupAmbiguousIDFmt:       "%s matches several issues: %s",
 	GroupUnknownCmdFmt:        "unknown command %s",
-	GroupPickTask:             "select a task: t adds it to a group, v marks several",
+	GroupPickTask:             "select a task: {k:t} adds it to a group, {k:v} marks several",
 	GroupNoGroups:             "the task is in no group",
 	GroupAddPrompt:            "Add %d to group ▸",
 	GroupRemovePrompt:         "Remove %d from group ▸",
 	GroupKind:                 "group",
-	GroupCardHint:             "a — run as a queue · in Tasks: v — mark · t — add to group · T — remove",
+	GroupCardHint:             "{k:a} — run as a queue · in Tasks: {k:v} — mark · {k:t} — add to group · {k:T} — remove",
 	MarkedFmt:                 "%d marked",
-	MarkHint:                  "t add to group · T remove · Esc clear",
+	MarkHint:                  "{k:t} add to group · {k:T} remove · Esc clear",
 	QueueAccountLabel:         "Account",
 	QueueCommandLabel:         "Command",
 	QueueCurrentLabel:         "Now",
@@ -462,24 +484,24 @@ The skill tells an agent when to call bdv list and bdv group; flags come from --
 	HelpKeys: `
 Tree:        ↑↓/j k move · →/l expand · ←/h collapse or go to parent · Enter/Space expand or collapse · g/G top or bottom
 Card:        ↑↓/j k scroll · PgUp/PgDn page · 1-9 follow link (in any focus)
-Search:      / open · typing filters at once · Enter pin · Esc clear
-Comment:     m write · Ctrl+S send · Esc close, draft kept
-Global:      Tab focus · r refresh · c closed · f statuses · e events · p priority groups · R ready only (no open blockers) · ? help · q/Ctrl+C quit
+Search:      {k:/} open · typing filters at once · Enter pin · Esc clear
+Comment:     {k:m} write · Ctrl+S send · Esc close, draft kept
+Global:      Tab focus · {k:r} refresh · {k:c} closed · {k:f} statuses · {k:e} events · {k:p} priority groups · {k:R} ready only (no open blockers) · ? help · q/Ctrl+C quit
              filters and the tab are remembered per project
-Tabs:        [ ] switch Tasks · Specs · Decisions · Memory · Templates · Sessions · r in Memory, Templates and Sessions reloads the tab
+Tabs:        {k:[} {k:]} switch Tasks · Specs · Decisions · Memory · Templates · Sessions · {k:r} in Memory, Templates and Sessions reloads the tab
              Decisions — issues of type decision: why it was done this way · Templates — blueprints bd turns into sets of tasks
              Memory — notes bd keeps for agents (bd remember) · empty Decisions, Templates and Memory are hidden
-             c, f and / work in Specs and Decisions; R, p and e only in Tasks; 1-9 in a spec card open the ticket in Tasks
-Agent:       a Claude Code sessions: Enter send · c copy · n new · ←→ account · o open · e command · s settings · A new session at once
-Groups:      v mark · Shift+↑↓ mark a range · t add to group · T remove · Esc clear · groups are in Specs
+             {k:c}, {k:f} and {k:/} work in Specs and Decisions; {k:R}, {k:p} and {k:e} only in Tasks; 1-9 in a spec card open the ticket in Tasks
+Agent:       {k:a} Claude Code sessions: Enter send · c copy · n new · ←→ account · o open · e command · s settings · {k:A} new session at once
+Groups:      {k:v} mark · Shift+↑↓ mark a range · {k:t} add to group · {k:T} remove · Esc clear · groups are in Specs
              bdv group --help — groups from the command line (for agents: --json)
-Queue:       a on a group (or "Queue of tickets" for an epic) · Enter start · Space pause · x then y stop · o session
+Queue:       {k:a} on a group (or "Queue of tickets" for an epic) · Enter start · Space pause · x then y stop · o session
 Sessions:    o open here or copy the command · c copy claude --resume · x stop (y confirms) · 1-9 the task
-Copy:        y copy ID · Y title · D description · M card as markdown
-Mouse:       wheel moves cursor or scrolls · S mouse capture on/off
+Copy:        {k:y} copy ID · {k:Y} title · {k:D} description · {k:M} card as markdown · {k:C} command for the agent
+Mouse:       wheel moves cursor or scrolls · {k:S} mouse capture on/off
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)
-Card hidden: z hide or show the card (also below 80 columns) · Enter open card · Esc back to tree
-Settings:    s open bd settings · j k move · Enter change · u reset to default · y confirm · Esc back
+Card hidden: {k:z} hide or show the card (also below 80 columns) · Enter open card · Esc back to tree
+Settings:    s open settings (Tab: bd / bdv keys) · j k move · Enter change · u reset to default · y confirm · Esc back
 No database: i offers bd init in the current directory, c switches IDs (hash or sequential 1, 2, 3), y runs it
 `,
 	ErrDBValue:        "--db needs a value",

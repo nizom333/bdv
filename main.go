@@ -24,6 +24,7 @@ import (
 	"github.com/nizom333/bdv/internal/app"
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/i18n"
+	"github.com/nizom333/bdv/internal/keymap"
 	"github.com/nizom333/bdv/internal/view"
 )
 
@@ -309,7 +310,9 @@ func run(args []string, getenv func(string) string, lookPath func(string) (strin
 	}
 	c.Lang = lang
 	if c.Help {
-		fmt.Fprint(stdout, t.Usage+"\n"+t.HelpKeys)
+		// Клавиши в справке — текущие: свои из раздела keys config.json, иначе умолчания.
+		km, _ := keymap.New(userKeys(getenv))
+		fmt.Fprint(stdout, t.Usage+"\n"+km.Render(t.HelpKeys))
 		return 0
 	}
 	if c.Version {
@@ -367,6 +370,20 @@ func appOptions(c config, src app.Source, style string) app.Options {
 	}
 }
 
+// userKeys — свои клавиши из раздела keys ~/.config/bdv/config.json; ошибка чтения —
+// умолчания (о битом файле скажет окно агента).
+func userKeys(getenv func(string) string) map[string]string {
+	home := getenv("HOME")
+	if home == "" {
+		home = getenv("USERPROFILE") // Windows
+	}
+	if home == "" && getenv("XDG_CONFIG_HOME") == "" {
+		return nil
+	}
+	over, _ := keymap.Load(agent.ConfigPath(getenv, home))
+	return over
+}
+
 // withView подключает к модели вид проекта (internal/view): файл рядом с записями
 // отправок, свой у каждого проекта. Заодно убирает файлы вида проектов, которых больше
 // нет на диске. Без папки проекта вид не хранится.
@@ -408,6 +425,9 @@ func startTUI(c config) error {
 			o.Home = home
 		}
 		withView(&o, os.Getenv, home)
+		path := agent.ConfigPath(os.Getenv, home)
+		o.Keys, _ = keymap.Load(path)
+		o.SaveKeys = func(over map[string]string) error { return keymap.Save(path, over) }
 	}
 	m := app.New(o)
 	// 30 кадров в секунду, а не 60 по умолчанию: в простое вдвое меньше пробуждений

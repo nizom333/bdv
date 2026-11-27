@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/tree"
 )
@@ -71,6 +72,14 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return cmd
 		}
 	}
+	// Свои клавиши (keymap.go): нажатая клавиша действия — в клавишу по умолчанию, её
+	// понимают проверки ниже; у прежней клавиши переназначенного действия дела нет.
+	// Вкладка «Сессии» выше берёт свои o, c, x и Enter как есть.
+	if dk, ok := m.keys.Resolve(k); ok {
+		k = dk
+	} else {
+		return nil
+	}
 	if cmd, ok := m.markKey(k); ok {
 		// v и Shift+↑↓ — отметка задач во вкладках из леса (groups.go).
 		return cmd
@@ -104,7 +113,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		m.forgetDetailErrors()
 		// Заодно Память и Шаблоны: появившиеся записи открывают их вкладки.
 		return tea.Batch(m.reload(), m.ensureDetail(), m.ensureSessionLive(m.selected), m.loadMemoryAndTemplates())
-	case "y", "Y", "D", "M":
+	case "y", "Y", "D", "M", "C":
 		return m.copySelected(rune(k[0]))
 	case "S":
 		return m.toggleMouse()
@@ -196,12 +205,13 @@ func (m *Model) splitRunes(msg tea.KeyMsg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// Что копируют клавиши y, Y, D и M.
+// Что копируют клавиши y, Y, D, M и C.
 const (
-	copyID    = 'y'
-	copyTitle = 'Y'
-	copyDesc  = 'D'
-	copyCard  = 'M'
+	copyID      = 'y'
+	copyTitle   = 'Y'
+	copyDesc    = 'D'
+	copyCard    = 'M'
+	copyCommand = 'C' // команда агенту, как её отправило бы окно агента (a)
 )
 
 // copySelected копирует из выбранной задачи то, что задаёт what (copyID…copyCard),
@@ -223,6 +233,13 @@ func (m *Model) copySelected(what rune) tea.Cmd {
 			text, done = card.Clean(iss.Description), m.t.CopiedDesc
 		case copyCard:
 			text, done = card.Markdown(iss), m.t.CopiedCard
+		case copyCommand:
+			text = m.agentCommand(iss)
+			if agent.CheckText(text) != nil {
+				// Управляющие символы из шаблона в буфер не идут: их вставили бы в терминал.
+				text = ""
+			}
+			done = m.t.CopiedCommand(card.CleanLine(text))
 		}
 	}
 	switch {

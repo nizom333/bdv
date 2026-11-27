@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -20,6 +21,7 @@ import (
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/clip"
 	"github.com/nizom333/bdv/internal/i18n"
+	"github.com/nizom333/bdv/internal/keymap"
 	"github.com/nizom333/bdv/internal/queue"
 	"github.com/nizom333/bdv/internal/tree"
 	"github.com/nizom333/bdv/internal/view"
@@ -91,6 +93,10 @@ type Options struct {
 	View *view.State
 	// SaveView получает вид при каждом его изменении; nil — вид не сохраняется.
 	SaveView func(view.State) error
+	// Keys — свои клавиши действий (раздел "keys" config.json, keymap.Load); nil — умолчания.
+	Keys map[string]string
+	// SaveKeys записывает свои клавиши со страницы «Клавиши» настроек; nil — не сохраняются.
+	SaveKeys func(map[string]string) error
 }
 
 // Сообщения модели.
@@ -149,7 +155,9 @@ type rendered struct {
 // Model — состояние приложения.
 type Model struct {
 	o Options
-	t *i18n.Catalog // тексты интерфейса языка o.Lang
+	t *i18n.Catalog // тексты интерфейса языка o.Lang с текущими клавишами (keys.Render)
+	// keys — клавиши действий главного экрана (keymap.go).
+	keys keymap.Map
 
 	// Корневой контекст всех вызовов bd; отменяется при выходе, чтобы идущие
 	// процессы bd убивались, а не оставались сиротами.
@@ -351,6 +359,12 @@ func New(o Options) Model {
 		drafts:          map[string]string{},
 		forceComments:   map[string]bool{},
 		marked:          map[string]bool{},
+	}
+	var bad []string
+	m.keys, bad = keymap.New(o.Keys)
+	m.t = m.t.With(m.keys.Render)
+	if len(bad) > 0 {
+		m.status = m.t.KeysSkipped(strings.Join(bad, ", "))
 	}
 	if o.View != nil {
 		m.applyView(*o.View)

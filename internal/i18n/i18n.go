@@ -4,6 +4,7 @@ package i18n
 
 import (
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -101,15 +102,27 @@ type Catalog struct {
 	NoGroupsToggle   string // группировка по приоритету выключена
 	ReadyToggle      string // фильтр «готовые к работе» (R)
 	CopiedFmt        string // y: скопирован ID
-	CopiedTitle      string // Y: скопирован заголовок
-	CopiedDesc       string // D: скопировано описание
-	CopiedCard       string // M: скопирована карточка markdown
-	NothingToCopy    string // копировать нечего: пустое поле или заголовок группы
-	CopyFailedFmt    string
-	MouseOffToggle   string // перехват мыши выключен (S)
-	SearchHint       string // подсказка клавиши поиска справа
-	HelpHint         string // подсказка клавиши справки справа
-	CommentHint      string // подсказка клавиши комментария справа
+	CopiedCommandFmt string // команда агенту скопирована (C)
+	KeysSkippedFmt   string // записи раздела keys config.json, которые bdv пропустил
+	// Страница «Клавиши bdv» экрана настроек (keyspage.go).
+	KeysTitle         string
+	KeysHint          string            // клавиши страницы
+	KeysCapture       string            // ждём новую клавишу
+	KeysWhere         string            // где хранятся свои клавиши
+	KeyTakenFmt       string            // клавиша %s занята действием %s
+	KeyReservedFmt    string            // клавишу %s нельзя отдать действию
+	KeyDefaultFmt     string            // пометка изменённой: умолчание %s
+	KeysSaveFailedFmt string            // config.json не записан
+	KeyLabels         map[string]string // keymap.Action → название действия
+	CopiedTitle       string            // Y: скопирован заголовок
+	CopiedDesc        string            // D: скопировано описание
+	CopiedCard        string            // M: скопирована карточка markdown
+	NothingToCopy     string            // копировать нечего: пустое поле или заголовок группы
+	CopyFailedFmt     string
+	MouseOffToggle    string // перехват мыши выключен (S)
+	SearchHint        string // подсказка клавиши поиска справа
+	HelpHint          string // подсказка клавиши справки справа
+	CommentHint       string // подсказка клавиши комментария справа
 
 	// Вкладки (v1.4): строка вкладок, заголовки левой панели, пустые панели и ошибки.
 	TabTasks           string
@@ -431,6 +444,24 @@ func (c *Catalog) NoMatches(q string) string { return fmt.Sprintf(c.NoMatchesFmt
 
 // NotFound — задачи id нет в списке.
 func (c *Catalog) NotFound(id string) string { return fmt.Sprintf(c.NotFoundFmt, id) }
+
+// CopiedCommand — тост после C: команда агенту в буфере.
+func (c *Catalog) CopiedCommand(cmd string) string { return fmt.Sprintf(c.CopiedCommandFmt, cmd) }
+
+// KeysSkipped — какие свои клавиши из config.json пропущены.
+func (c *Catalog) KeysSkipped(list string) string { return fmt.Sprintf(c.KeysSkippedFmt, list) }
+
+// KeyTaken — отказ: клавиша key уже у действия by.
+func (c *Catalog) KeyTaken(key, by string) string { return fmt.Sprintf(c.KeyTakenFmt, key, by) }
+
+// KeyReserved — отказ: клавиша key не отдаётся действию.
+func (c *Catalog) KeyReserved(key string) string { return fmt.Sprintf(c.KeyReservedFmt, key) }
+
+// KeyDefault — пометка изменённой клавиши: какая была по умолчанию.
+func (c *Catalog) KeyDefault(key string) string { return fmt.Sprintf(c.KeyDefaultFmt, key) }
+
+// KeysSaveFailed — свои клавиши не записались в config.json.
+func (c *Catalog) KeysSaveFailed(msg string) string { return fmt.Sprintf(c.KeysSaveFailedFmt, msg) }
 
 // Updated — время t последнего успешного обновления.
 func (c *Catalog) Updated(t string) string { return fmt.Sprintf(c.UpdatedFmt, t) }
@@ -775,3 +806,53 @@ func (c *Catalog) QueuePauseSessionEnded(name, id string) string {
 
 // QueueStopped — текст очереди QueueStoppedFmt.
 func (c *Catalog) QueueStopped(target string) string { return fmt.Sprintf(c.QueueStoppedFmt, target) }
+
+// With — копия каталога, где f применена ко всем строкам, в том числе в картах, срезах
+// и вложенных структурах (разделы справки): так bdv подставляет в тексты текущие клавиши
+// (метки {k:…}, internal/keymap). Исходный каталог общий для всех моделей и не меняется.
+func (c *Catalog) With(f func(string) string) *Catalog {
+	out := *c // неэкспортируемые поля копируются как есть
+	setStrings(reflect.ValueOf(&out).Elem(), f)
+	return &out
+}
+
+// setStrings применяет f к строкам экспортируемых полей структуры v (адресуемой).
+func setStrings(v reflect.Value, f func(string) string) {
+	for i := range v.NumField() {
+		if fv := v.Field(i); fv.CanSet() {
+			fv.Set(mapStrings(fv, f))
+		}
+	}
+}
+
+// mapStrings — копия v, где f применена ко всем строкам.
+func mapStrings(v reflect.Value, f func(string) string) reflect.Value {
+	switch v.Kind() {
+	case reflect.String:
+		return reflect.ValueOf(f(v.String())).Convert(v.Type())
+	case reflect.Struct:
+		out := reflect.New(v.Type()).Elem()
+		out.Set(v)
+		setStrings(out, f)
+		return out
+	case reflect.Slice:
+		if v.IsNil() {
+			return v
+		}
+		out := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		for i := range v.Len() {
+			out.Index(i).Set(mapStrings(v.Index(i), f))
+		}
+		return out
+	case reflect.Map:
+		if v.IsNil() {
+			return v
+		}
+		out := reflect.MakeMapWithSize(v.Type(), v.Len())
+		for it := v.MapRange(); it.Next(); {
+			out.SetMapIndex(it.Key(), mapStrings(it.Value(), f))
+		}
+		return out
+	}
+	return v
+}

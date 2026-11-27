@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -271,8 +272,33 @@ func TestTexts(t *testing.T) {
 		{ru.ReadFailed(3), "не удалось прочитать 3 настройки · r — повторить"},
 		{ru.ReadFailed(5), "не удалось прочитать 5 настроек · r — повторить"},
 	} {
-		if c.got != c.want {
-			t.Errorf("got %q, want %q", c.got, c.want)
+		// Метки клавиш {k:c} — с клавишами по умолчанию, как их видит человек.
+		if got := keyLabel.ReplaceAllString(c.got, "$1"); got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
 		}
+	}
+}
+
+// keyLabel — метка клавиши действия в тексте каталога (internal/keymap.Render).
+var keyLabel = regexp.MustCompile(`\{k:([^{}]+)\}`)
+
+// With — копия каталога, где f применена ко всем строкам и значениям карт; исходный
+// каталог не меняется.
+func TestCatalogWith(t *testing.T) {
+	en := For(EN)
+	up := en.With(func(s string) string { return "<" + s + ">" })
+	if up.SearchHint != "<"+en.SearchHint+">" || up.HelpKeys != "<"+en.HelpKeys+">" {
+		t.Fatalf("строки: %q", up.SearchHint)
+	}
+	for k, v := range en.SettingLabels {
+		if up.SettingLabels[k] != "<"+v+">" {
+			t.Fatalf("карта %s: %q", k, up.SettingLabels[k])
+		}
+	}
+	if k := up.HelpRight[0].Keys[0]; k.Key != "<"+en.HelpRight[0].Keys[0].Key+">" {
+		t.Fatalf("раздел справки: %q", k.Key)
+	}
+	if For(EN).SearchHint != en.SearchHint || strings.HasPrefix(en.SearchHint, "<") {
+		t.Fatal("исходный каталог изменился")
 	}
 }

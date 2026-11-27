@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 The top line shows the project name and a status summary, the line under it the tabs. Below them, the task tree built from parent-child links is on the left and the full card of the selected task is on the right; a status line is at the bottom. Data refreshes on its own every 10 seconds, so you can keep bdv open while an agent creates, updates and closes tasks.
 
-bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) and the queue do not touch bd: they type into your Claude Code sessions, start `claude --bg`, and write only `~/.config/bdv/config.json` and their own records of where tasks were sent and how the queue is going, one file per project in `~/.local/state/bdv/projects/`. The project view lives there too (`<dir>-<hash>.view.json`, see "Filters and view"). `bdv skill install` writes only `skills/bdv/SKILL.md` into your Claude Code folders, and only when you run it.
+bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) and the queue do not touch bd: they type into your Claude Code sessions, start `claude --bg`, and write only `~/.config/bdv/config.json` (your own keys live there too) and their own records of where tasks were sent and how the queue is going, one file per project in `~/.local/state/bdv/projects/`. The project view lives there too (`<dir>-<hash>.view.json`, see "Filters and view"). `bdv skill install` writes only `skills/bdv/SKILL.md` into your Claude Code folders, and only when you run it.
 
 ## Features
 
@@ -269,15 +269,27 @@ The view is remembered per project: hidden statuses, `c`, `e`, `p`, `R` and the 
 | Queue | `a` on a group (in Specs) or **Queue of tickets** in an epic's agent window · `Enter` start · `←` `→` account · `e` command · `Space` pause or resume · `o` session · `x` then `y` stop · `Esc` close |
 | Groups | `v` mark a task · `Shift+↑↓` mark a range · `t` add to a group · `T` remove from a group · `Tab` complete the name · `Esc` clear the marks |
 | Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Templates: reload the tab) · `c` closed · `f` statuses · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
-| Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Esc` back to the tree |
-| Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) |
+| Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Tab` bdv keys · `Esc` back to the tree |
+| Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) · `C` the agent command (`/implement <id>`, `/implement-spec <id>` for an epic) |
 | Mouse | wheel moves the cursor or scrolls · `S` turns mouse capture off and on |
 | Card hidden, narrow mode | `z` hide or show the card (the tree takes the whole screen; below 80 columns it is always so) · `Enter` open card · `Esc` back to tree |
 | No database | `i` offer `bd init` · `c` switch IDs: hash or sequential · `y` run it · `r` retry · `q` quit |
 
 The keys work in the Russian layout too: outside text fields bdv reads a Cyrillic letter as the key in the same place (`ь` is `m`, `ф` is `a`), and `,` and `.` (the `?` and `/` keys there) open help and search.
 
-`?` shows the same list inside bdv, and `bdv --help` prints it.
+`?` shows the same list inside bdv, and `bdv --help` prints it — both with your own keys.
+
+`C` copies the command the agent window would send for the selected task, using the agent's templates (`/implement <id>`, `/implement-spec <id>` for an epic; the templates are set with `s` in the agent window), so you can paste it into any Claude Code session.
+
+### Your own keys
+
+`Tab` in the settings screen (`s`) opens **bdv keys**: the actions of the main screen — copying, the `c` `f` `e` `p` `R` filters, tabs, search, refresh, comment, agent, groups, mouse and the card. `Enter` on a line waits for the new key and saves it at once; `u` puts the default back. A key that is taken is refused with the action that holds it (`c is taken: closed tasks`). Navigation (arrows, `j k h l g G`, PgUp/PgDn), `Enter`, `Space`, `Esc`, `Tab`, `1`–`9`, `Shift+↑↓`, `Ctrl+C` and `?` `s` `q` never change, so help, settings and quit are always where they were; keys inside windows (agent, queue, statuses, settings) stay as they are too. Once an action has a new key, its old key does nothing. Help, the status-line hints and empty-panel hints show your keys. The keys are the same for all projects and live in `~/.config/bdv/config.json`, only the differences from the defaults:
+
+```json
+{ "keys": { "copy_command": "K", "toggle_closed": "x" } }
+```
+
+An unknown action, or a key that is taken or not allowed, is skipped and named in the status line at startup.
 
 The mouse wheel scrolls the pane under the cursor (over the tree it moves the selection); clicks are ignored.
 
