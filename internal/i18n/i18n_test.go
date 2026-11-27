@@ -228,8 +228,8 @@ func TestTexts(t *testing.T) {
 		// bd init в проекте без базы.
 		{en.NoDB, "No beads database in this project."},
 		{ru.NoDB, "В этом проекте нет базы beads."},
-		{en.InitHint, "i — initialize (bd init) · r — retry · q — quit"},
-		{ru.InitHint, "i — инициализировать (bd init) · r — повторить · q — выход"},
+		{en.InitHint, "i — bd init · s — bdv keys · r — retry · q — quit"},
+		{ru.InitHint, "i — bd init · s — клавиши bdv · r — повторить · q — выход"},
 		{en.InitConfirm("/w/p"), "Initialize beads in /w/p?"},
 		{ru.InitConfirm("/w/p"), "Инициализировать beads в /w/p?"},
 		{en.InitPrefix("p"), "prefix: p"},

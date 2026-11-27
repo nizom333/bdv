@@ -115,6 +115,11 @@ func (m *Model) startKey(k string) tea.Cmd {
 		if m.noDB && m.o.InitAllowed && !m.inFlight {
 			m.initConfirm = true
 		}
+	case "s":
+		// Настроек bd без базы нет, а свои клавиши bdv — есть: сразу их страница.
+		if m.noDB {
+			m.set = settingsState{open: true, seq: m.set.seq, keys: keysPage{on: true, only: true}}
+		}
 	case "?":
 		// Справка — там раздел про i; на экранах загрузки и ошибки её по-прежнему нет.
 		if m.noDB {

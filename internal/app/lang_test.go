@@ -77,7 +77,7 @@ func TestNoCyrillicInEnglishUI(t *testing.T) {
 	h = latinHarness(t, initAllowed)
 	h.fake.Fail("list", noDBStderr, 1)
 	h.start()
-	h.wantView("No beads database in this project.", "i — initialize (bd init)")
+	h.wantView("No beads database in this project.", "i — bd init")
 	h.noCyrillic("без базы")
 	h.keys("i")
 	h.wantView("Initialize beads in /w/proj?", "prefix: proj", "IDs: hash (bd default)",

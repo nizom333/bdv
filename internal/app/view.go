@@ -62,6 +62,10 @@ func (m Model) View() string {
 		return ansi.Truncate(m.t.TooSmall, m.width, "")
 	}
 	if m.forest == nil {
+		if m.set.open && m.set.keys.on {
+			// Страница клавиш с экрана без базы (init.go).
+			return m.keysPageView()
+		}
 		if m.help {
 			// Справка с экрана без базы (init.go).
 			return m.helpView()
@@ -619,8 +623,9 @@ func (m Model) helpMark() string {
 }
 
 // agentHelpSection, sessionsHelpSection — номера разделов окна агента и вкладки
-// «Сессии» в справке: раздел с клавишей «a / A» и с клавишей «x, y».
-func agentHelpSection(t *i18n.Catalog) int    { return helpSectionWith(t.HelpLeft, "a / A") }
+// «Сессии» в справке: раздел с клавишей «← / →» и с клавишей «x, y». Ищутся по
+// неменяемым клавишам: клавиши действий в справке — свои (keymap).
+func agentHelpSection(t *i18n.Catalog) int    { return helpSectionWith(t.HelpLeft, "← / →") }
 func sessionsHelpSection(t *i18n.Catalog) int { return helpSectionWith(t.HelpRight, "x, y") }
 
 // queueHelpSection — раздел окна очереди: с клавишей «Space».

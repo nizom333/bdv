@@ -107,12 +107,15 @@ type Catalog struct {
 	// Страница «Клавиши bdv» экрана настроек (keyspage.go).
 	KeysTitle         string
 	KeysHint          string            // клавиши страницы
+	KeysHintNoDB      string            // клавиши страницы без базы: без Tab
 	KeysCapture       string            // ждём новую клавишу
 	KeysWhere         string            // где хранятся свои клавиши
 	KeyTakenFmt       string            // клавиша %s занята действием %s
 	KeyReservedFmt    string            // клавишу %s нельзя отдать действию
 	KeyDefaultFmt     string            // пометка изменённой: умолчание %s
 	KeysSaveFailedFmt string            // config.json не записан
+	KeysBrokenFmt     string            // раздел keys не прочитался
+	KeysNoSave        string            // клавиши этого запуска не сохраняются
 	KeyLabels         map[string]string // keymap.Action → название действия
 	CopiedTitle       string            // Y: скопирован заголовок
 	CopiedDesc        string            // D: скопировано описание
@@ -459,6 +462,9 @@ func (c *Catalog) KeyReserved(key string) string { return fmt.Sprintf(c.KeyReser
 
 // KeyDefault — пометка изменённой клавиши: какая была по умолчанию.
 func (c *Catalog) KeyDefault(key string) string { return fmt.Sprintf(c.KeyDefaultFmt, key) }
+
+// KeysBroken — раздел keys config.json не прочитался.
+func (c *Catalog) KeysBroken(msg string) string { return fmt.Sprintf(c.KeysBrokenFmt, msg) }
 
 // KeysSaveFailed — свои клавиши не записались в config.json.
 func (c *Catalog) KeysSaveFailed(msg string) string { return fmt.Sprintf(c.KeysSaveFailedFmt, msg) }

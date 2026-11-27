@@ -66,19 +66,25 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if m.typing {
 		return m.searchKey(msg)
 	}
-	if m.tab == tabSessions && m.o.Agents != nil {
-		// o, Enter, c, x и подтверждение y — свои у вкладки «Сессии».
-		if cmd, ok := m.sessKey(k); ok {
-			return cmd
-		}
+	sessions := m.tab == tabSessions && m.o.Agents != nil
+	if sessions && m.sessConfirm != "" {
+		// Ответ на «остановить?» — y как есть, что бы ни было отдано клавише y.
+		cmd, _ := m.sessKey(k)
+		return cmd
 	}
-	// Свои клавиши (keymap.go): нажатая клавиша действия — в клавишу по умолчанию, её
-	// понимают проверки ниже; у прежней клавиши переназначенного действия дела нет.
-	// Вкладка «Сессии» выше берёт свои o, c, x и Enter как есть.
+	// Свои клавиши (internal/keymap): нажатая клавиша действия — в клавишу по
+	// умолчанию, её понимают проверки ниже; у прежней клавиши переназначенного действия
+	// дела нет.
 	if dk, ok := m.keys.Resolve(k); ok {
 		k = dk
 	} else {
 		return nil
+	}
+	if sessions {
+		// o (открыть), c (команда), x и Enter — свои у вкладки «Сессии».
+		if cmd, ok := m.sessKey(k); ok {
+			return cmd
+		}
 	}
 	if cmd, ok := m.markKey(k); ok {
 		// v и Shift+↑↓ — отметка задач во вкладках из леса (groups.go).

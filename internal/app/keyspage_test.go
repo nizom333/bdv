@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -91,4 +92,29 @@ func TestKeysPageCancel(t *testing.T) {
 	}
 	h.keys("tab")
 	h.wantView("ID prefix")
+}
+
+// Раздел keys не прочитался: умолчания, предупреждение в строке статуса, и страница
+// клавиш говорит, что они не сохраняются (файл не затирается, пока его не исправят).
+func TestKeysBrokenConfig(t *testing.T) {
+	h := settingsHarness(t, fixtureMain, func(o *Options) {
+		o.KeysErr = errors.New("config.json: json: cannot unmarshal number")
+	})
+	h.wantStatus("keys not read", "cannot unmarshal")
+	h.openSettings()
+	h.keys("tab")
+	h.wantView("keys are not saved")
+}
+
+// Без базы s открывает сразу страницу клавиш (настроек bd нет); Tab никуда не ведёт,
+// Esc — назад к экрану без базы.
+func TestKeysPageNoDB(t *testing.T) {
+	h := newNoDB(t)
+	h.keys("s")
+	h.wantView("bdv keys", "copy agent command")
+	h.keys("tab")
+	h.wantView("bdv keys")
+	h.keys("esc")
+	h.wantNoView("copy agent command")
+	h.wantNoDBScreen()
 }

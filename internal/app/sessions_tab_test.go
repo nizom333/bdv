@@ -149,3 +149,26 @@ func TestSessionsTabClosedResumeUsesSessionAndCwd(t *testing.T) {
 		t.Fatalf("copied = %v", h.copied)
 	}
 }
+
+// Свои клавиши во вкладке «Сессии»: open_session на O — O открывает, o молчит;
+// подтверждение y после x — как есть, даже если y отдана другому действию.
+func TestSessionsTabCustomKeys(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f, func(o *Options) {
+		o.Keys = map[string]string{"open_session": "O", "copy_id": "u"}
+	})
+	h.keys("[")
+	h.wantTab("sessions")
+	h.keys("o")
+	if len(f.opened) != 0 {
+		t.Fatalf("прежняя o открыла: %v", f.opened)
+	}
+	h.keys("O")
+	if len(f.opened) != 1 {
+		t.Fatalf("O не открыла: %v", f.opened)
+	}
+	h.keys("x", "y")
+	if len(f.stopped) != 1 {
+		t.Fatalf("x, y не остановили: %v", f.stopped)
+	}
+}

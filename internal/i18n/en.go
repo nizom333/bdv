@@ -8,7 +8,7 @@ var en = &Catalog{
 	ErrorHint: "r — retry · q — quit",
 
 	NoDB:             "No beads database in this project.",
-	InitHint:         "i — initialize (bd init) · r — retry · q — quit",
+	InitHint:         "i — bd init · s — bdv keys · r — retry · q — quit",
 	InitConfirmFmt:   "Initialize beads in %s?",
 	InitPrefixFmt:    "prefix: %s",
 	InitConfirmHint:  "y — run bd init · c — switch IDs · n — cancel",
@@ -42,12 +42,15 @@ var en = &Catalog{
 	KeysSkippedFmt:    "⚠ keys in config.json skipped (taken or not allowed): %s",
 	KeysTitle:         "bdv keys — for all projects",
 	KeysHint:          "j k move · Enter change · u default · Tab bd settings · Esc back",
+	KeysHintNoDB:      "j k move · Enter change · u default · Esc back",
 	KeysCapture:       "press the new key · Esc cancel",
-	KeysWhere:         "saved in ~/.config/bdv/config.json (keys) · navigation, Enter, Esc, Tab, 1–9, ? s q stay",
+	KeysWhere:         "saved in ~/.config/bdv/config.json (keys) · navigation, Enter, Esc, Tab, 1–9, ? s q x stay",
 	KeyTakenFmt:       "%s is taken: %s",
 	KeyReservedFmt:    "%s can't be changed or used here",
 	KeyDefaultFmt:     "default %s",
 	KeysSaveFailedFmt: "⚠ keys not saved: %s",
+	KeysBrokenFmt:     "⚠ keys not read from config.json, defaults in use: %s",
+	KeysNoSave:        "⚠ keys are not saved: fix the keys section of ~/.config/bdv/config.json first",
 	KeyLabels: map[string]string{
 		"copy_id": "copy ID", "copy_title": "copy title", "copy_desc": "copy description",
 		"copy_card": "copy card (markdown)", "copy_command": "copy agent command",
@@ -123,7 +126,7 @@ var en = &Catalog{
 	AgentBusyHint:        "Enter queues the command",
 	AgentBgHint:          "Enter copies and opens it (paste the command) · Ctrl+Z back",
 	AgentViaClipboard:    "⧉ copy only",
-	AgentViaOpen:         "o open",
+	AgentViaOpen:         "{k:o} open",
 	AgentSending:         "sending…",
 	AgentLaunching:       "starting…",
 	AgentSentFmt:         "✓ %s → %s (%s)",
@@ -139,7 +142,7 @@ var en = &Catalog{
 	TabSessions:          "Sessions",
 	SessionsTitleFmt:     "Sessions (%d)",
 	NoProjectSessions:    "No Claude Code sessions in this project",
-	SessHint:             "o open · c command · x stop",
+	SessHint:             "{k:o} open · {k:c} command · x stop",
 	SessStartedFmt:       "started %s",
 	SessSentFmt:          "task sent %s",
 	SessKeyOpen:          "o — open here",
@@ -212,7 +215,7 @@ var en = &Catalog{
 	SettingsTitle:         "Settings",
 	SettingsLoading:       "loading settings…",
 	SettingsLoadFailedFmt: "settings not loaded: %s",
-	SettingsLoadHint:      "r — retry · Esc — back",
+	SettingsLoadHint:      "r — retry · Tab — bdv keys · Esc — back",
 	SettingsKeys:          "j k move · Enter change · u reset · Tab bdv keys · Esc back",
 	SettingsSaving:        "saving…",
 	SettingsSections:      []string{"IDs", "Statuses & types", "Creating issues", "Storage (advanced)"},
@@ -368,8 +371,8 @@ var en = &Catalog{
 			{"Esc", "clear marks"},
 		}},
 		{"Sessions tab", []HelpKey{
-			{"o / Enter", "open here or copy"},
-			{"c", "copy claude --resume"},
+			{"{k:o} / Enter", "open here or copy"},
+			{"{k:c}", "copy claude --resume"},
 			{"x, y", "stop the session"},
 			{"{k:r}", "reload"},
 			{"1–9", "go to its task"},
@@ -496,7 +499,7 @@ Agent:       {k:a} Claude Code sessions: Enter send · c copy · n new · ←→
 Groups:      {k:v} mark · Shift+↑↓ mark a range · {k:t} add to group · {k:T} remove · Esc clear · groups are in Specs
              bdv group --help — groups from the command line (for agents: --json)
 Queue:       {k:a} on a group (or "Queue of tickets" for an epic) · Enter start · Space pause · x then y stop · o session
-Sessions:    o open here or copy the command · c copy claude --resume · x stop (y confirms) · 1-9 the task
+Sessions:    {k:o} open here or copy the command · {k:c} copy claude --resume · x stop (y confirms) · 1-9 the task
 Copy:        {k:y} copy ID · {k:Y} title · {k:D} description · {k:M} card as markdown · {k:C} command for the agent
 Mouse:       wheel moves cursor or scrolls · {k:S} mouse capture on/off
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)

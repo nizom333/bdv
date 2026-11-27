@@ -426,8 +426,12 @@ func startTUI(c config) error {
 		}
 		withView(&o, os.Getenv, home)
 		path := agent.ConfigPath(os.Getenv, home)
-		o.Keys, _ = keymap.Load(path)
-		o.SaveKeys = func(over map[string]string) error { return keymap.Save(path, over) }
+		if over, err := keymap.Load(path); err != nil {
+			o.KeysErr = err // без SaveKeys: раздел не затирается, пока его не исправят
+		} else {
+			o.Keys = over
+			o.SaveKeys = func(over map[string]string) error { return keymap.Save(path, over) }
+		}
 	}
 	m := app.New(o)
 	// 30 кадров в секунду, а не 60 по умолчанию: в простое вдвое меньше пробуждений

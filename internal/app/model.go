@@ -97,6 +97,9 @@ type Options struct {
 	Keys map[string]string
 	// SaveKeys записывает свои клавиши со страницы «Клавиши» настроек; nil — не сохраняются.
 	SaveKeys func(map[string]string) error
+	// KeysErr — раздел "keys" не прочитался: клавиши по умолчанию, SaveKeys main не
+	// задаёт, чтобы не затереть раздел, пока человек его не исправит.
+	KeysErr error
 }
 
 // Сообщения модели.
@@ -363,7 +366,10 @@ func New(o Options) Model {
 	var bad []string
 	m.keys, bad = keymap.New(o.Keys)
 	m.t = m.t.With(m.keys.Render)
-	if len(bad) > 0 {
+	switch {
+	case o.KeysErr != nil:
+		m.status = m.t.KeysBroken(card.CleanLine(firstLine(o.KeysErr)))
+	case len(bad) > 0:
 		m.status = m.t.KeysSkipped(strings.Join(bad, ", "))
 	}
 	if o.View != nil {

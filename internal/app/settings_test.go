@@ -209,7 +209,7 @@ func TestSettingsLoadError(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.fake.Fail("config-list", "Error: dolt locked\nmore", 1)
 	h.keys("s")
-	h.wantView("⚠ settings not loaded: Error: dolt locked", "r — retry · Esc — back")
+	h.wantView("⚠ settings not loaded: Error: dolt locked", "r — retry · Tab — bdv keys · Esc — back")
 	h.fake.Fail("config-list", "", 0)
 	h.keys("r")
 	h.wantView("ID prefix", "demo-app")
@@ -255,10 +255,11 @@ func TestSettingsKeyBlockedInOtherModes(t *testing.T) {
 	if h.m.set.open {
 		t.Fatal("до загрузки")
 	}
+	// Без базы s открывает только страницу клавиш bdv: настройки bd не читаются.
 	n := newNoDB(t)
 	n.keys("s")
-	if n.m.set.open {
-		t.Fatal("без базы")
+	if !n.m.set.keys.on || !n.m.set.keys.only {
+		t.Fatal("без базы: нет страницы клавиш")
 	}
 	n.wantCount("config-list", 0)
 }

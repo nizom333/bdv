@@ -43,3 +43,11 @@ func TestCustomKeysBad(t *testing.T) {
 		t.Fatalf("y по умолчанию не копирует: %q", h.copied)
 	}
 }
+
+// Справка из окна агента отмечает раздел окна, даже когда a и A переназначены.
+func TestCustomKeysAgentHelpSection(t *testing.T) {
+	h := newHarness(t, fixtureMain, func(o *Options) { o.Keys = map[string]string{"agent": "K"} })
+	if got := h.m.t.HelpLeft[agentHelpSection(h.m.t)].Title; got != "Agent window · K, A" {
+		t.Fatalf("раздел %q", got)
+	}
+}

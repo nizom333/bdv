@@ -114,3 +114,24 @@ func TestLoadSave(t *testing.T) {
 		t.Fatalf("load %v %v", over, err)
 	}
 }
+
+// Файл, записанный самим bdv, читается как был: переназначения проверяются на
+// столкновения по итоговой карте, а не по одному. Так работает и обмен клавишами.
+func TestNewWholeMap(t *testing.T) {
+	m, bad := New(map[string]string{"copy_id": "Y", "copy_title": "K"})
+	if len(bad) != 0 || m.Key(CopyID) != "Y" || m.Key(CopyTitle) != "K" {
+		t.Fatalf("bad %v keys %q %q", bad, m.Key(CopyID), m.Key(CopyTitle))
+	}
+	m, bad = New(map[string]string{"copy_id": "Y", "copy_title": "y"})
+	if len(bad) != 0 || m.Key(CopyID) != "Y" || m.Key(CopyTitle) != "y" {
+		t.Fatalf("обмен: bad %v keys %q %q", bad, m.Key(CopyID), m.Key(CopyTitle))
+	}
+	if got, _ := m.Resolve("y"); got != "Y" {
+		t.Fatalf("y → %q", got)
+	}
+	// Клавиша по умолчанию действия, которое не переназначено, — занята.
+	m, bad = New(map[string]string{"copy_command": "c"})
+	if len(bad) != 1 || m.Key(CopyCommand) != "C" || m.Key(ToggleClosed) != "c" {
+		t.Fatalf("занятая: bad %v", bad)
+	}
+}

@@ -8,7 +8,7 @@ var ru = &Catalog{
 	ErrorHint: "r — повторить · q — выход",
 
 	NoDB:             "В этом проекте нет базы beads.",
-	InitHint:         "i — инициализировать (bd init) · r — повторить · q — выход",
+	InitHint:         "i — bd init · s — клавиши bdv · r — повторить · q — выход",
 	InitConfirmFmt:   "Инициализировать beads в %s?",
 	InitPrefixFmt:    "префикс: %s",
 	InitConfirmHint:  "y — запустить bd init · c — сменить ID · n — отмена",
@@ -42,12 +42,15 @@ var ru = &Catalog{
 	KeysSkippedFmt:    "⚠ клавиши из config.json пропущены (заняты или нельзя): %s",
 	KeysTitle:         "Клавиши bdv — для всех проектов",
 	KeysHint:          "j k выбор · Enter сменить · u по умолчанию · Tab настройки bd · Esc назад",
+	KeysHintNoDB:      "j k выбор · Enter сменить · u по умолчанию · Esc назад",
 	KeysCapture:       "нажмите новую клавишу · Esc отмена",
-	KeysWhere:         "хранятся в ~/.config/bdv/config.json (keys) · навигация, Enter, Esc, Tab, 1–9, ? s q не меняются",
+	KeysWhere:         "хранятся в ~/.config/bdv/config.json (keys) · навигация, Enter, Esc, Tab, 1–9, ? s q x не меняются",
 	KeyTakenFmt:       "%s занята: %s",
 	KeyReservedFmt:    "%s нельзя сменить или занять",
 	KeyDefaultFmt:     "по умолчанию %s",
 	KeysSaveFailedFmt: "⚠ клавиши не сохранены: %s",
+	KeysBrokenFmt:     "⚠ клавиши из config.json не прочитаны, действуют умолчания: %s",
+	KeysNoSave:        "⚠ клавиши не сохраняются: сначала исправьте раздел keys в ~/.config/bdv/config.json",
 	KeyLabels: map[string]string{
 		"copy_id": "копировать ID", "copy_title": "копировать заголовок", "copy_desc": "копировать описание",
 		"copy_card": "копировать карточку (markdown)", "copy_command": "копировать команду агенту",
@@ -123,7 +126,7 @@ var ru = &Catalog{
 	AgentBusyHint:        "Enter — команда встанет в очередь",
 	AgentBgHint:          "Enter скопирует и откроет (вставьте команду) · Ctrl+Z назад",
 	AgentViaClipboard:    "⧉ только копия",
-	AgentViaOpen:         "o открыть",
+	AgentViaOpen:         "{k:o} открыть",
 	AgentSending:         "отправляю…",
 	AgentLaunching:       "запускаю…",
 	AgentSentFmt:         "✓ %s → %s (%s)",
@@ -139,7 +142,7 @@ var ru = &Catalog{
 	TabSessions:          "Сессии",
 	SessionsTitleFmt:     "Сессии (%d)",
 	NoProjectSessions:    "В этом проекте сессий Claude Code нет",
-	SessHint:             "o открыть · c команда · x остановить",
+	SessHint:             "{k:o} открыть · {k:c} команда · x остановить",
 	SessStartedFmt:       "запущена %s",
 	SessSentFmt:          "задача отправлена %s",
 	SessKeyOpen:          "o — открыть здесь",
@@ -213,7 +216,7 @@ var ru = &Catalog{
 	SettingsTitle:         "Настройки",
 	SettingsLoading:       "загрузка настроек…",
 	SettingsLoadFailedFmt: "настройки не загружены: %s",
-	SettingsLoadHint:      "r — повторить · Esc — назад",
+	SettingsLoadHint:      "r — повторить · Tab — клавиши bdv · Esc — назад",
 	SettingsKeys:          "j k выбор · Enter изменить · u сброс · Tab клавиши bdv · Esc назад",
 	SettingsSaving:        "сохранение…",
 	SettingsSections:      []string{"ID задач", "Статусы и типы", "Создание задач", "Хранилище (расширенные)"},
@@ -369,8 +372,8 @@ var ru = &Catalog{
 			{"Esc", "снять отметки"},
 		}},
 		{"Вкладка «Сессии»", []HelpKey{
-			{"o / Enter", "открыть или скопировать"},
-			{"c", "скопировать claude --resume"},
+			{"{k:o} / Enter", "открыть или скопировать"},
+			{"{k:c}", "скопировать claude --resume"},
 			{"x, y", "остановить сессию"},
 			{"{k:r}", "перечитать"},
 			{"1–9", "к её задаче"},
@@ -497,7 +500,7 @@ ID можно писать коротко: 12 вместо bdv-12.
 Группы:     {k:v} отметить · Shift+↑↓ отмечать подряд · {k:t} в группу · {k:T} убрать · Esc снять · группы — в Спеках
             bdv group --help — группы из командной строки (для агентов: --json)
 Очередь:    {k:a} на группе (или «Очередь по тикетам» у эпика) · Enter запустить · Space пауза · x затем y остановить · o сессия
-Сессии:     o открыть здесь или скопировать команду · c скопировать claude --resume · x остановить (y — да) · 1-9 задача
+Сессии:     {k:o} открыть здесь или скопировать команду · {k:c} скопировать claude --resume · x остановить (y — да) · 1-9 задача
 Копирование: {k:y} копировать ID · {k:Y} заголовок · {k:D} описание · {k:M} карточку как markdown · {k:C} команду агенту
 Мышь:       колесо — курсор или прокрутка · {k:S} перехват мыши вкл/выкл
             выделить текст: Shift+мышь (Ghostty, iTerm2), Fn+мышь (Terminal.app)

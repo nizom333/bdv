@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/nizom333/bdv/internal/agent"
@@ -80,6 +81,7 @@ type TakenError struct {
 	By  Action
 }
 
+// Error — текст для журналов; на экране отказ пишет каталог (KeyTaken).
 func (e TakenError) Error() string { return fmt.Sprintf("keymap: %s is taken by %s", e.Key, e.By) }
 
 // Map — клавиши действий. Значение неизменяемо: Set и Reset возвращают новую карту.
@@ -97,6 +99,15 @@ var defaults = func() map[Action]string {
 	return d
 }()
 
+// byDefault — клавиша по умолчанию → её действие.
+var byDefault = func() map[string]Action {
+	d := map[string]Action{}
+	for _, x := range Defs {
+		d[x.Key] = x.Action
+	}
+	return d
+}()
+
 // Default — клавиши по умолчанию.
 func Default() Map {
 	m := Map{key: map[Action]string{}, act: map[string]Action{}}
@@ -106,28 +117,67 @@ func Default() Map {
 	return m
 }
 
-// New — умолчания с отличиями over (имя действия → клавиша) по порядку Defs. Неизвестное
-// действие, неменяемая или занятая клавиша пропускаются; bad — что пропущено и почему.
+// New — умолчания с отличиями over (имя действия → клавиша). Столкновения ищутся по
+// итоговой карте, поэтому файл, записанный bdv (в том числе с обменом клавишами y↔Y),
+// читается как был. Пропускаются: неизвестное действие, неменяемая клавиша, клавиша
+// по умолчанию действия, которое не переназначено, и вторая запись на одну клавишу
+// (её получает действие, которое раньше в Defs). bad — что пропущено.
 func New(over map[string]string) (m Map, bad []string) {
-	m = Default()
-	for name := range over {
-		if _, ok := defaults[Action(name)]; !ok {
+	want := map[Action]string{}
+	for name, k := range over {
+		a := Action(name)
+		switch _, known := defaults[a]; {
+		case !known:
 			bad = append(bad, name)
+		case reserved[k] || !singleKey(k):
+			bad = append(bad, name+"="+k)
+		case k != defaults[a]:
+			want[a] = k
 		}
 	}
-	for _, d := range Defs {
-		k, ok := over[string(d.Action)]
-		if !ok {
-			continue
+	for {
+		final := map[Action]string{}
+		holders := map[string][]Action{} // клавиша → действия в порядке Defs
+		for _, d := range Defs {
+			k := d.Key
+			if w, ok := want[d.Action]; ok {
+				k = w
+			}
+			final[d.Action] = k
+			holders[k] = append(holders[k], d.Action)
 		}
-		next, err := m.Set(d.Action, k)
-		if err != nil {
-			bad = append(bad, string(d.Action)+"="+k)
-			continue
+		var drop []Action
+		for k, as := range holders {
+			if len(as) < 2 {
+				continue
+			}
+			// Клавишу оставляет непереназначенное действие (это его умолчание), иначе
+			// первое по Defs; остальные переназначения на неё пропускаются.
+			keep := as[0]
+			for _, a := range as {
+				if _, moved := want[a]; !moved {
+					keep = a
+				}
+			}
+			for _, a := range as {
+				if _, moved := want[a]; moved && a != keep {
+					drop = append(drop, a)
+					bad = append(bad, string(a)+"="+k)
+				}
+			}
 		}
-		m = next
+		if len(drop) == 0 {
+			m = Map{key: final, act: map[string]Action{}}
+			for a, k := range final {
+				m.act[k] = a
+			}
+			slices.Sort(bad)
+			return m, bad
+		}
+		for _, a := range drop {
+			delete(want, a)
+		}
 	}
-	return m, bad
 }
 
 // Key — текущая клавиша действия a.
@@ -143,10 +193,8 @@ func (m Map) Resolve(k string) (string, bool) {
 	if a, ok := m.act[k]; ok {
 		return defaults[a], true
 	}
-	for _, d := range Defs {
-		if d.Key == k {
-			return "", false
-		}
+	if _, ok := byDefault[k]; ok {
+		return "", false
 	}
 	return k, true
 }
@@ -200,16 +248,14 @@ var label = regexp.MustCompile(`\{k:([^{}]+)\}`)
 // неизвестной клавиши остаётся как есть.
 func (m Map) Render(s string) string {
 	return label.ReplaceAllStringFunc(s, func(t string) string {
-		d := label.FindStringSubmatch(t)[1]
-		for _, x := range Defs {
-			if x.Key == d {
-				return m.key[x.Action]
-			}
+		if a, ok := byDefault[label.FindStringSubmatch(t)[1]]; ok {
+			return m.key[a]
 		}
 		return t
 	})
 }
 
+// clone — копия карты: Set и Reset не меняют исходную.
 func (m Map) clone() Map {
 	n := Map{key: make(map[Action]string, len(m.key)), act: make(map[string]Action, len(m.act))}
 	for a, k := range m.key {

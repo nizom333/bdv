@@ -23,6 +23,7 @@ import (
 // сдвиг прокрутки и сообщение под списком (отказ, ошибка записи).
 type keysPage struct {
 	on      bool
+	only    bool // без базы: страницы настроек bd нет, Tab никуда не ведёт
 	cur     int
 	capture bool
 	off     int
@@ -68,7 +69,7 @@ func (m *Model) keysPageKey(msg tea.KeyMsg) tea.Cmd {
 	case "u":
 		m.applyKeys(m.keys.Reset(a))
 	case "tab":
-		p.on = false
+		p.on = p.only
 	case "esc":
 		m.closeSettings()
 	}
@@ -128,10 +129,16 @@ func (m Model) keysPageView() string {
 		body = append(body, "")
 	}
 	note := faintSt.Render(m.t.KeysWhere)
+	if m.o.SaveKeys == nil {
+		note = warnSt.Render(m.t.KeysNoSave)
+	}
 	if p.note != "" {
 		note = warnSt.Render(p.note)
 	}
 	hint := m.t.KeysHint
+	if p.only {
+		hint = m.t.KeysHintNoDB
+	}
 	if p.capture {
 		hint = m.t.KeysCapture
 	}
