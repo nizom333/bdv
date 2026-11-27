@@ -20,6 +20,7 @@ import (
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/clip"
 	"github.com/nizom333/bdv/internal/i18n"
+	"github.com/nizom333/bdv/internal/queue"
 	"github.com/nizom333/bdv/internal/tree"
 )
 
@@ -266,9 +267,8 @@ type Model struct {
 	marked map[string]bool
 	gp     groupPrompt
 
-	// Очередь (queue.go): очередь проекта, то, что она видела, и её окно.
-	q  *agent.Queue
-	qr queueRun
+	// Очередь (queue.go): её движок и окно.
+	qe queue.Engine
 	qw queueWin
 	// listAt — когда запрошен последний применённый список задач.
 	listAt time.Time
@@ -325,6 +325,7 @@ func New(o Options) Model {
 		opts:            tree.Options{GroupByPriority: true},
 		exp:             tree.Expansion{},
 		focus:           focusTree,
+		qe:              queue.New(os.Getpid(), agent.Alive),
 		details:         map[string]bd.Detail{},
 		showNotice:      map[string]string{},
 		showPending:     map[string]bool{},

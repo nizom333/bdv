@@ -11,6 +11,7 @@ import (
 
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/card"
+	"github.com/nizom333/bdv/internal/queue"
 )
 
 // --- Вид окна агента ---
@@ -396,7 +397,7 @@ func (m Model) agentRowLine(i, iw int, c agentColumns) string {
 	plain := lipgloss.NewStyle()
 	base := rowBase(sel, true)
 	if r.kind == rowQueue {
-		done, total := m.queueProgress("epic", m.ag.issue)
+		done, total := queue.Progress(m.forest, "epic", m.ag.issue)
 		return row(base, iw, seg{cur, plain}, seg{"▶ ", accentSt}, seg{m.t.QueueStartRow, plain},
 			seg{"  " + card.ProgressBar(done, total), plain})
 	}
