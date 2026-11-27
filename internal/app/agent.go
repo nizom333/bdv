@@ -47,6 +47,10 @@ type Agents interface {
 	// записи bdv о ней.
 	Stop(ctx context.Context, s agent.Session) error
 	Forget(project string, d agent.Dispatch) error
+	// Очередь проекта (queue.go): одна на проект, в файле рядом с записями отправок.
+	Queue(project string) (*agent.Queue, error)
+	SaveQueue(q *agent.Queue) error
+	ClearQueue(project string) error
 }
 
 // agentToastFor — сколько держится итог отправки: дольше тоста копирования, в нём
@@ -62,10 +66,11 @@ const agentLaunchTimeout = 60 * time.Second
 type agentRowKind int
 
 const (
-	rowNew  agentRowKind = iota // новая сессия: аккаунт выбирается ←→ (agentState.newDir)
-	rowSess                     // сессия s аккаунта acc
-	rowErr                      // ошибка аккаунта: text
-	rowInfo                     // приглушённый текст: ищу сессии, сессий нет
+	rowNew   agentRowKind = iota // новая сессия: аккаунт выбирается ←→ (agentState.newDir)
+	rowSess                      // сессия s аккаунта acc
+	rowErr                       // ошибка аккаунта: text
+	rowInfo                      // приглушённый текст: ищу сессии, сессий нет
+	rowQueue                     // у эпика: очередь по его тикетам (queue.go)
 )
 
 type agentRow struct {
@@ -79,13 +84,17 @@ type agentRow struct {
 	last  bool
 }
 
-func (r agentRow) selectable() bool { return r.kind == rowNew || r.kind == rowSess }
+func (r agentRow) selectable() bool {
+	return r.kind == rowNew || r.kind == rowSess || r.kind == rowQueue
+}
 
 // key — строка между пересборками списка: на ней остаётся курсор.
 func (r agentRow) key() string {
 	switch r.kind {
 	case rowNew:
 		return "new"
+	case rowQueue:
+		return "queue"
 	case rowSess:
 		return "s:" + r.acc.Dir + ":" + r.s.SessionID + ":" + r.s.ID + ":" + strconv.Itoa(r.s.PID)
 	}
@@ -283,6 +292,10 @@ func (m *Model) agentRows() {
 		prev = m.ag.rows[m.ag.cursor].key()
 	}
 	rows := []agentRow{{kind: rowNew}}
+	if m.ag.epic {
+		// Эпик — ещё и очередь: тикеты по одному в новых сессиях.
+		rows = []agentRow{{kind: rowQueue}, {kind: rowNew}}
+	}
 	for _, e := range m.ag.list.Errors {
 		rows = append(rows, agentRow{kind: rowErr, text: m.accName(e.Account) + ": " + oneLine(e.Err)})
 	}
@@ -373,6 +386,12 @@ func sessionTree(ss []agent.Session) []agentRow {
 func (m Model) agentBest() int {
 	for i, r := range m.ag.rows {
 		if r.kind == rowSess && r.s.Rank() == 0 {
+			return i
+		}
+	}
+	// Иначе — новая сессия, а не очередь эпика над ней.
+	for i, r := range m.ag.rows {
+		if r.kind == rowNew {
 			return i
 		}
 	}
@@ -589,6 +608,10 @@ func (m *Model) agentEnter() tea.Cmd {
 	switch r.kind {
 	case rowNew:
 		return m.agentNew()
+	case rowQueue:
+		issue := m.ag.issue
+		m.ag = agentState{}
+		return m.openQueue("epic", issue)
 	case rowSess:
 		if r.s.Route.Kind == agent.Background {
 			// В фоновую сессию не вписать: команда — в буфер, сессия открывается.

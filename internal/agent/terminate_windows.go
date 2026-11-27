@@ -12,3 +12,13 @@ func terminate(pid int) error {
 	}
 	return p.Kill()
 }
+
+// alive — на Windows FindProcess открывает процесс и не находит вышедший.
+func alive(pid int) bool {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	_ = p.Release()
+	return true
+}

@@ -31,6 +31,17 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		// Экран настроек забирает все клавиши: клавиши дерева не действуют.
 		return m.settingsKey(msg)
 	}
+	if m.qw.open {
+		// Окно очереди забирает все клавиши, кроме Ctrl+C; поверх него — справка.
+		if msg.String() == "ctrl+c" {
+			return m.quit()
+		}
+		if m.help {
+			m.helpKey(layoutKey(msg.String()))
+			return nil
+		}
+		return m.queueKey(msg)
+	}
 	if m.ag.open {
 		// Окно отправки агенту забирает все клавиши, кроме Ctrl+C; поверх него — справка.
 		if msg.String() == "ctrl+c" {
@@ -128,6 +139,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return m.openGroupPrompt(k == "T")
 	case "a":
+		if name, ok := tree.ParseLabelGroupKey(m.selected); ok && m.tab == tabSpecs {
+			// Группу некуда отправить одной командой: a — её очередь.
+			return m.openQueue("group", name)
+		}
 		return m.openAgent()
 	case "A":
 		return m.quickLaunch()

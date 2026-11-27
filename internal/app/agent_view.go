@@ -395,6 +395,11 @@ func (m Model) agentRowLine(i, iw int, c agentColumns) string {
 	}
 	plain := lipgloss.NewStyle()
 	base := rowBase(sel, true)
+	if r.kind == rowQueue {
+		done, total := m.queueProgress("epic", m.ag.issue)
+		return row(base, iw, seg{cur, plain}, seg{"▶ ", accentSt}, seg{m.t.QueueStartRow, plain},
+			seg{"  " + card.ProgressBar(done, total), plain})
+	}
 	if r.kind == rowNew {
 		segs := []seg{{cur, plain}, {"+ ", accentSt}, {m.t.AgentNewSession, plain}}
 		if acc, ok := m.ag.newAccount(); ok && len(m.ag.accs) > 1 {
@@ -501,6 +506,8 @@ func (m Model) agentHint() string {
 	}
 	r, _ := m.ag.curRow()
 	switch r.kind {
+	case rowQueue:
+		return faintSt.Render(m.t.QueueExplain)
 	case rowNew:
 		return faintSt.Render(m.t.AgentNewHint(m.tildePath(m.projectDir())))
 	case rowSess:

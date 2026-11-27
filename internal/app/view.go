@@ -80,6 +80,9 @@ func (m Model) View() string {
 	if m.help {
 		return m.helpView()
 	}
+	if m.qw.open {
+		return m.queueView()
+	}
 	if m.ag.open {
 		return m.agentView()
 	}
@@ -350,6 +353,9 @@ func (m Model) topBar() string {
 	if p := card.CleanLine(m.o.Project); p != "" {
 		s = accentSt.Bold(true).Render(p) + barSep + s
 	}
+	if qb := m.queueBar(); qb != "" {
+		s += barSep + qb
+	}
 	return fit(" "+s, m.width)
 }
 
@@ -592,6 +598,8 @@ func (m Model) helpMark() string {
 		return m.t.HelpLeft[agentHelpSection(m.t)].Title
 	case "sessions":
 		return m.t.HelpRight[sessionsHelpSection(m.t)].Title
+	case "queue":
+		return m.t.HelpLeft[queueHelpSection(m.t)].Title
 	}
 	return ""
 }
@@ -600,6 +608,9 @@ func (m Model) helpMark() string {
 // «Сессии» в справке: раздел с клавишей «a / A» и с клавишей «x, y».
 func agentHelpSection(t *i18n.Catalog) int    { return helpSectionWith(t.HelpLeft, "a / A") }
 func sessionsHelpSection(t *i18n.Catalog) int { return helpSectionWith(t.HelpRight, "x, y") }
+
+// queueHelpSection — раздел окна очереди: с клавишей «Space».
+func queueHelpSection(t *i18n.Catalog) int { return helpSectionWith(t.HelpLeft, "Space") }
 
 func helpSectionWith(secs []i18n.HelpSection, key string) int {
 	for i, s := range secs {

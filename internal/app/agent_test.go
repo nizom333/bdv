@@ -37,8 +37,27 @@ type fakeAgents struct {
 	fixOnReload bool     // Reload «находит» исправленный config.json
 	records     []agent.Dispatch
 	stopped     []string // Stop: имена сессий
+	queue       *agent.Queue
+	queueSaves  int
 }
 
+func (f *fakeAgents) Queue(string) (*agent.Queue, error) {
+	if f.queue == nil {
+		return nil, nil
+	}
+	q := *f.queue
+	return &q, nil
+}
+func (f *fakeAgents) SaveQueue(q *agent.Queue) error {
+	c := *q
+	f.queue = &c
+	f.queueSaves++
+	return nil
+}
+func (f *fakeAgents) ClearQueue(string) error {
+	f.queue = nil
+	return nil
+}
 func (f *fakeAgents) Record(d agent.Dispatch) error {
 	f.records = append(f.records, d)
 	return nil

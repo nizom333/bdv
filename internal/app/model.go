@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/clip"
@@ -263,6 +264,11 @@ type Model struct {
 	// Свои группы (groups.go): отмеченные v задачи и строка ввода имени группы t/T.
 	marked map[string]bool
 	gp     groupPrompt
+
+	// Очередь (queue.go): очередь проекта, то, что она видела, и её окно.
+	q  *agent.Queue
+	qr queueRun
+	qw queueWin
 }
 
 // New создаёт модель; первая загрузка стартует в Init.
@@ -378,6 +384,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onAddComment(msg)
 	case groupDoneMsg:
 		return m.onGroupDone(msg)
+	case queueLaunchedMsg:
+		return m.onQueueLaunched(msg)
+	case queueLiveMsg:
+		return m.onQueueLive(msg)
 	case agentListMsg:
 		return m.onAgentList(msg)
 	case agentSentMsg:
@@ -409,7 +419,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		if m.noDBIdle() {
 			return next
 		}
-		return tea.Batch(m.reload(), next)
+		return tea.Batch(m.reload(), next, m.queuePoll())
 	case toastClearMsg:
 		// Устаревший таймер не снимает более новое подтверждение.
 		if msg.seq == m.toastSeq {
@@ -544,7 +554,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 		// Список тот же байт в байт: ни дерево, ни карточки не меняются.
 		m.loadErr, m.refreshErr = nil, ""
 		m.lastOK = m.o.Now()
-		return nil
+		return m.queueStep()
 	}
 	m.listSum = msg.sum
 	// Порядок важен: раскрытие замораживается по старому лесу и старым строкам,
@@ -585,6 +595,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 
 	if old == nil {
 		m.selected = m.applyInitialID()
+		m.loadQueue()
 		old = m.forest
 	} else {
 		m.dropStale(old)
@@ -595,7 +606,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 	// Замену исчезнувшей задаче ищем по старому лесу: в новом её может не быть.
 	// force: рендеры сброшены, карточку перерисовываем, даже если выбор не сменился;
 	// selectIndex же дозапросит подробности, выброшенные из кеша.
-	return m.selectIndex(m.targetIndex(old), true)
+	return tea.Batch(m.selectIndex(m.targetIndex(old), true), m.queueStep())
 }
 
 // freezeExpansion закрепляет в m.exp видимые ветки (Row.HasChildren в строках rows

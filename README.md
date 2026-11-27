@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 The top line shows the project name and a status summary, the line under it the tabs. Below them, the task tree built from parent-child links is on the left and the full card of the selected task is on the right; a status line is at the bottom. Data refreshes on its own every 10 seconds, so you can keep bdv open while an agent creates, updates and closes tasks.
 
-bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) does not touch bd: it types into your Claude Code sessions, starts `claude --bg`, and writes only `~/.config/bdv/config.json` and its own record of where it sent tasks, one file per project in `~/.local/state/bdv/projects/`.
+bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) and the queue do not touch bd: they type into your Claude Code sessions, start `claude --bg`, and write only `~/.config/bdv/config.json` and their own records of where tasks were sent and how the queue is going, one file per project in `~/.local/state/bdv/projects/`.
 
 ## Features
 
@@ -52,6 +52,7 @@ bdv is careful with your data. The only writes are: adding a comment (`m`), sent
 - **Comments**: write one with `m`, send with `Ctrl+S`.
 - **bd settings** screen (`s`): read and change the project's `bd config` with a confirmation for every change.
 - **`bd init`** offer in a directory without a database, with hash or sequential IDs.
+- **Queue**: a group's tasks or an epic's tickets one by one, each in a new background session; the next starts once bd has closed the previous one.
 - **Your own groups** on top of specs: `v` marks tasks, `t` puts them in a group (the bd label `group:<name>`), the group shows in Specs with progress and execution order; `bdv group` does the same from the command line, with `--json` for agents.
 - **Send a task to Claude Code**: `a` lists your Claude Code sessions (every account) and types `/implement <id>` into the one you pick, or starts a new background session with it (`A`).
 - **Copy** ID, title, description or the whole card as markdown (`y`, `Y`, `D`, `M`).
@@ -196,6 +197,23 @@ bdv group remove <group> <id>...   remove from the group
 bdv group delete <group>           dissolve the group
 ```
 
+### Queue
+
+A queue runs a group's tasks or an epic's tickets one by one, each in a new background Claude Code session. `a` on a group in the Specs tab (for an epic, the **Queue of tickets** row in the agent window) opens the queue window: the execution order (`▶` marks the first ready task), the command and the account (`←` `→`). `Enter` starts it.
+
+bdv takes the first ready task and starts `claude --bg` with the queue command. The default is `/implement {id} — when done: code review, commit, then bd close {id}`: the session does the task, reviews and commits, and closes it in bd itself. `e` changes the command for this run, and `Ctrl+S` while editing saves it as the default. The next task starts when bd has closed the previous one and its session is no longer working, so two sessions never edit the repository at once.
+
+The top bar shows progress: `▶ queue # release-1 2/7`, plus `waits for you` when the session needs a permission or an answer. The queue pauses (`⏸`) and says why when:
+
+- the session ended but the task is still open;
+- every open task waits on a blocker;
+- the session did not start;
+- the group or epic is gone.
+
+In the queue window `Space` pauses or resumes, `o` opens the current task's session, and `x` then `y` stops the queue (the session is left alone).
+
+bdv runs the queue, so it has to stay open. The state is kept in `~/.local/state/bdv/projects/<folder>-<hash>.queue.json`: if you close bdv, the next start shows the queue paused with "bdv was closed", and `Space` resumes it. A second bdv on the same project only displays the queue. One queue runs per project at a time.
+
 ### Tabs
 
 `[` and `]` switch tabs in a cycle: `Tasks  Specs N  Decisions N  Memory N  Formulas N  Sessions N`. The active tab is highlighted, empty ones are dimmed; Sessions is there when `claude` is installed. Each tab remembers its own selection, scroll position and search; the tree's expanded branches and groups stay as they were. `Tab`, card scrolling, copying, comments and `1`–`9` work the same everywhere; `R`, `p` and `e` only act in Tasks, and `c` and `/` act in Tasks, Specs and Decisions. The status line shows the keys of the current tab.
@@ -224,6 +242,7 @@ Memory and Formulas are read with `bd --readonly memories --json`, `bd --readonl
 | Search | `/` open · typing filters at once · `Enter` pin · `Esc` clear |
 | Comment | `m` write a comment on the selected task · `Ctrl+S` send · `Esc` close, the draft is kept |
 | Agent | `a` send the task to a Claude Code session · `A` new session at once · in the window: `Enter` send · `c` copy · `n` new session · `←` `→` account of the new session · `o` open · `e` command · `s` settings · `r` refresh · `Esc` close |
+| Queue | `a` on a group (in Specs) or **Queue of tickets** in an epic's agent window · `Enter` start · `←` `→` account · `e` command · `Space` pause or resume · `o` session · `x` then `y` stop · `Esc` close |
 | Groups | `v` mark a task · `Shift+↑↓` mark a range · `t` add to a group · `T` remove from a group · `Tab` complete the name · `Esc` clear the marks |
 | Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Formulas: reload the tab) · `c` closed · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
 | Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Esc` back to the tree |

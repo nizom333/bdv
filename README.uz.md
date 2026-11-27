@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 Yuqori qatorda loyiha nomi va statuslar boʻyicha xulosa, uning ostida — varaqlar (tabs). Pastda chapda ota–bola bogʻlanishlari asosidagi vazifalar daraxti, oʻngda tanlangan vazifaning toʻliq kartochkasi, eng pastda holat qatori. Maʼlumotlar har 10 soniyada oʻzi yangilanadi, shuning uchun agent vazifalarni yaratib, oʻzgartirib va yopib turganda bdv’ni ochiq qoldirish mumkin. bdv interfeysi ingliz va rus tillarida; oʻzbek tilidagi interfeys hozircha yoʻq.
 
-bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin; oʻz guruhlaringiz yorliqlari, `bd label add|remove <id>… group:<nom>` — guruh nomini kiritib `Enter` bosganingizdan keyin (`t`/`T`) yoki `bdv group` dan. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) bd ga tegmaydi: u Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani haqidagi oʻz yozuviga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi.
+bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin; oʻz guruhlaringiz yorliqlari, `bd label add|remove <id>… group:<nom>` — guruh nomini kiritib `Enter` bosganingizdan keyin (`t`/`T`) yoki `bdv group` dan. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) va navbat bd ga tegmaydi: ular Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani va navbat holati haqidagi oʻz yozuvlariga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi.
 
 ## Imkoniyatlar
 
@@ -52,6 +52,7 @@ bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallar
 - **Izohlar**: `m` — yozish, `Ctrl+S` — yuborish.
 - **bd sozlamalari ekrani** (`s`): loyihaning `bd config` qiymatlarini oʻqish va har bir oʻzgarishni tasdiqlab oʻzgartirish.
 - Bazasiz papkada **`bd init`** taklifi, xesh yoki ketma-ket ID bilan.
+- **Navbat**: guruh vazifalari yoki epik tiketlari birma-bir, har biri yangi fon sessiyada; keyingisi — bd oldingisini yopgach.
 - **Oʻz guruhlaringiz** spekalar ustida: `v` vazifalarni belgilaydi, `t` ularni guruhga qoʻyadi (bd yorligʻi `group:<nom>`), guruh Specs da progress va bajarilish tartibi bilan koʻrinadi; `bdv group` — xuddi shu buyruqlar qatoridan, agentlar uchun `--json` bilan.
 - **Vazifani Claude Code ga yuborish**: `a` Claude Code sessiyalarini (barcha akkauntlar) koʻrsatadi va tanlanganiga `/implement <id>` ni yozadi yoki shu buyruq bilan yangi fon sessiyasini ishga tushiradi (`A`).
 - ID, sarlavha, tavsif yoki butun kartochkani markdown koʻrinishida **nusxalash** (`y`, `Y`, `D`, `M`).
@@ -196,6 +197,23 @@ bdv group remove <guruh> <id>...   guruhdan olib tashlash
 bdv group delete <guruh>           guruhni tarqatish
 ```
 
+### Navbat
+
+Navbat guruh vazifalarini yoki epik tiketlarini birma-bir, har birini yangi fon Claude Code sessiyasida bajaradi. Specs varagʻida guruhda `a` (epikda — agent oynasidagi **Queue of tickets** / **Очередь по тикетам** qatori) navbat oynasini ochadi: bajarilish tartibi (`▶` — birinchi tayyori), buyruq va akkaunt (`←` `→`). `Enter` ishga tushiradi.
+
+bdv birinchi tayyor vazifani oladi va navbat buyrugʻi bilan `claude --bg` ni ishga tushiradi. Standart buyruq: `/implement {id} — when done: code review, commit, then bd close {id}`: sessiya vazifani bajaradi, revyu va commit qiladi va uni bd da oʻzi yopadi. `e` bu safar uchun buyruqni oʻzgartiradi, tahrir paytida `Ctrl+S` uni standart qilib saqlaydi. Keyingi vazifa bd oldingisini yopgach va uning sessiyasi ishlamay qolgach boshlanadi, shuning uchun ikki sessiya repozitoriyni bir vaqtda oʻzgartirmaydi.
+
+Yuqori qatorda navbat holati: `▶ queue # reliz-1 2/7`, sessiya ruxsat yoki javob kutsa — `waits for you`. Navbat toʻxtab turadi (`⏸`) va sababini aytadi, agar:
+
+- sessiya tugadi, vazifa esa ochiq qoldi;
+- barcha ochiq vazifalar blokerlarni kutyapti;
+- sessiya ishga tushmadi;
+- guruh yoki epik yoʻq boʻlib qoldi.
+
+Navbat oynasida `Space` toʻxtatadi yoki davom ettiradi, `o` joriy vazifa sessiyasini ochadi, `x` keyin `y` navbatni toʻxtatadi (sessiyaga tegmaydi).
+
+Navbatni bdv boshqaradi, shuning uchun u ochiq turishi kerak. Holati `~/.local/state/bdv/projects/<papka>-<xesh>.queue.json` da saqlanadi: bdv yopilsa, keyingi ishga tushishda navbat «bdv yopilgan edi» pauzasida boʻladi va `Space` uni davom ettiradi. Shu loyihadagi ikkinchi bdv navbatni faqat koʻrsatadi. Loyihada bir vaqtda bitta navbat.
+
 ### Varaqlar
 
 `[` va `]` varaqlarni aylana boʻylab almashtiradi: `Tasks  Specs N  Decisions N  Memory N  Formulas N  Sessions N`. Faol varaq ajratib koʻrsatiladi, boʻshlari xira; Sessions `claude` oʻrnatilgan boʻlsa bor. Har bir varaq oʻz tanlovi, aylantirish holati va qidiruvini eslab qoladi; daraxtning ochilgan shoxlari va guruhlari oʻz holicha qoladi. `Tab`, kartochkani aylantirish, nusxalash, izohlar va `1`–`9` hamma joyda bir xil ishlaydi; `R`, `p` va `e` faqat Tasks da, `c` va `/` esa Tasks, Specs va Decisions da ishlaydi. Holat qatorida joriy varaqning tugmalari koʻrsatiladi.
@@ -224,6 +242,7 @@ Memory va Formulas varaq birinchi marta ochilganda va unda `r` bosilganda `bd --
 | Qidiruv | `/` ochish · yozish darhol filtrlaydi · `Enter` qadash · `Esc` tozalash |
 | Izoh | `m` tanlangan vazifaga izoh yozish · `Ctrl+S` yuborish · `Esc` yopish, qoralama saqlanadi |
 | Agent | `a` vazifani Claude Code sessiyasiga yuborish · `A` darhol yangi sessiya · oynada: `Enter` yuborish · `c` nusxalash · `n` yangi sessiya · `←` `→` yangi sessiya akkaunti · `o` ochish · `e` buyruq · `s` sozlamalar · `r` yangilash · `Esc` yopish |
+| Navbat | guruhda `a` (Specs da) yoki epik agent oynasida **Queue of tickets** · `Enter` boshlash · `←` `→` akkaunt · `e` buyruq · `Space` pauza yoki davom · `o` sessiya · `x` keyin `y` toʻxtatish · `Esc` yopish |
 | Guruhlar | `v` vazifani belgilash · `Shift+↑↓` ketma-ket belgilash · `t` guruhga · `T` guruhdan olib tashlash · `Tab` nomni toʻldirish · `Esc` belgilarni olib tashlash |
 | Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Formulas da — varaqni qayta oʻqish) · `c` yopilganlar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `s` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
 | Sozlamalar | `s` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Esc` daraxtga qaytish |

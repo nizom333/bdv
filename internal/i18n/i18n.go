@@ -336,12 +336,45 @@ type Catalog struct {
 	GroupCardHint     string
 	MarkedFmt         string // отмечено N задач
 	MarkHint          string // подсказки при отметках
-	HelpKeys          string // текст --help после строки использования
-	ErrDBValue        string
-	ErrUnknownFlagFmt string
-	ErrExtraArgFmt    string
-	ErrNoBD           string
-	ErrNoBeadsFmt     string
+	// Очередь (app/queue.go).
+	QueueAccountLabel         string
+	QueueCommandLabel         string
+	QueueCurrentLabel         string
+	QueueEditRunning          string
+	QueueElsewhere            string
+	QueueExplain              string
+	QueueKeysPaused           string
+	QueueKeysRunning          string
+	QueueKeysStart            string
+	QueueNothing              string
+	QueueNowWord              string
+	QueueOrderSection         string
+	QueuePauseBdvClosed       string
+	QueuePauseNoReady         string
+	QueuePauseTargetGone      string
+	QueuePauseUser            string
+	QueueRunningWord          string
+	QueueRunSection           string
+	QueueStateLabel           string
+	QueueStopConfirm          string
+	QueueTitle                string
+	QueueWaitsYou             string
+	QueueWord                 string
+	QueueStartRow             string
+	QueueDoneFmt              string
+	QueueLaunchedFmt          string
+	QueueMoreFmt              string
+	QueueNowFmt               string
+	QueueOtherFmt             string
+	QueuePauseLaunchFailedFmt string
+	QueuePauseSessionEndedFmt string
+	QueueStoppedFmt           string
+	HelpKeys                  string // текст --help после строки использования
+	ErrDBValue                string
+	ErrUnknownFlagFmt         string
+	ErrExtraArgFmt            string
+	ErrNoBD                   string
+	ErrNoBeadsFmt             string
 }
 
 // InitConfirm — вопрос перед bd init в папке dir.
@@ -682,3 +715,35 @@ func (c *Catalog) GroupUnknownCmd(cmd string) string { return fmt.Sprintf(c.Grou
 
 // Marked — сколько задач отмечено (v).
 func (c *Catalog) Marked(n int) string { return fmt.Sprintf(c.MarkedFmt, n) }
+
+// QueueDone — текст очереди QueueDoneFmt.
+func (c *Catalog) QueueDone(target string, n int) string {
+	return fmt.Sprintf(c.QueueDoneFmt, target, n)
+}
+
+// QueueLaunched — текст очереди QueueLaunchedFmt.
+func (c *Catalog) QueueLaunched(id, name string) string {
+	return fmt.Sprintf(c.QueueLaunchedFmt, id, name)
+}
+
+// QueueMore — текст очереди QueueMoreFmt.
+func (c *Catalog) QueueMore(n int) string { return fmt.Sprintf(c.QueueMoreFmt, n) }
+
+// QueueNow — текст очереди QueueNowFmt.
+func (c *Catalog) QueueNow(id, name string) string { return fmt.Sprintf(c.QueueNowFmt, id, name) }
+
+// QueueOther — текст очереди QueueOtherFmt.
+func (c *Catalog) QueueOther(name string) string { return fmt.Sprintf(c.QueueOtherFmt, name) }
+
+// QueuePauseLaunchFailed — текст очереди QueuePauseLaunchFailedFmt.
+func (c *Catalog) QueuePauseLaunchFailed(err string) string {
+	return fmt.Sprintf(c.QueuePauseLaunchFailedFmt, err)
+}
+
+// QueuePauseSessionEnded — текст очереди QueuePauseSessionEndedFmt.
+func (c *Catalog) QueuePauseSessionEnded(name, id string) string {
+	return fmt.Sprintf(c.QueuePauseSessionEndedFmt, name, id)
+}
+
+// QueueStopped — текст очереди QueueStoppedFmt.
+func (c *Catalog) QueueStopped(target string) string { return fmt.Sprintf(c.QueueStoppedFmt, target) }

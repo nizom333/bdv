@@ -172,7 +172,9 @@ type Session struct {
 	Cwd       string
 	PID       int
 	Busy      bool // занята: status busy или state working
-	Route     Route
+	// Blocked — фоновая сессия ждёт человека (state blocked): разрешение, вопрос.
+	Blocked bool
+	Route   Route
 	// Parent — SessionID сессии, из которой Claude Desktop запустил эту; "" — нет.
 	Parent string
 	// StartedAt — когда сессия запущена (startedAt claude agents); нулевое — неизвестно.
@@ -263,7 +265,7 @@ func (s *Service) listAccount(ctx context.Context, a Account) ([]Session, error)
 	for i, it := range items {
 		ss[i] = Session{
 			Account: a, SessionID: it.SessionID, Name: it.Name, Cwd: it.Cwd, PID: it.PID,
-			Busy: it.Status == "busy" || it.State == "working",
+			Busy: it.Status == "busy" || it.State == "working", Blocked: it.State == "blocked",
 		}
 		if it.StartedAt > 0 {
 			ss[i].StartedAt = time.UnixMilli(it.StartedAt)
