@@ -322,7 +322,7 @@ func TestMemoryTabEmptyAndError(t *testing.T) {
 
 // Formulas: формулы (bd formula list) и шаблоны (эпики с меткой template и молекулы
 // из bd list --include-templates); имена очищены; справа описание как markdown.
-func TestFormulasTab(t *testing.T) {
+func TestTemplatesTab(t *testing.T) {
 	h := filledSpecs(t)
 	h.keys("[")
 	h.wantTab("templates")
@@ -347,7 +347,7 @@ func TestFormulasTab(t *testing.T) {
 }
 
 // Шаблоны опустели при открытой вкладке — «No templates»; ошибка одного из чтений — в панели.
-func TestFormulasTabEmptyAndError(t *testing.T) {
+func TestTemplatesTabEmptyAndError(t *testing.T) {
 	h := filledSpecs(t)
 	h.keys("[")
 	h.wantTab("templates")

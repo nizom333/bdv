@@ -47,7 +47,7 @@ type Source interface {
 	Types(ctx context.Context) ([]bd.TypeInfo, error)
 	// Memories — постоянная память bd: bd memories --json (чтение, вкладка Memory).
 	Memories(ctx context.Context) ([]bd.Memory, error)
-	// Templates — формулы: bd formula list --json (чтение, вкладка Templates).
+	// Formulas — формулы: bd formula list --json (чтение, вкладка Templates).
 	Formulas(ctx context.Context) ([]bd.Formula, error)
 	// Templates — шаблоны: bd list --include-templates (чтение, вкладка Templates).
 	Templates(ctx context.Context) ([]bd.Issue, error)
@@ -258,11 +258,11 @@ type Model struct {
 
 	// Вкладки (tabs.go). Поля дерева выше (rows, cursor, offset, selected, opts.Query,
 	// preSearch) принадлежат активной вкладке; состояние остальных лежит в views.
-	tab   tab
-	views [tabCount]tabView
-	mem   lazyTab // вкладка Memory
-	tmpl  lazyTab // вкладка Templates (формулы и шаблоны)
-	sessT lazyTab // вкладка «Сессии»: строки — ключи sess
+	tab       tab
+	views     [tabCount]tabView
+	mem       lazyTab // вкладка Memory
+	templates lazyTab // вкладка Templates (формулы и шаблоны)
+	sessT     lazyTab // вкладка «Сессии»: строки — ключи sess
 	// sess — строки вкладки «Сессии» по ключу; sessConfirm — ключ сессии, остановку
 	// которой ждёт y после x.
 	sess        map[string]sessItem
@@ -272,8 +272,8 @@ type Model struct {
 	marked map[string]bool
 	gp     groupPrompt
 
-	// picker — окно статусов f (statuspicker.go).
-	picker statusPicker
+	// statuses — окно статусов f (statuspicker.go).
+	statuses statusPicker
 
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State

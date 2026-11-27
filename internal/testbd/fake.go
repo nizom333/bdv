@@ -27,7 +27,7 @@ first=1
 tpl=0
 for a in "$@"; do
   if [ "$first" = 1 ]; then line="$a"; first=0; else line="$line$(printf '\037')$a"; fi
-  # bd list --include-templates — отдельный ответ: шаблоны (вкладка Formulas).
+  # bd list --include-templates — отдельный ответ: шаблоны (вкладка Templates).
   if [ "$a" = --include-templates ]; then tpl=1; fi
 done
 printf '%s\n' "$line" >> "$d/calls"

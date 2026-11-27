@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/tree"
@@ -87,8 +86,8 @@ func (m Model) View() string {
 		return m.queueView()
 	case ovAgent:
 		return m.agentView()
-	case ovPicker:
-		return m.pickerView()
+	case ovStatuses:
+		return m.statusesView()
 	}
 	// Поле комментария и строка имени группы — внизу главного экрана.
 	return m.mainView()
@@ -228,7 +227,8 @@ func (m Model) taskRows() int {
 }
 
 // emptyText — текст пустого дерева: нет совпадений поиска, нет готовых задач (R), нет
-// задач вовсе (или закрытые уже показаны — подсказка про c ни к чему), иначе нет открытых.
+// задач вовсе, задачи спрятаны окном статусов (подсказка про f), закрытые уже показаны
+// (подсказка про c ни к чему), иначе нет открытых.
 func (m Model) emptyText() string {
 	if m.tab != tabTasks {
 		return m.tabEmpty()
@@ -242,7 +242,7 @@ func (m Model) emptyText() string {
 	if m.forest == nil || m.forest.Len() == 0 {
 		return m.t.NoIssues
 	}
-	if m.hidingSome(func(*bd.Issue) bool { return true }) {
+	if m.hidingSome(nil) {
 		return m.t.NoShownStatuses
 	}
 	if m.opts.ShowClosed {

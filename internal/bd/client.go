@@ -453,7 +453,7 @@ func (c Client) Templates(ctx context.Context) ([]Issue, error) {
 }
 
 // IsTemplate — задача-шаблон: эпик с меткой template или шаблон-молекула bd (is_template).
-// Такие эпики не спеки (вкладка Specs), а шаблоны (вкладка Formulas).
+// Такие эпики не спеки (вкладка Specs), а шаблоны (вкладка Templates).
 func IsTemplate(is Issue) bool {
 	if is.IsTemplate {
 		return true

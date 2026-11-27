@@ -115,7 +115,7 @@ func LabelGroupRows(f *Forest, o Options) []Row {
 	var rows []Row
 	for _, name := range f.LabelGroups() {
 		st := groupStatus(f.LabelGroupTickets(name))
-		if st == "closed" && !o.ShowClosed || o.Hidden[st] {
+		if (st == "closed" && !o.ShowClosed) || o.Hidden[st] {
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(name), q) {

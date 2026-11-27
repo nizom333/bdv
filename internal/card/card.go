@@ -733,7 +733,7 @@ func ProgressBar(done, total int) string {
 }
 
 // Doc — карточка записи, которая не задача (память bd, формула, шаблон на вкладке
-// Formulas): заголовок жирным с переносом, приглушённая строка meta (если есть) и текст
+// Templates): заголовок жирным с переносом, приглушённая строка meta (если есть) и текст
 // как markdown. Текст bd очищается (Clean, CleanLine, safeANSI); строки не шире width.
 func Doc(title, meta, text, style string, width int) string {
 	b := &builder{width: width}

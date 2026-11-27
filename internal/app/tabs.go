@@ -165,7 +165,7 @@ func (m *Model) lazyOf(t tab) *lazyTab {
 	case tabMemory:
 		return &m.mem
 	case tabTemplates:
-		return &m.tmpl
+		return &m.templates
 	case tabSessions:
 		return &m.sessT
 	}

@@ -58,7 +58,7 @@ func TestStatusPickerOnlyIssueTabs(t *testing.T) {
 	h := specsHarness(t)
 	h.m.enterTab(tabMemory)
 	h.keys("f")
-	if h.m.picker.open {
+	if h.m.statuses.open {
 		t.Fatal("окно статусов открылось во вкладке памяти")
 	}
 }
@@ -127,4 +127,23 @@ func TestHiddenStatusLabelGroups(t *testing.T) {
 	})
 	h.wantTab("specs")
 	h.wantNoView("# рел")
+}
+
+// В «Спеках» только свои группы, и все скрытого статуса — подсказка f.
+func TestStatusHintSpecsGroups(t *testing.T) {
+	h := newHarness(t, `[{"id":"g1","title":"В группе","status":"in_progress","priority":2,"issue_type":"task","labels":["group:рел"],
+ "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"}]`, func(o *Options) {
+		o.View = &view.State{Tab: "specs", Hidden: []string{"in_progress"}, GroupByPriority: true}
+	})
+	h.wantTree("press f to pick statuses")
+}
+
+// Скрытого статуса только служебное событие, а события и так скрыты (e выключен):
+// f их не покажет, подсказки f нет.
+func TestStatusHintIgnoresEvents(t *testing.T) {
+	h := newHarness(t, `[{"id":"ev","title":"State change","status":"deferred","priority":4,"issue_type":"event",
+ "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"}]`, func(o *Options) {
+		o.View = &view.State{Hidden: []string{"deferred"}, GroupByPriority: true}
+	})
+	h.wantNoView("press f")
 }

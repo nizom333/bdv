@@ -90,7 +90,7 @@ func (r Row) Key() string {
 
 // Passes — фильтры статуса и типа (без Query).
 func Passes(iss *bd.Issue, o Options) bool {
-	if iss.Status == "closed" && !o.ShowClosed || o.Hidden[iss.Status] {
+	if (iss.Status == "closed" && !o.ShowClosed) || o.Hidden[iss.Status] {
 		return false
 	}
 	if iss.IssueType == "event" && !o.ShowEvents {

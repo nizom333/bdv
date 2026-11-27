@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/nizom333/bdv/internal/agent"
@@ -77,8 +78,9 @@ func Save(path string, s State) error {
 	return werr
 }
 
-// staleAfter — сколько ждёт вид проекта, чья папка пропала вместе с родителем
-// (отключённый диск или удалённое дерево): дольше его уже не ждут.
+// staleAfter — сколько ждёт вид проекта, чья папка пропала так, что это может быть
+// отключённый диск: дольше его уже не ждут. Отсчёт — от последнего открытия проекта
+// (Touch) или смены вида.
 const staleAfter = 90 * 24 * time.Hour
 
 // Prune удаляет в dir битые файлы вида и файлы проектов, которых больше нет. Остальные
@@ -101,17 +103,40 @@ func Prune(dir string) {
 	}
 }
 
-// projectGone — папки проекта точно нет: удалили её саму (родитель на месте) или её
-// нет вместе с родителем дольше staleAfter (файл вида p с тех пор не менялся). Пока
-// родителя нет недавно, это может быть отключённый диск: вид остаётся. Другая ошибка
-// stat (нет доступа) — не повод удалять.
+// projectGone — папки проекта точно нет. Сразу — если удалили её саму: родитель на
+// месте, не пуст и не каталог томов. Иначе это может быть отключённый диск, и вид ждёт
+// staleAfter с последнего открытия (время файла вида p). Другая ошибка stat (нет
+// доступа) — не повод удалять.
 func projectGone(project, p string) bool {
 	if _, err := os.Stat(project); !errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
-	if _, err := os.Stat(filepath.Dir(project)); err == nil {
+	if parentHolds(filepath.Dir(project)) {
 		return true
 	}
 	st, err := os.Stat(p)
 	return err == nil && time.Since(st.ModTime()) > staleAfter
+}
+
+// mountDirs — каталоги, где лежат подключённые тома: проект прямо в них — корень диска.
+var mountDirs = []string{"Volumes", "mnt", "media"}
+
+// parentHolds — папка parent есть, в ней что-то лежит и она не каталог томов
+// (/Volumes, /mnt, /media, /media/<user>, /run/media/<user>) и не корень: значит,
+// проект из неё удалили, а не отключили. Пустая папка — может быть точкой
+// монтирования без диска.
+func parentHolds(parent string) bool {
+	if filepath.Dir(parent) == parent || slices.Contains(mountDirs, filepath.Base(parent)) ||
+		filepath.Base(filepath.Dir(parent)) == "media" {
+		return false
+	}
+	entries, err := os.ReadDir(parent)
+	return err == nil && len(entries) > 0
+}
+
+// Touch отмечает файл вида path как открытый сейчас: staleAfter для проекта на
+// отключённом диске считается от последнего открытия. Нет файла — ничего.
+func Touch(path string) {
+	now := time.Now()
+	_ = os.Chtimes(path, now, now)
 }

@@ -379,6 +379,7 @@ func withView(o *app.Options, getenv func(string) string, home string) {
 	// Хеш в имени короткий: файл чужого проекта с тем же именем не берётся.
 	if s, ok := view.Load(p); ok && s.Project == o.ProjectDir {
 		o.View = &s
+		view.Touch(p) // проект открыт: Prune ждёт его вид 90 дней с этого момента
 	}
 	o.SaveView = func(s view.State) error { return view.Save(p, s) }
 }
