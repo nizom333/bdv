@@ -3,6 +3,10 @@
 package testbd
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -104,16 +108,15 @@ esac
 if [ -f "$f" ]; then cat "$f"; else printf '%s\n' "$def"; fi
 `
 
-// New пишет скрипт bd во временную папку и ставит её первой в PATH на время теста.
+// New кладёт bd во временную папку теста (ссылкой на общий скрипт, см. install) и
+// ставит её первой в PATH на время теста.
 func New(t testing.TB) *Fake {
 	t.Helper()
 	f := &Fake{Dir: t.TempDir(), t: t}
 	if err := os.Mkdir(f.bin(), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(f.bin(), "bd"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	f.install("bd", script)
 	t.Setenv("PATH", f.bin()+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return f
 }
@@ -286,10 +289,75 @@ func (f *Fake) CommentAdds() []CommentAdd {
 // SetPbcopy кладёт в тот же bin поддельный pbcopy: stdin уходит в файл, путь к файлу возвращается.
 func (f *Fake) SetPbcopy() (out string) {
 	f.t.Helper()
-	out = filepath.Join(f.Dir, "pbcopy.out")
-	body := "#!/bin/sh\ncat > \"$(dirname \"$0\")/../pbcopy.out\"\n"
-	if err := os.WriteFile(filepath.Join(f.bin(), "pbcopy"), []byte(body), 0o755); err != nil {
+	f.install("pbcopy", "#!/bin/sh\ncat > \"$(dirname \"$0\")/../pbcopy.out\"\n")
+	return filepath.Join(f.Dir, "pbcopy.out")
+}
+
+// Скрипты (bd, pbcopy) пишутся один раз в кеш пользователя, а в bin теста — ссылка на
+// них. macOS проверяет каждый новый исполняемый файл при первом запуске (~0,3 с): новый
+// скрипт на каждый тест — это минуты на прогон. Скрипт находит свои ответы по $0 — пути
+// ссылки, то есть в папке теста. Кеш пользователя, а не TMPDIR: в /tmp может писать
+// кто угодно. Путь — при загрузке пакета: тесты подменяют HOME (t.Setenv).
+var cacheDir = func() string {
+	d, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(d, "bdv-testbd")
+}()
+
+// install кладёт в bin исполняемый name с содержимым body: ссылкой на общий файл, а если
+// кеша нет — файлом.
+func (f *Fake) install(name, body string) {
+	f.t.Helper()
+	dst := filepath.Join(f.bin(), name)
+	// Прежний (повторный SetPbcopy) — убрать: запись в ссылку прошла бы в общий файл.
+	if err := os.Remove(dst); err != nil && !errors.Is(err, os.ErrNotExist) {
 		f.t.Fatal(err)
 	}
-	return out
+	shared, err := cachedScript(name, body)
+	if err == nil {
+		if err = os.Symlink(shared, dst); err == nil {
+			return
+		}
+	}
+	// Без общего файла тесты верны, но на macOS медленнее (новый файл на каждый тест).
+	f.t.Logf("testbd: %s without the shared script: %v", name, err)
+	if err := os.WriteFile(dst, []byte(body), 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// cachedScript — общий файл скрипта name с содержимым body: имя — по хешу содержимого
+// (другая версия testbd — другой файл); подменённый или удалённый пишется заново, через
+// временный файл (пакеты тестов идут параллельно).
+func cachedScript(name, body string) (string, error) {
+	if cacheDir == "" {
+		return "", errors.New("no user cache dir")
+	}
+	sum := sha256.Sum256([]byte(body))
+	p := filepath.Join(cacheDir, name+"-"+hex.EncodeToString(sum[:8]))
+	if st, err := os.Stat(p); err == nil && st.Mode()&0o111 != 0 {
+		if b, err := os.ReadFile(p); err == nil && bytes.Equal(b, []byte(body)) {
+			return p, nil
+		}
+	}
+	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(cacheDir, name+"-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	_, werr := tmp.WriteString(body)
+	merr := tmp.Chmod(0o755)
+	if err := errors.Join(werr, merr, tmp.Close()); err != nil {
+		_ = os.Remove(tmp.Name())
+		return "", err
+	}
+	if err := os.Rename(tmp.Name(), p); err != nil {
+		_ = os.Remove(tmp.Name())
+		return "", err
+	}
+	return p, nil
 }
