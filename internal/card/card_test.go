@@ -51,7 +51,7 @@ func lines(out string) []string { return strings.Split(ansi.Strip(out), "\n") }
 
 func TestHeader(t *testing.T) {
 	out, _ := render(Input{Issue: base()})
-	for _, want := range []string{"Эпик", "IN PROGRESS", "#ui", "created 2026-09-23 · updated 2026-09-23"} {
+	for _, want := range []string{"Эпик", "IN PROGRESS", "ui · bug", "2026-09-23"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("нет %q в:\n%s", want, out)
 		}
@@ -70,35 +70,70 @@ func TestCardTitleNoDuplicateID(t *testing.T) {
 	}
 }
 
-// Под заголовком строка чипов: бейдж, приоритет, тип, исполнитель; затем метки, затем даты.
-func TestCardChips(t *testing.T) {
+// Под заголовком — тонкая линия и поля с подписями двумя колонками: статус и
+// приоритет, тип и исполнитель, метки на всю ширину, даты.
+func TestCardFieldTable(t *testing.T) {
 	out, _ := render(Input{Issue: base()})
 	ls := lines(out)
-	chips := ls[1]
-	last := -1
-	for _, want := range []string{"IN PROGRESS", "P1", "epic", "@alice"} {
-		i := strings.Index(chips, want)
-		if i <= last {
-			t.Fatalf("чипы %q: нет %q по порядку", chips, want)
+	if !strings.HasPrefix(ls[1], "────") {
+		t.Fatalf("под заголовком нет линии: %q", ls[1])
+	}
+	want := [][]string{
+		{"Status", "IN PROGRESS", "Priority", "P1"},
+		{"Type", "epic", "Assignee", "@alice"},
+		{"Labels", "ui · bug"},
+		{"Created", "2026-09-23", "Updated", "2026-09-23"},
+	}
+	for i, w := range want {
+		l := ls[2+i]
+		from := 0
+		for _, part := range w {
+			k := strings.Index(l[from:], part)
+			if k < 0 {
+				t.Fatalf("строка %d %q: нет %q по порядку\n%s", i, l, part, out)
+			}
+			from += k + len(part)
 		}
-		last = i
 	}
-	if strings.Contains(chips, "in_progress") {
-		t.Errorf("сырой статус в чипах: %q", chips)
+	if strings.Contains(out, "in_progress") || strings.Contains(out, "#ui") {
+		t.Errorf("сырой статус или # у меток:\n%s", out)
 	}
-	if got := strings.TrimSpace(ls[2]); got != "#ui #bug" {
-		t.Errorf("строка меток = %q", got)
-	}
-	if !strings.HasPrefix(ls[3], "created 2026-09-23") {
-		t.Errorf("строка дат = %q", ls[3])
-	}
-	// Без исполнителя и меток чипов меньше, строки меток нет.
+	// Без исполнителя и меток — строк меньше, пустых полей нет.
 	is := base()
 	is.Assignee, is.Labels = "", nil
 	out, _ = render(Input{Issue: is})
-	ls = lines(out)
-	if strings.Contains(ls[1], "@") || !strings.HasPrefix(ls[2], "created") {
-		t.Errorf("лишнее без исполнителя и меток:\n%s", out)
+	if strings.Contains(out, "Assignee") || strings.Contains(out, "Labels") {
+		t.Errorf("пустые поля:\n%s", out)
+	}
+}
+
+// Узкая карточка — поля одной колонкой.
+func TestCardFieldTableNarrow(t *testing.T) {
+	out, _ := Render(Input{Issue: base(), Style: "notty", Width: 36})
+	ls := lines(out)
+	if !strings.HasPrefix(strings.TrimSpace(ls[2]), "Status") || !strings.HasPrefix(strings.TrimSpace(ls[3]), "Priority") {
+		t.Fatalf("узко не одной колонкой:\n%s", out)
+	}
+	for _, l := range ls {
+		if ansi.StringWidth(l) > 36 {
+			t.Fatalf("строка шире 36: %q", l)
+		}
+	}
+}
+
+// Строка заметок вида «а. | б. | в.» — пунктами списка; таблица markdown — как есть.
+func TestCardPipesAsList(t *testing.T) {
+	is := base()
+	is.Notes = "Состояние: актуальна. | Уже есть в коде: экран. | Нет: категорий трат."
+	is.Description = "| a | b |\n|---|---|\n| 1 | 2 |"
+	out, _ := render(Input{Issue: is})
+	for _, want := range []string{"• Состояние: актуальна.", "• Уже есть в коде: экран.", "• Нет: категорий трат."} {
+		if !strings.Contains(ansi.Strip(out), want) {
+			t.Errorf("нет пункта %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(ansi.Strip(out), "• a") {
+		t.Errorf("таблица стала списком:\n%s", out)
 	}
 }
 
@@ -185,7 +220,7 @@ func TestStatusBadges(t *testing.T) {
 	}
 	// В карточке — бейдж языка карточки.
 	out, _ := render(Input{Issue: base(), Text: i18n.For(i18n.RU)})
-	if !strings.Contains(lines(out)[1], "В РАБОТЕ") {
+	if !strings.Contains(lines(out)[2], "В РАБОТЕ") {
 		t.Errorf("нет русского бейджа:\n%s", out)
 	}
 	// Цвета статусов: open — обычный, остальные заданы и различаются.
@@ -265,12 +300,12 @@ func TestClosedHeader(t *testing.T) {
 	is.ClosedAt = &c
 	is.CloseReason = "Closed"
 	out, _ := render(Input{Issue: is})
-	if !strings.Contains(out, "closed 2026-09-24 (Closed)") {
+	if !strings.Contains(out, "Closed    2026-09-24 (Closed)") {
 		t.Errorf("нет закрытия:\n%s", out)
 	}
 }
 
-// Подписи дат берутся из каталога: nil — английский, RU — русский.
+// Подписи полей берутся из каталога: nil — английский, RU — русский.
 func TestHeaderLang(t *testing.T) {
 	is := base()
 	c := ts("2026-09-24T10:00:00Z")
@@ -279,9 +314,9 @@ func TestHeaderLang(t *testing.T) {
 		text *i18n.Catalog
 		want string
 	}{
-		{nil, "created 2026-09-23 · updated 2026-09-23 · closed 2026-09-24"},
-		{i18n.For(i18n.EN), "created 2026-09-23 · updated 2026-09-23 · closed 2026-09-24"},
-		{i18n.For(i18n.RU), "создана 2026-09-23 · обновлена 2026-09-23 · закрыта 2026-09-24"},
+		{nil, "Closed    2026-09-24"},
+		{i18n.For(i18n.EN), "Created   2026-09-23"},
+		{i18n.For(i18n.RU), "Закрыта      2026-09-24"},
 	}
 	for _, tc := range cases {
 		out, _ := render(Input{Issue: is, Text: tc.text})
@@ -600,7 +635,11 @@ func testTableFits(t *testing.T, md string) {
 				if lw := ansi.StringWidth(l); lw > w {
 					t.Errorf("%s/%d: строка %d шириной %d: %q", style, w, i, lw, l)
 				}
-				// Разделитель шапки: только линии и перекрестья.
+				// Разделитель шапки таблицы: только линии и перекрестья. Строка 1 — линия
+				// под заголовком карточки, не таблица.
+				if i == 1 {
+					continue
+				}
 				if strings.Contains(l, "---") || strings.Contains(l, "───") {
 					if strings.Trim(strings.TrimSpace(l), "-─|┼:") == "" {
 						rule = append(rule, i)

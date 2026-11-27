@@ -161,13 +161,13 @@ func TestJumpToBlockedKeepsReady(t *testing.T) {
 	h.wantStatus("ready")
 }
 
-// Карточка: под чипами строка «⊘ waiting on N open blocker(s)», только у заблокированной.
+// Карточка: под полями строка «⊘ waiting on N open blocker(s)», только у заблокированной.
 func TestCardWaitingLine(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain)
 	h.keys("j")
 	h.wantSelected("ep.1")
-	if ls := h.cardLines(); len(ls) < 3 || strings.TrimSpace(ls[2]) != "⊘ waiting on 1 open blocker" {
-		t.Fatalf("третья строка карточки не «⊘ waiting on 1 open blocker»:\n%s", h.view())
+	if !slices.ContainsFunc(h.cardLines(), func(l string) bool { return strings.TrimSpace(l) == "⊘ waiting on 1 open blocker" }) {
+		t.Fatalf("в карточке нет строки «⊘ waiting on 1 open blocker»:\n%s", h.view())
 	}
 	h.wantCard("Blocked by")
 	h.keys("j")

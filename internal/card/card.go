@@ -610,11 +610,13 @@ func chips(items []string, sep string, width int) string {
 }
 
 // labelChip — метка «#name» в цвете по хешу текста.
-func labelChip(l string) string {
+func labelChip(l string) string { return labelStyle(l).Render("#" + l) }
+
+// labelStyle — цвет метки l: свой у каждой метки, один и тот же от запуска к запуску.
+func labelStyle(l string) lipgloss.Style {
 	h := fnv.New32a()
 	h.Write([]byte(l))
-	c := labelColors[h.Sum32()%uint32(len(labelColors))]
-	return lipgloss.NewStyle().Foreground(c).Render("#" + l)
+	return lipgloss.NewStyle().Foreground(labelColors[h.Sum32()%uint32(len(labelColors))])
 }
 
 func date(t time.Time) string { return t.Format("2006-01-02") }
@@ -795,19 +797,10 @@ func Render(in Input) (string, []string) {
 		t = i18n.For(i18n.EN)
 	}
 
-	// Шапка: заголовок, чипы, метки, даты, пометка.
+	// Шапка: заголовок, линия, поля с подписями, затем ⊘ ждёт, сессия, пометка.
 	b.sb.WriteString(wrap(CleanLine(is.Title), w, &bold) + "\n")
-	meta := []string{StatusBadge(is.Status, t), prio(is.Priority)}
-	if typ := CleanLine(is.IssueType); typ != "" {
-		meta = append(meta, faint.Render("["+typ+"]"))
-	}
-	if is.Assignee != "" {
-		meta = append(meta, accentSt.Render("@"+CleanLine(is.Assignee)))
-	}
-	if in.Progress != "" {
-		meta = append(meta, in.Progress)
-	}
-	b.sb.WriteString(chips(meta, "  ", w) + "\n")
+	b.sb.WriteString(faint.Render(strings.Repeat("─", max(0, w))) + "\n")
+	b.sb.WriteString(fieldTable(headerFields(in, t), w) + "\n")
 	if in.Blockers > 0 {
 		// Перенос по простому тексту, затем знак в начале красится цветом blocked.
 		line := wrap(BlockedMark+" "+t.WaitingOn(in.Blockers), w, nil)
@@ -817,21 +810,6 @@ func Render(in Input) (string, []string) {
 	if in.Session != "" {
 		b.sb.WriteString(ansi.Truncate(in.Session, w, "…") + "\n")
 	}
-	if len(is.Labels) > 0 {
-		tags := make([]string, len(is.Labels))
-		for i, l := range is.Labels {
-			tags[i] = labelChip(CleanLine(l))
-		}
-		b.sb.WriteString(chips(tags, " ", w) + "\n")
-	}
-	dates := t.CardCreated + " " + date(is.CreatedAt.Local()) + " · " + t.CardUpdated + " " + date(is.UpdatedAt.Local())
-	if is.ClosedAt != nil {
-		dates += " · " + t.CardClosed + " " + date(is.ClosedAt.Local())
-		if is.CloseReason != "" {
-			dates += " (" + CleanLine(is.CloseReason) + ")"
-		}
-	}
-	b.sb.WriteString(wrap(dates, w, &faint) + "\n")
 	if in.Notice != "" {
 		b.sb.WriteString(wrap("⚠ "+CleanLine(in.Notice), w, &warn) + "\n")
 	}
@@ -840,7 +818,7 @@ func Render(in Input) (string, []string) {
 	for _, s := range []struct{ title, text string }{{"Description", is.Description}, {"Notes", is.Notes}} {
 		if strings.TrimSpace(s.text) != "" {
 			b.section(s.title)
-			b.sb.WriteString(markdown(Clean(s.text), in.Style, w) + "\n")
+			b.sb.WriteString(markdown(pipesToList(Clean(s.text)), in.Style, w) + "\n")
 		}
 	}
 	// Поля спеки (v1.4): Spec — путь или ссылка одной строкой (длинная переносится
@@ -985,4 +963,161 @@ func Markdown(is *bd.Issue) string {
 		}
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+// field — поле шапки карточки: подпись и значение (уже окрашенное).
+type field struct{ label, value string }
+
+// headerFields — строки полей шапки: пара полей — две колонки, одно — на всю ширину.
+// Пустые поля не показываются.
+func headerFields(in Input, t *i18n.Catalog) [][]field {
+	is := in.Issue
+	rows := [][]field{{{t.FieldStatus, StatusBadge(is.Status, t)}, {t.FieldPriority, prio(is.Priority)}}}
+	var pair []field
+	if typ := CleanLine(is.IssueType); typ != "" {
+		pair = append(pair, field{t.FieldType, typ})
+	}
+	if is.Assignee != "" {
+		pair = append(pair, field{t.FieldAssignee, accentSt.Render("@" + CleanLine(is.Assignee))})
+	}
+	if len(pair) > 0 {
+		rows = append(rows, pair)
+	}
+	if len(is.Labels) > 0 {
+		tags := make([]string, len(is.Labels))
+		for i, l := range is.Labels {
+			l = CleanLine(l)
+			tags[i] = labelStyle(l).Render(l)
+		}
+		rows = append(rows, []field{{t.FieldLabels, strings.Join(tags, faint.Render(" · "))}})
+	}
+	if in.Progress != "" {
+		rows = append(rows, []field{{t.FieldProgress, in.Progress}})
+	}
+	rows = append(rows, []field{{t.FieldCreated, date(is.CreatedAt.Local())}, {t.FieldUpdated, date(is.UpdatedAt.Local())}})
+	if is.ClosedAt != nil {
+		v := date(is.ClosedAt.Local())
+		if is.CloseReason != "" {
+			v += " (" + CleanLine(is.CloseReason) + ")"
+		}
+		rows = append(rows, []field{{t.FieldClosed, v}})
+	}
+	return rows
+}
+
+// fieldTable — поля шириной w: подписи бледные, значения — через два пробела после самой
+// длинной подписи. Пары — двумя колонками, если вторая влезает целиком; иначе каждое
+// поле своей строкой. Длинное значение переносится с отступом под значением.
+func fieldTable(rows [][]field, w int) string {
+	lw := 0
+	for _, r := range rows {
+		for _, f := range r {
+			lw = max(lw, ansi.StringWidth(f.label))
+		}
+	}
+	cell := func(f field) string { return faint.Render(padRight(f.label, lw)) + "  " + f.value }
+	cw := 0
+	for _, r := range rows {
+		if len(r) == 2 {
+			cw = max(cw, ansi.StringWidth(cell(r[0])))
+		}
+	}
+	two := true
+	for _, r := range rows {
+		if len(r) == 2 && cw+3+ansi.StringWidth(cell(r[1])) > w {
+			two = false
+		}
+	}
+	var out []string
+	for _, r := range rows {
+		if len(r) == 2 && two {
+			out = append(out, padRight(cell(r[0]), cw)+"   "+cell(r[1]))
+			continue
+		}
+		for _, f := range r {
+			vw := w - lw - 2
+			if vw < minValueWidth {
+				// Совсем узко: подпись строкой, значение под ней — бейдж не рвётся.
+				out = append(out, faint.Render(f.label))
+				for _, l := range strings.Split(wrap(f.value, max(1, w-2), nil), "\n") {
+					out = append(out, "  "+l)
+				}
+				continue
+			}
+			for i, l := range strings.Split(wrap(f.value, vw, nil), "\n") {
+				if i == 0 {
+					out = append(out, faint.Render(padRight(f.label, lw))+"  "+l)
+				} else {
+					out = append(out, strings.Repeat(" ", lw+2)+l)
+				}
+			}
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// minValueWidth — уже этого значение поля идёт строкой под подписью: так влезает
+// бейдж статуса целиком (« IN PROGRESS »).
+const minValueWidth = 13
+
+// padRight — s с пробелами справа до ширины n (по видимой ширине).
+func padRight(s string, n int) string {
+	if d := n - ansi.StringWidth(s); d > 0 {
+		return s + strings.Repeat(" ", d)
+	}
+	return s
+}
+
+// tableDelim — строка-разделитель таблицы markdown (`|---|:--|`, `--- | ---`).
+var tableDelim = regexp.MustCompile(`^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$`)
+
+// pipesToList — строки вида «а. | б. | в.» (так агенты пишут заметки одной строкой)
+// становятся пунктами списка markdown. Таблицы (блок со строкой-разделителем, в том
+// числе без крайних «|») и код не трогаются.
+func pipesToList(text string) string {
+	lines := strings.Split(text, "\n")
+	// table[i] — строка i в блоке таблицы: блок — строки между пустыми.
+	table := make([]bool, len(lines))
+	for start := 0; start < len(lines); {
+		end := start
+		for end < len(lines) && strings.TrimSpace(lines[end]) != "" {
+			end++
+		}
+		isTable := false
+		for _, l := range lines[start:end] {
+			if tableDelim.MatchString(l) {
+				isTable = true
+			}
+		}
+		for k := start; k < end; k++ {
+			table[k] = isTable
+		}
+		start = end + 1
+	}
+	var out []string
+	fence := ""
+	for i, l := range lines {
+		if f := fenceOf(l); f != "" {
+			if fence == "" {
+				fence = f
+			} else if strings.HasPrefix(strings.TrimSpace(l), fence) {
+				fence = ""
+			}
+			out = append(out, l)
+			continue
+		}
+		t := strings.TrimSpace(l)
+		if fence != "" || table[i] || strings.HasPrefix(t, "|") || !strings.Contains(t, " | ") {
+			out = append(out, l)
+			continue
+		}
+		out = append(out, "")
+		for _, item := range strings.Split(t, " | ") {
+			if item = strings.TrimSpace(item); item != "" {
+				out = append(out, "- "+item)
+			}
+		}
+		out = append(out, "")
+	}
+	return strings.Join(out, "\n")
 }

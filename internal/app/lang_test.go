@@ -139,7 +139,7 @@ func TestNoCyrillicInEnglishUI(t *testing.T) {
 	h.wantView("Tasks (", "updated 15:04:05", "? help")
 	h.keys("j")
 	h.wantSelected("ep.1")
-	h.wantView("created 2026-11-02", "updated 2026-11-11", "Blocked by", "First comment")
+	h.wantView("Created", "2026-11-02", "Updated", "2026-11-11", "Blocked by", "First comment")
 	h.noCyrillic("карточка")
 	// v1.2: знак ⊘, счётчик ждущих, строка карточки, фильтр R и его пустое дерево.
 	h.wantView("ep.1 ⊘ Record card", "⊘ 1", "⊘ waiting on 1 open blocker")
@@ -149,7 +149,7 @@ func TestNoCyrillicInEnglishUI(t *testing.T) {
 	h.wantStatus("closed")
 	h.keys("j")
 	h.wantSelected("ep.2")
-	h.wantView("closed 2026-11-12 (done)")
+	h.wantView("2026-11-12 (done)")
 	h.noCyrillic("закрытая карточка")
 	h.keys("c")
 
@@ -336,7 +336,7 @@ func TestRussianUI(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain, ru)
 	h.wantView("Задачи (6)", "обновлено 15:04:05", "? справка")
 	h.keys("j")
-	h.wantView("создана 2026-11-02", "обновлена 2026-11-11")
+	h.wantView("Создана", "2026-11-02", "Обновлена", "2026-11-11")
 	h.keys("y")
 	h.wantView("скопирован ID: ep.1")
 	h.keys("?")

@@ -62,9 +62,9 @@ func TestFramesAndTitles(t *testing.T) {
 	if !strings.HasPrefix(tl[0], " ▾ P1 · 2") || !strings.Contains(tl[1], "○ fjpw Первая") {
 		t.Errorf("строки дерева:\n%s", strings.Join(tl, "\n"))
 	}
-	// Карточка: заголовок задачи без ID, затем чипы.
+	// Карточка: заголовок задачи без ID, линия, затем поля.
 	cl := h.cardLines()
-	if strings.TrimSpace(cl[0]) != "Первая" || !strings.Contains(cl[1], "OPEN") || strings.Contains(cl[0]+cl[1], "acme") {
+	if strings.TrimSpace(cl[0]) != "Первая" || !strings.Contains(cl[2], "OPEN") || strings.Contains(cl[0]+cl[2], "acme") {
 		t.Errorf("карточка:\n%s", strings.Join(cl, "\n"))
 	}
 	// Заголовок группы в рамке карточки — P1, сводка в той же рамке.

@@ -274,8 +274,11 @@ type Catalog struct {
 	LinksFailedFmt    string
 	CommentsFailedFmt string
 	CardCreated       string
-	CardUpdated       string
-	CardClosed        string
+	// Подписи полей шапки карточки.
+	FieldStatus, FieldPriority, FieldType, FieldAssignee, FieldLabels string
+	FieldProgress, FieldCreated, FieldUpdated, FieldClosed            string
+	CardUpdated                                                       string
+	CardClosed                                                        string
 	// Строка заблокированной задачи под чипами: число и форма «открытый блокер»; знак ⊘ — снаружи.
 	WaitingOnFmt   string
 	TicketWaitsFmt string // тикет спеки ждёт открытых блокеров: их id
