@@ -24,6 +24,7 @@ import (
 	"github.com/nizom333/bdv/internal/keymap"
 	"github.com/nizom333/bdv/internal/prefs"
 	"github.com/nizom333/bdv/internal/queue"
+	"github.com/nizom333/bdv/internal/theme"
 	"github.com/nizom333/bdv/internal/tree"
 	"github.com/nizom333/bdv/internal/view"
 )
@@ -374,6 +375,8 @@ func New(o Options) Model {
 		forceComments:   map[string]bool{},
 		marked:          map[string]bool{},
 	}
+	// Тема — общая для программы палитра: каждая модель ставит свою (из настроек).
+	setTheme(theme.Lookup(o.Prefs.Theme))
 	var bad []string
 	m.keys, bad = keymap.New(o.Keys)
 	m.t = m.t.With(m.keys.Render)

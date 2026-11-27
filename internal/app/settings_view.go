@@ -25,9 +25,6 @@ func (m Model) settingsConfirmParts() []part {
 	return append(parts, part{lines: []string{m.t.SettingConfirmKeys}, must: true, wrap: true, keys: true, st: faintSt})
 }
 
-// warnSt — предупреждение в подтверждении.
-var warnSt = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "130", Dark: "214"})
-
 // settingsConfirmFits — подтверждение помещается в рамку целиком, с переносами: человек
 // видит, что меняет, и все предупреждения. Размер окна неизвестен или меньше минимального —
 // не помещается.

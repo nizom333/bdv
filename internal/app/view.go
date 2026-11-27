@@ -10,6 +10,7 @@ import (
 
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/i18n"
+	"github.com/nizom333/bdv/internal/theme"
 	"github.com/nizom333/bdv/internal/tree"
 )
 
@@ -21,23 +22,32 @@ const activeMark = "◆"
 const blockedMark = card.BlockedMark
 
 var (
-	faintSt  = lipgloss.NewStyle().Faint(true)
-	boldSt   = lipgloss.NewStyle().Bold(true)
-	accentSt = lipgloss.NewStyle().Foreground(card.Accent)
-	errorSt  = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "160", Dark: "196"})
+	faintSt = lipgloss.NewStyle().Faint(true)
+	boldSt  = lipgloss.NewStyle().Bold(true)
+	// Цветные стили — из текущей темы (setTheme).
+	accentSt, errorSt, warnSt lipgloss.Style
 	// Рамки: активная акцентного цвета, неактивная приглушённая.
-	borderOn  = lipgloss.NewStyle().Foreground(card.Accent)
-	borderOff = lipgloss.NewStyle().Foreground(card.Muted)
+	borderOn, borderOff lipgloss.Style
 	// Выбранная строка дерева: цветной фон в активной панели, серый — в неактивной.
-	// Фон подобран по контрасту WCAG с цветами строки (иконки статусов, P0/P1): прежний
-	// 60 давал красному 196 лишь 1.5:1. Активная: тёмная — тёмно-синий 17 (196 — 4.5:1,
-	// 208 — 7.5:1), светлая — 195 (160 — 5.1:1, 136 — 3.1:1). Неактивная: 236 (196 —
-	// 3.3:1; у 237 было 2.8:1) и 254 (160 — 4.3:1).
-	selOn = lipgloss.NewStyle().
-		Background(lipgloss.AdaptiveColor{Light: "195", Dark: "17"}).
-		Foreground(lipgloss.AdaptiveColor{Light: "235", Dark: "255"})
-	selOff = lipgloss.NewStyle().Background(lipgloss.AdaptiveColor{Light: "254", Dark: "236"})
+	// У темы терминала фон подобран по контрасту WCAG с цветами строки (иконки
+	// статусов, P0/P1): тёмная — тёмно-синий 17 (196 — 4.5:1, 208 — 7.5:1), светлая —
+	// 195 (160 — 5.1:1, 136 — 3.1:1); неактивная — 236 и 254.
+	selOn, selOff lipgloss.Style
 )
+
+func init() { setTheme(theme.Lookup("")) }
+
+// setTheme ставит цвета темы th: стили экрана и палитру карточек (card.SetTheme).
+func setTheme(th theme.Theme) {
+	card.SetTheme(th)
+	accentSt = lipgloss.NewStyle().Foreground(th.Accent)
+	errorSt = lipgloss.NewStyle().Foreground(th.Error)
+	warnSt = lipgloss.NewStyle().Foreground(th.Warn)
+	borderOn = lipgloss.NewStyle().Foreground(th.Accent)
+	borderOff = lipgloss.NewStyle().Foreground(th.Muted)
+	selOn = lipgloss.NewStyle().Background(th.SelBg).Foreground(th.SelFg)
+	selOff = lipgloss.NewStyle().Background(th.SelOff)
+}
 
 // pad добивает строку пробелами до ширины w.
 func pad(s string, w int) string {

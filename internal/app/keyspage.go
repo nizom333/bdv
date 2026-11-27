@@ -5,17 +5,20 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/keymap"
 	"github.com/nizom333/bdv/internal/prefs"
+	"github.com/nizom333/bdv/internal/theme"
 )
 
 // --- Страница «bdv» экрана настроек (Tab) ---
 //
-// Два раздела: «Интерфейс» — язык и где карточка задачи (internal/prefs), и «Клавиши» —
+// Два раздела: «Интерфейс» — язык, где карточка задачи и цвета (internal/prefs,
+// internal/theme), и «Клавиши» —
 // свои клавиши действий главного экрана (internal/keymap). Всё сохраняется сразу
 // в ~/.config/bdv/config.json (Options.SavePrefs, Options.SaveKeys): это локально
 // и обратимо, подтверждение y не нужно; u возвращает умолчание. Страница не зависит
@@ -38,13 +41,25 @@ type keysPage struct {
 }
 
 // prefItems — настройки интерфейса на странице, по порядку.
-var prefItems = []string{"lang", "card"}
+var prefItems = []string{"lang", "card", "theme"}
 
 // prefChoice — вариант настройки интерфейса: значение в prefs и подпись.
 type prefChoice struct{ value, label string }
 
 // prefChoices — варианты настройки item по порядку списка.
 func (m Model) prefChoices(item string) []prefChoice {
+	if item == "theme" {
+		// Образцы — одной колонкой: после самого длинного названия.
+		tw := 0
+		for _, th := range theme.All {
+			tw = max(tw, ansi.StringWidth(th.Title))
+		}
+		var out []prefChoice
+		for _, th := range theme.All {
+			out = append(out, prefChoice{th.Name, pad(th.Title, tw+2) + swatch(th)})
+		}
+		return out
+	}
 	if item == "lang" {
 		return []prefChoice{
 			{"", m.t.LangAuto(langName(m.o.AutoLang))},
@@ -65,8 +80,11 @@ func langName(l i18n.Lang) string {
 
 // prefValue — текущее значение настройки item; пустое Card — справа.
 func (m Model) prefValue(item string) string {
-	if item == "lang" {
+	switch item {
+	case "lang":
 		return m.o.Prefs.Lang
+	case "theme":
+		return theme.Lookup(m.o.Prefs.Theme).Name
 	}
 	if m.o.Prefs.Card == "" {
 		return prefs.CardRight
@@ -77,6 +95,9 @@ func (m Model) prefValue(item string) string {
 // prefLabel — подпись текущего значения настройки item.
 func (m Model) prefLabel(item string) string {
 	v := m.prefValue(item)
+	if item == "theme" {
+		return theme.Lookup(v).Title // образцы — только в списке вариантов
+	}
 	for _, c := range m.prefChoices(item) {
 		if c.value == v {
 			return c.label
@@ -184,9 +205,15 @@ func (m *Model) captureKey(msg tea.KeyMsg) {
 // setPref ставит настройку интерфейса item ("" — по умолчанию) и сохраняет её.
 func (m *Model) setPref(item, value string) {
 	p := m.o.Prefs
-	if item == "lang" {
+	switch item {
+	case "lang":
 		p.Lang = value
-	} else {
+	case "theme":
+		p.Theme = value
+		if value == theme.Terminal {
+			p.Theme = "" // тема терминала — по умолчанию: в файле не нужна
+		}
+	default:
 		p.Card = value
 		if value == prefs.CardRight {
 			p.Card = "" // справа — по умолчанию: в файле не нужно
@@ -204,6 +231,10 @@ func (m *Model) setPref(item, value string) {
 // applyPrefs ставит настройки интерфейса p сразу: язык — весь каталог текстов (с
 // текущими клавишами) и кеш карточек; место карточки — раскладку.
 func (m *Model) applyPrefs(p prefs.Prefs) {
+	if theme.Lookup(p.Theme).Name != theme.Lookup(m.o.Prefs.Theme).Name {
+		setTheme(theme.Lookup(p.Theme))
+		clear(m.renders) // карточки отрисованы прежними цветами
+	}
 	m.o.Prefs = p
 	lang := m.o.AutoLang
 	switch p.Lang {
@@ -302,12 +333,24 @@ func (m Model) pageLines(tw int) (lines []string, curLine int) {
 }
 
 // prefIcons — значки настроек интерфейса.
-var prefIcons = map[string]string{"lang": "◎", "card": "▣"}
+var prefIcons = map[string]string{"lang": "◎", "card": "▣", "theme": "◑"}
+
+// swatch — образцы цветов темы th: статусы в работе, закрыта, ждёт, P0 и акцент.
+func swatch(th theme.Theme) string {
+	dot := func(c lipgloss.AdaptiveColor, s string) string {
+		return lipgloss.NewStyle().Foreground(c).Render(s)
+	}
+	return dot(th.Status["in_progress"], "◐") + " " + dot(th.Status["closed"], "✓") + " " +
+		dot(th.Status["blocked"], "⊘") + " " + dot(th.P0, "P0") + " " + dot(th.Accent, "◆")
+}
 
 // prefName — название настройки интерфейса.
 func (m Model) prefName(item string) string {
-	if item == "lang" {
+	switch item {
+	case "lang":
 		return m.t.PrefLang
+	case "theme":
+		return m.t.PrefTheme
 	}
 	return m.t.PrefCard
 }

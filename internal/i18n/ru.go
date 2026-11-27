@@ -45,6 +45,7 @@ var ru = &Catalog{
 	SecKeys:            "Клавиши",
 	PrefLang:           "Язык",
 	PrefCard:           "Карточка задачи",
+	PrefTheme:          "Цвета",
 	LangAutoFmt:        "по системе (%s)",
 	CardRightLabel:     "справа от списка",
 	CardBottomLabel:    "под списком",

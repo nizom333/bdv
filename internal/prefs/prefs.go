@@ -1,5 +1,5 @@
 // Package prefs — настройки интерфейса bdv (раздел "ui" файла ~/.config/bdv/config.json):
-// язык и где показывать карточку задачи. Меняются на странице «bdv» экрана настроек.
+// язык, где показывать карточку задачи и цветовая тема. Меняются на странице «bdv» экрана настроек.
 package prefs
 
 import (
@@ -19,6 +19,8 @@ type Prefs struct {
 	Lang string `json:"lang,omitempty"`
 	// Card — CardRight, CardBottom или "" — справа.
 	Card string `json:"card,omitempty"`
+	// Theme — имя цветовой темы (internal/theme); "" — цвета терминала.
+	Theme string `json:"theme,omitempty"`
 }
 
 // Language — язык интерфейса: BDV_LANG из окружения главнее всего, затем Lang, затем

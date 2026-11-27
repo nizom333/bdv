@@ -17,6 +17,7 @@ import (
 
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/i18n"
+	"github.com/nizom333/bdv/internal/theme"
 )
 
 // Input — всё, что нужно для рендера карточки.
@@ -55,41 +56,42 @@ const maxLinks = 9
 // BlockedMark — знак заблокированной задачи (есть открытый блокер), красный.
 const BlockedMark = "⊘"
 
-// Палитра: только AdaptiveColor, светлый и тёмный фон.
+// Палитра — цвета текущей темы (SetTheme; по умолчанию — тема терминала).
 var (
 	// Accent — акцентный цвет: заголовки секций, номера ссылок, активная рамка.
-	Accent = lipgloss.AdaptiveColor{Light: "62", Dark: "105"}
+	Accent lipgloss.AdaptiveColor
 	// Muted — приглушённый цвет: неактивная рамка, линии.
-	Muted = lipgloss.AdaptiveColor{Light: "250", Dark: "240"}
+	Muted lipgloss.AdaptiveColor
 
 	faint    = lipgloss.NewStyle().Faint(true)
 	bold     = lipgloss.NewStyle().Bold(true)
+	accentSt lipgloss.Style
+	ruleSt   lipgloss.Style
+	warn     lipgloss.Style
+	prioSt   map[int]lipgloss.Style
+	// labelColors — цвета меток; цвет метки выбирается по хешу её текста.
+	labelColors []lipgloss.AdaptiveColor
+	// statusColors — цвета статусов; open и неизвестные — обычный цвет текста.
+	statusColors map[string]lipgloss.AdaptiveColor
+)
+
+func init() { SetTheme(theme.Lookup("")) }
+
+// SetTheme ставит цвета темы th для карточек, значков статусов, приоритетов и меток.
+// Палитра общая для всей программы: тему меняет модель (app), из одной горутины.
+func SetTheme(th theme.Theme) {
+	Accent, Muted = th.Accent, th.Muted
 	accentSt = lipgloss.NewStyle().Foreground(Accent)
-	ruleSt   = lipgloss.NewStyle().Foreground(Muted)
-	warn     = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "136", Dark: "214"})
-	prioSt   = map[int]lipgloss.Style{
-		0: lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "160", Dark: "196"}),
-		1: lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "166", Dark: "208"}),
+	ruleSt = lipgloss.NewStyle().Foreground(Muted)
+	warn = lipgloss.NewStyle().Foreground(th.Warn)
+	prioSt = map[int]lipgloss.Style{
+		0: lipgloss.NewStyle().Foreground(th.P0),
+		1: lipgloss.NewStyle().Foreground(th.P1),
 		3: faint,
 		4: faint,
 	}
-	// labelColors — цвета чипов меток; цвет метки выбирается по хешу её текста.
-	labelColors = []lipgloss.AdaptiveColor{
-		{Light: "25", Dark: "75"},
-		{Light: "90", Dark: "176"},
-		{Light: "29", Dark: "79"},
-		{Light: "130", Dark: "215"},
-		{Light: "31", Dark: "117"},
-		{Light: "125", Dark: "211"},
-	}
-)
-
-// statusColors — цвета статусов; open и неизвестные — обычный цвет текста.
-var statusColors = map[string]lipgloss.AdaptiveColor{
-	"in_progress": {Light: "136", Dark: "220"},
-	"blocked":     {Light: "160", Dark: "196"},
-	"deferred":    {Light: "30", Dark: "44"},
-	"closed":      {Light: "28", Dark: "77"},
+	labelColors = th.Labels
+	statusColors = th.Status
 }
 
 // StatusColor — цвет статуса: in_progress жёлтый, blocked красный, deferred голубой,

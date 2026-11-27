@@ -28,8 +28,8 @@ func keysHarness(t *testing.T, saved *[]map[string]string) *harness {
 // toKeyRow — курсор страницы клавиш на действие a.
 func (h *harness) toKeyRow(a keymap.Action) {
 	h.t.Helper()
-	// Над клавишами — две строки раздела «Интерфейс» (язык, карточка).
-	i := slices.IndexFunc(keymap.Defs, func(d keymap.Def) bool { return d.Action == a }) + 2
+	// Над клавишами — строки раздела «Интерфейс» (prefItems).
+	i := slices.IndexFunc(keymap.Defs, func(d keymap.Def) bool { return d.Action == a }) + len(prefItems)
 	h.keys("g")
 	for range i {
 		h.keys("j")

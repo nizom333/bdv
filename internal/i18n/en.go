@@ -45,6 +45,7 @@ var en = &Catalog{
 	SecKeys:            "Keys",
 	PrefLang:           "Language",
 	PrefCard:           "Task card",
+	PrefTheme:          "Colors",
 	LangAutoFmt:        "system (%s)",
 	CardRightLabel:     "right of the list",
 	CardBottomLabel:    "below the list",
