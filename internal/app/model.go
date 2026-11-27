@@ -735,24 +735,17 @@ func (m *Model) applyInitialID() string {
 	return id
 }
 
-// reveal раскрывает предков id и его группу и включает фильтры, которые её скрывают
-// (c, e, скрытый статус),
-// а фильтр «готовые» для ждущей задачи (tree.Forest.Waiting) выключает (Query не трогает).
-// Если задачи нет в лесу, пишет об этом в статус и возвращает false.
+// reveal показывает задачу id: раскрывает её предков и группу и закрепляет её
+// (tree.Options.Pin) — она видна при любых фильтрах, а сами фильтры (c, e, R, окно
+// статусов) и сохранённый вид не меняются. Если задачи нет в лесу, пишет об этом в
+// статус и возвращает false.
 func (m *Model) reveal(id string) bool {
-	iss, ok := m.forest.Issue(id)
-	if !ok {
+	if _, ok := m.forest.Issue(id); !ok {
 		m.status = m.t.NotFound(card.CleanLine(id))
 		return false
 	}
 	m.expandTo(id)
-	m.opts.SetStatusShown(iss.Status, true) // closed — как c, прочие — снять скрытие окна f
-	if iss.IssueType == "event" {
-		m.opts.ShowEvents = true
-	}
-	if m.forest.Waiting(id) {
-		m.opts.ReadyOnly = false
-	}
+	m.opts.Pin = id
 	return true
 }
 

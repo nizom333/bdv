@@ -149,15 +149,16 @@ func TestReadyEmptyTree(t *testing.T) {
 	h.wantNoView("No open tasks")
 }
 
-// Переход по связи на заблокированную задачу выключает R, как c/e для закрытых и событий.
-func TestJumpToBlockedTurnsReadyOff(t *testing.T) {
+// Переход по связи на заблокированную задачу показывает её, а R остаётся включённым:
+// переход не меняет фильтров (tree.Options.Pin).
+func TestJumpToBlockedKeepsReady(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain)
 	h.keys("R")
 	h.wantSelected("ep")
 	h.wantCard("Children", "Карточка Записи")
 	h.keys("1")
 	h.wantSelected("ep.1")
-	h.wantNoStatus("ready")
+	h.wantStatus("ready")
 }
 
 // Карточка: под чипами строка «⊘ waiting on N open blocker(s)», только у заблокированной.

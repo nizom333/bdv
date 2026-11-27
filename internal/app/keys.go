@@ -433,7 +433,12 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 		overTree = m.focus == focusTree
 	}
 	if overTree {
-		return m.selectIndex(m.cursor+d, false)
+		// Колесо листает список, не двигая выбор: от каждого щелчка колеса (тачпад шлёт
+		// их десятками) карточка не перерисовывается. Клавиша вернёт список к выбору
+		// (selectIndex → scrollTree).
+		h := m.treeHeight()
+		m.offset = max(0, min(m.offset+d*wheelStep, len(m.rows)-h))
+		return nil
 	}
 	if d > 0 {
 		m.vp.ScrollDown(3)
@@ -442,6 +447,9 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 	}
 	return nil
 }
+
+// wheelStep — на сколько строк листает дерево один щелчок колеса.
+const wheelStep = 3
 
 // --- Поиск ---
 

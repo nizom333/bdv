@@ -381,7 +381,7 @@ var en = &Catalog{
 			{"1–9", "go to its task"},
 		}},
 		{"Mouse", []HelpKey{
-			{"wheel", "cursor / scroll"},
+			{"wheel", "scroll the pane"},
 			{"{k:S}", "capture on / off"},
 		}},
 		{"Narrow mode", []HelpKey{
@@ -504,7 +504,7 @@ Groups:      {k:v} mark · Shift+↑↓ mark a range · {k:t} add to group · {k
 Queue:       {k:a} on a group (or "Queue of tickets" for an epic) · Enter start · Space pause · x then y stop · o session
 Sessions:    {k:o} open here or copy the command · c copy claude --resume · x stop (y confirms) · 1-9 the task
 Copy:        {k:y} copy ID · {k:Y} title · {k:D} description · {k:M} card as markdown · {k:C} command for the agent
-Mouse:       wheel moves cursor or scrolls · {k:S} mouse capture on/off
+Mouse:       wheel scrolls the pane (the selection stays) · {k:S} mouse capture on/off
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)
 Card hidden: {k:z} hide or show the card (also below 80 columns) · Enter open card · Esc back to tree
 Settings:    s open settings (Tab: bd / bdv keys) · j k move · Enter change · u reset to default · y confirm · Esc back

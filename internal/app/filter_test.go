@@ -157,16 +157,17 @@ func TestDigitJump(t *testing.T) {
 	h.wantCardOf("ep", "Команды и таблица")
 }
 
-func TestDigitJumpToClosedEnablesClosed(t *testing.T) {
+// Переход на закрытую задачу и на событие показывает их, не включая c и e.
+func TestDigitJumpToClosedKeepsFilters(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain)
 	// Children карточки ep: [1] ep.1, [2] ep.2, [3] ep.3.
 	h.keys("2")
 	h.wantSelected("ep.2")
-	h.wantStatus("closed")
+	h.wantNoStatus("closed")
 	h.wantCardOf("ep.2", "Поиск в рамке")
 	h.keys("g", "3")
 	h.wantSelected("ep.3")
-	h.wantStatus("events")
+	h.wantNoStatus("events")
 }
 
 func TestDigitJumpExpandsAncestors(t *testing.T) {

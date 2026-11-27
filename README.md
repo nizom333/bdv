@@ -255,7 +255,7 @@ Memory and Templates are read with `bd --readonly memories --json`, `bd --readon
 ╰────────────────────────────────────────────────╯
 ```
 
-The view is remembered per project: hidden statuses, `c`, `e`, `p`, `R` and the open tab. Search and the cursor are not kept. The file is `~/.local/state/bdv/projects/<dir>-<hash>.view.json` (`$XDG_STATE_HOME`), next to the dispatch records: one per project, so bdv in different projects never write the same file; it is written through a temp file each time the view changes. A broken file is quietly replaced by the default view. At startup bdv deletes the view files of projects whose folders are gone. `bdv <id>` always opens Tasks and shows that task's status even if it is hidden.
+The view is remembered per project: hidden statuses, `c`, `e`, `p`, `R` and the open tab. Search and the cursor are not kept. The file is `~/.local/state/bdv/projects/<dir>-<hash>.view.json` (`$XDG_STATE_HOME`), next to the dispatch records: one per project, so bdv in different projects never write the same file; it is written through a temp file each time the view changes. A broken file is quietly replaced by the default view. At startup bdv deletes the view files of projects whose folders are gone. `bdv <id>` always opens Tasks. It and the `1`–`9` links show the task even when the filters hide it (closed, an event, a hidden status, not ready) without changing the filters.
 
 ## Keys
 
@@ -271,7 +271,7 @@ The view is remembered per project: hidden statuses, `c`, `e`, `p`, `R` and the 
 | Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Templates: reload the tab) · `c` closed · `f` statuses · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
 | Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Tab` bdv keys · `Esc` back to the tree |
 | Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) · `C` the agent command (`/implement <id>`, `/implement-spec <id>` for an epic) |
-| Mouse | wheel moves the cursor or scrolls · `S` turns mouse capture off and on |
+| Mouse | the wheel scrolls the pane under it (the selection stays) · `S` turns mouse capture off and on |
 | Card hidden, narrow mode | `z` hide or show the card (the tree takes the whole screen; below 80 columns it is always so) · `Enter` open card · `Esc` back to tree |
 | No database | `i` offer `bd init` · `c` switch IDs: hash or sequential · `y` run it · `r` retry · `q` quit |
 
@@ -291,7 +291,7 @@ The keys work in the Russian layout too: outside text fields bdv reads a Cyrilli
 
 An unknown action, or a key that is taken or not allowed, is skipped and named in the status line at startup.
 
-The mouse wheel scrolls the pane under the cursor (over the tree it moves the selection); clicks are ignored.
+The mouse wheel scrolls the pane under the cursor; over the tree it scrolls the list and leaves the selection and the card alone, and the next key brings the list back to the selection. Clicks are ignored.
 
 A task is waiting (blocked) when it is not closed itself and has a `blocks` dependency on a task that is not closed; a blocker missing from `bd list` counts as open. A closed task never waits, whatever its blockers. Waiting tasks get a red `⊘` before the title in the tree, the top line adds `⊘ N waiting` (tasks visible under the `c`/`e` toggles), and the card says `⊘ waiting on N open blockers` under the status chips. `R` keeps only tasks that are ready to work on (not blocked); parents of ready tasks stay as dimmed context. It combines with search, groups and `c`/`e`, and the status line shows `ready`. Blocked tasks are not nested under their blockers: the card's `Blocked by`/`Blocks` sections show the links.
 

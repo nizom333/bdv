@@ -255,7 +255,7 @@ Memory va Templates `bd --readonly memories --json`, `bd --readonly formula list
 ╰────────────────────────────────────────────────╯
 ```
 
-Koʻrinish har bir loyiha uchun eslab qolinadi: yashirilgan statuslar, `c`, `e`, `p`, `R` va ochiq varaq. Qidiruv va kursor saqlanmaydi. Fayl — `~/.local/state/bdv/projects/<papka>-<xesh>.view.json` (`$XDG_STATE_HOME`), yuborish yozuvlari yonida: har loyihaniki alohida, shuning uchun turli loyihalardagi bdv bir faylga yozmaydi; koʻrinish har oʻzgarganda vaqtinchalik fayl orqali yoziladi. Buzilgan fayl jimgina standart koʻrinish bilan almashtiriladi. Ishga tushganda bdv papkasi endi yoʻq loyihalarning koʻrinish fayllarini oʻchiradi. `bdv <id>` doim Tasks ni ochadi va shu vazifaning statusini, yashirin boʻlsa ham, koʻrsatadi.
+Koʻrinish har bir loyiha uchun eslab qolinadi: yashirilgan statuslar, `c`, `e`, `p`, `R` va ochiq varaq. Qidiruv va kursor saqlanmaydi. Fayl — `~/.local/state/bdv/projects/<papka>-<xesh>.view.json` (`$XDG_STATE_HOME`), yuborish yozuvlari yonida: har loyihaniki alohida, shuning uchun turli loyihalardagi bdv bir faylga yozmaydi; koʻrinish har oʻzgarganda vaqtinchalik fayl orqali yoziladi. Buzilgan fayl jimgina standart koʻrinish bilan almashtiriladi. Ishga tushganda bdv papkasi endi yoʻq loyihalarning koʻrinish fayllarini oʻchiradi. `bdv <id>` doim Tasks ni ochadi. U va `1`–`9` havolalari vazifani filtrlar yashirsa ham (yopilgan, hodisa, yashirin status, tayyor emas) koʻrsatadi, filtrlarning oʻzini oʻzgartirmaydi.
 
 ## Tugmalar
 
@@ -271,7 +271,7 @@ Koʻrinish har bir loyiha uchun eslab qolinadi: yashirilgan statuslar, `c`, `e`,
 | Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Templates da — varaqni qayta oʻqish) · `c` yopilganlar · `f` statuslar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `s` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
 | Sozlamalar | `s` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Tab` bdv tugmalari · `Esc` daraxtga qaytish |
 | Nusxalash | `y` ID · `Y` sarlavha · `D` tavsif (xom markdown) · `M` kartochka markdown koʻrinishida (sarlavha, ID, status, ustuvorlik, tur, tavsif, eslatmalar) · `C` agent buyrugʻi (`/implement <id>`, epik uchun `/implement-spec <id>`) |
-| Sichqoncha | gʻildirak kursorni suradi yoki aylantiradi · `S` sichqonchani ushlashni oʻchiradi va yoqadi |
+| Sichqoncha | gʻildirak ostidagi panelni aylantiradi (tanlov oʻzgarmaydi) · `S` sichqonchani ushlashni oʻchiradi va yoqadi |
 | Kartochkasiz, tor rejim | `z` kartochkani yashirish yoki koʻrsatish (daraxt butun ekranda; 80 ustundan tor boʻlsa doim shunday) · `Enter` kartochkani ochish · `Esc` daraxtga qaytish |
 | Bazasiz | `i` `bd init` ni taklif qilish · `c` ID ni almashtirish: xesh yoki ketma-ket · `y` ishga tushirish · `r` qayta urinish · `q` chiqish |
 
@@ -291,7 +291,7 @@ Sozlamalar ekranida (`s`) `Tab` **bdv tugmalari** ni ochadi: asosiy ekran amalla
 
 Nomaʼlum amal, band yoki ruxsat etilmagan tugma oʻtkazib yuboriladi va bdv ishga tushganda ularni holat qatorida aytadi.
 
-Sichqoncha gʻildiragi kursor ostidagi panelni aylantiradi (daraxt ustida tanlovni suradi); bosishlar eʼtiborga olinmaydi.
+Sichqoncha gʻildiragi kursor ostidagi panelni aylantiradi; daraxt ustida u roʻyxatni aylantiradi, tanlov va kartochkaga tegmaydi, keyingi tugma esa roʻyxatni tanlovga qaytaradi. Bosishlar eʼtiborga olinmaydi.
 
 Vazifa oʻzi yopilmagan boʻlsa va yopilmagan vazifaga `blocks` bogʻliqligi boʻlsa, u kutmoqda (bloklangan) hisoblanadi; `bd list` da yoʻq bloker ochiq deb hisoblanadi. Yopilgan vazifa blokerlari qanday boʻlmasin, hech qachon kutmaydi. Kutayotgan vazifalarning daraxtda sarlavhasi oldida qizil `⊘` boʻladi, yuqori qatorga `⊘ N waiting` qoʻshiladi (joriy `c`/`e` holatida koʻrinadigan vazifalar boʻyicha), kartochkada esa status chiplari ostida `⊘ waiting on N open blockers` yoziladi. `R` faqat ishga tayyor (bloklanmagan) vazifalarni qoldiradi; tayyor vazifalarning otalari xira kontekst sifatida qoladi. Filtr qidiruv, guruhlar va `c`/`e` bilan birga ishlaydi, holat qatorida `ready` chiqadi. Bloklangan vazifalar blokerlari ostiga joylanmaydi: bogʻlanishlar kartochkaning `Blocked by`/`Blocks` boʻlimlarida koʻrsatiladi.
 

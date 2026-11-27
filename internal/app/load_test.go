@@ -57,16 +57,19 @@ func TestInitialIDExpandsAncestors(t *testing.T) {
 	h.wantSelected("p.1")
 }
 
-func TestInitialIDClosedEnablesClosed(t *testing.T) {
+// bdv <id> на закрытой задаче и на событии: задача видна и выбрана, c и e не включены.
+func TestInitialIDClosedShown(t *testing.T) {
 	h := newHarness(t, fixtureMain, func(o *Options) { o.InitialID = "ep.2" })
 	h.wantSelected("ep.2")
-	h.wantStatus("closed")
+	h.wantTree("Поиск в рамке")
+	h.wantNoStatus("closed")
 }
 
-func TestInitialIDEventEnablesEvents(t *testing.T) {
+func TestInitialIDEventShown(t *testing.T) {
 	h := newHarness(t, fixtureMain, func(o *Options) { o.InitialID = "ep.3" })
 	h.wantSelected("ep.3")
-	h.wantStatus("closed", "events")
+	h.wantTree("State change")
+	h.wantNoStatus("closed", "events")
 }
 
 func TestInitialIDNotFound(t *testing.T) {

@@ -96,14 +96,15 @@ func TestStatusWinOnlyIssueTabs(t *testing.T) {
 	}
 }
 
-// bdv <id> на задаче скрытого статуса показывает этот статус, как закрытые.
+// bdv <id> на задаче скрытого статуса показывает её, а статус остаётся скрытым.
 func TestStatusHiddenRevealed(t *testing.T) {
 	h := newHarness(t, fixtureMain, func(o *Options) {
 		o.InitialID = "bl"
 		o.View = &view.State{Hidden: []string{"open", "deferred"}, GroupByPriority: true}
 	})
 	h.wantSelected("bl")
-	if h.m.opts.Hidden["open"] || !h.m.opts.Hidden["deferred"] {
+	h.wantTree("Блокер")
+	if !h.m.opts.Hidden["open"] || !h.m.opts.Hidden["deferred"] {
 		t.Fatalf("hidden %v", h.m.opts.Hidden)
 	}
 }

@@ -17,9 +17,12 @@ import (
 type Options struct {
 	ShowClosed, ShowEvents bool
 	Hidden                 map[string]bool
-	Query                  string
-	GroupByPriority        bool
-	ReadyOnly              bool
+	// Pin — задача, видная при любых фильтрах статуса, типа и «готовых» (не поиска): её
+	// открыли ссылкой 1–9 или bdv <id>. Фильтры при этом не меняются.
+	Pin             string
+	Query           string
+	GroupByPriority bool
+	ReadyOnly       bool
 }
 
 // StatusShown — задачи статуса st видны: closed — по ShowClosed, прочие — пока не скрыты.
@@ -115,6 +118,9 @@ func (r Row) Key() string {
 
 // Passes — фильтры статуса и типа (без Query).
 func Passes(iss *bd.Issue, o Options) bool {
+	if o.Pin != "" && iss.ID == o.Pin {
+		return true
+	}
 	if !o.StatusShown(iss.Status) {
 		return false
 	}
@@ -129,7 +135,7 @@ func matches(f *Forest, iss *bd.Issue, o Options, q string) bool {
 	if !Passes(iss, o) {
 		return false
 	}
-	if o.ReadyOnly && f.Waiting(iss.ID) {
+	if o.ReadyOnly && f.Waiting(iss.ID) && iss.ID != o.Pin {
 		return false
 	}
 	return matchesQuery(iss, q)

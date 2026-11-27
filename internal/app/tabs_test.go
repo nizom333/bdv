@@ -163,8 +163,8 @@ func TestSpecCardTicketsJump(t *testing.T) {
 	h.wantTab("tasks")
 	h.wantSelected("sp.3")
 	h.wantCardOf("sp.3", "Тикет три")
-	// Закрытый тикет: включились закрытые.
-	h.wantStatus("closed")
+	// Закрытый тикет виден, а закрытые не включились: переход фильтров не меняет.
+	h.wantNoStatus("closed")
 	// Вкладка Specs помнит свой выбор.
 	h.keys("]")
 	h.wantTab("specs")

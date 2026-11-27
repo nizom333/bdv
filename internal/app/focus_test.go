@@ -89,14 +89,32 @@ func TestDetailScrollResetsOnSelect(t *testing.T) {
 	h.wantCard("Абзац 01")
 }
 
+// Колесо над деревом листает список, а выбор и карточку не трогает: карточка не
+// мелькает от каждого щелчка колеса. Клавиша возвращает список к выбранной строке.
 func TestWheelOverTree(t *testing.T) {
-	h := newFlatHarness(t, fixtureMain)
+	h := newFlatHarness(t, fixtureMany(40))
+	h.send(tea.WindowSizeMsg{Width: 120, Height: 20})
+	sel := h.m.SelectedID()
 	h.send(wheel(5, tea.MouseButtonWheelDown))
-	h.wantSelected("ep.1")
-	h.wantCardOf("ep.1", "Карточка Записи")
+	h.send(wheel(5, tea.MouseButtonWheelDown))
+	h.wantSelected(sel)
+	if h.m.offset != 6 {
+		t.Fatalf("offset %d, want 6", h.m.offset)
+	}
 	h.send(wheel(5, tea.MouseButtonWheelUp))
-	h.wantSelected("ep")
+	if h.m.offset != 3 {
+		t.Fatalf("offset %d, want 3", h.m.offset)
+	}
 	h.wantFocus("tree")
+	h.keys("j")
+	h.wantCursorVisible(strings.TrimPrefix(h.m.SelectedID(), "proj-"))
+	// Дальше конца списка колесо не уводит.
+	for range 30 {
+		h.send(wheel(5, tea.MouseButtonWheelDown))
+	}
+	if max := len(h.m.rows) - h.m.treeHeight(); h.m.offset != max {
+		t.Fatalf("offset %d, want %d", h.m.offset, max)
+	}
 }
 
 func TestWheelOverDetailDoesNotMoveCursor(t *testing.T) {
@@ -151,10 +169,10 @@ func TestNarrowExpandWithoutEnter(t *testing.T) {
 func TestNarrowWheelActsOnShownPane(t *testing.T) {
 	h := newHarness(t, fixtureLong())
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 20})
-	// Дерево на всю ширину: колесо двигает курсор при любом X.
+	// Дерево на всю ширину: колесо листает его при любом X, выбор на месте.
 	h.send(wheel(50, tea.MouseButtonWheelDown))
-	h.wantSelected("ep.1")
-	h.keys("enter")
+	h.wantSelected("ep")
+	h.keys("j", "enter")
 	h.wantCardOf("ep.1", "Карточка Записи")
 	// Карточка на всю ширину: колесо прокручивает её даже при малом X.
 	h.send(wheel(5, tea.MouseButtonWheelDown))

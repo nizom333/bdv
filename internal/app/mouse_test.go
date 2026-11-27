@@ -91,19 +91,34 @@ func TestMouseToggleAlternateScroll(t *testing.T) {
 
 // Пока перехват выключен, события мыши ничего не делают; после включения — как раньше.
 func TestMouseIgnoredWhileOff(t *testing.T) {
-	h := newFlatHarness(t, fixtureMain)
-	h.wantSelected("ep")
+	h := longTreeHarness(t)
 	h.pressS()
 	h.send(wheelDown(5))
-	h.wantSelected("ep")
+	h.wantOffset(0)
 	h.pressS()
 	h.send(wheelDown(5))
-	h.wantSelected("ep.1")
+	h.wantOffset(wheelStep)
+}
+
+// longTreeHarness — дерево длиннее окна: колесо его листает (offset).
+func longTreeHarness(t *testing.T) *harness {
+	t.Helper()
+	h := newFlatHarness(t, fixtureMany(40))
+	h.send(tea.WindowSizeMsg{Width: 120, Height: 20})
+	return h
+}
+
+// wantOffset — первая видимая строка дерева.
+func (h *harness) wantOffset(want int) {
+	h.t.Helper()
+	if h.m.offset != want {
+		h.t.Fatalf("offset %d, want %d", h.m.offset, want)
+	}
 }
 
 // S в поиске, справке и поле комментария — не переключатель.
 func TestMouseToggleIgnoredInTypingHelpComment(t *testing.T) {
-	h := newFlatHarness(t, fixtureMain)
+	h := longTreeHarness(t)
 	h.keys("/", "S")
 	h.wantStatus("/S")
 	h.keys("esc", "?", "S", "m", "S")
@@ -111,7 +126,7 @@ func TestMouseToggleIgnoredInTypingHelpComment(t *testing.T) {
 	h.keys("esc")
 	h.wantNoStatus("mouse off")
 	h.send(wheelDown(5))
-	h.wantSelected("ep.1")
+	h.wantOffset(wheelStep)
 }
 
 func TestMouseOffRU(t *testing.T) {
