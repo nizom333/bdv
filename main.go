@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -377,9 +378,18 @@ func withView(o *app.Options, getenv func(string) string, home string) {
 	view.Prune(dir)
 	p := view.File(dir, o.ProjectDir)
 	// Хеш в имени короткий: файл чужого проекта с тем же именем не берётся.
-	if s, ok := view.Load(p); ok && s.Project == o.ProjectDir {
+	s, err := view.Load(p)
+	switch {
+	case err == nil && s.Project == o.ProjectDir:
 		o.View = &s
 		view.Touch(p) // проект открыт: Prune ждёт его вид 90 дней с этого момента
+	case err == nil, errors.Is(err, fs.ErrNotExist), errors.Is(err, view.ErrBroken):
+		// Вида нет (или файл чужого проекта с тем же именем): вид по умолчанию, файл
+		// пишется заново при первом изменении.
+	default:
+		// Файл есть, но не прочитался (нет доступа, занят): вид по умолчанию и без
+		// записи — иначе первое же изменение затёрло бы сохранённый вид.
+		return
 	}
 	o.SaveView = func(s view.State) error { return view.Save(p, s) }
 }

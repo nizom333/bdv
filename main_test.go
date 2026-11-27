@@ -577,3 +577,30 @@ func TestWithView(t *testing.T) {
 		t.Fatal("без папки проекта вид не сохраняется")
 	}
 }
+
+// Файл вида есть, но не читается (нет доступа, занят другим bdv): вид по умолчанию и без
+// записи — сохранённый вид не затирается первым же изменением.
+func TestWithViewUnreadable(t *testing.T) {
+	state, proj := t.TempDir(), t.TempDir()
+	env := func(k string) string {
+		if k == "XDG_STATE_HOME" {
+			return state
+		}
+		return ""
+	}
+	f := view.File(filepath.Join(state, "bdv", "projects"), proj)
+	if err := view.Save(f, view.State{Project: proj, Tab: "specs"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(f, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(f); err == nil {
+		t.Skip("файл читается и без прав (root)")
+	}
+	o := app.Options{ProjectDir: proj}
+	withView(&o, env, "/h")
+	if o.View != nil || o.SaveView != nil {
+		t.Fatalf("нечитаемый вид: View %v, SaveView задан=%v", o.View, o.SaveView != nil)
+	}
+}

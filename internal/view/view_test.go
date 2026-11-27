@@ -1,6 +1,8 @@
 package view
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,26 +11,36 @@ import (
 	"time"
 )
 
-// Вид сохраняется и читается обратно; файла нет — ok=false; битый файл — тоже ok=false.
+// Вид сохраняется и читается обратно. Нет файла — ErrNotExist, битый — ErrBroken,
+// не прочитался — другая ошибка: main отличает «вида нет» от «вид есть, но недоступен».
 func TestSaveLoad(t *testing.T) {
 	dir := t.TempDir()
 	p := File(dir, "/work/app")
-	if _, ok := Load(p); ok {
-		t.Fatal("нет файла — ok должно быть false")
+	if _, err := Load(p); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("нет файла: %v", err)
 	}
 	s := State{Project: "/work/app", Tab: "specs", Hidden: []string{"deferred"}, ShowClosed: true, GroupByPriority: true}
 	if err := Save(p, s); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := Load(p)
-	if !ok || !reflect.DeepEqual(got, s) {
-		t.Fatalf("got %+v ok %v", got, ok)
+	got, err := Load(p)
+	if err != nil || !reflect.DeepEqual(got, s) {
+		t.Fatalf("got %+v err %v", got, err)
 	}
 	if err := os.WriteFile(p, []byte("{битый"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Load(p); ok {
-		t.Fatal("битый файл — ok должно быть false")
+	if _, err := Load(p); !errors.Is(err, ErrBroken) {
+		t.Fatalf("битый файл: %v", err)
+	}
+	if err := os.Chmod(p, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(p); err == nil {
+		t.Skip("файл читается и без прав (root)")
+	}
+	if _, err := Load(p); err == nil || errors.Is(err, ErrBroken) || errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("нечитаемый файл: %v", err)
 	}
 }
 
@@ -115,8 +127,7 @@ func TestPruneUnmounted(t *testing.T) {
 func TestPruneMountPoints(t *testing.T) {
 	dir, base := t.TempDir(), t.TempDir()
 	vols, media := filepath.Join(base, "Volumes"), filepath.Join(base, "media")
-	defer func(r, u []string) { mountRoots, userMountRoots = r, u }(mountRoots, userMountRoots)
-	mountRoots, userMountRoots = []string{vols, media}, []string{media}
+	m := mounts{roots: []string{vols, media}, userRoots: []string{media}}
 	for _, d := range []string{"Volumes/Другой", "media/u/Флешка", "mnt/usb", "home/media/сосед"} {
 		if err := os.MkdirAll(filepath.Join(base, d), 0o755); err != nil {
 			t.Fatal(err)
@@ -133,7 +144,7 @@ func TestPruneMountPoints(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	Prune(dir)
+	pruneWith(dir, m)
 	for _, p := range wait {
 		if _, err := os.Stat(File(dir, p)); err != nil {
 			t.Errorf("%s: вид удалён сразу: %v", p, err)
@@ -161,6 +172,15 @@ func TestPruneSymlinkKept(t *testing.T) {
 	if _, err := os.Stat(File(dir, link)); err != nil {
 		t.Fatalf("вид проекта-ссылки удалён: %v", err)
 	}
+	// Ссылка висит 90 дней — диска уже нет: вид убирается.
+	old := time.Now().Add(-91 * 24 * time.Hour)
+	if err := os.Chtimes(File(dir, link), old, old); err != nil {
+		t.Fatal(err)
+	}
+	Prune(dir)
+	if _, err := os.Stat(File(dir, link)); err == nil {
+		t.Fatal("вид висячей ссылки остался через 90 дней")
+	}
 }
 
 // Файл вида не читается (нет доступа, занят другим bdv) — не повод его удалять;
@@ -177,6 +197,15 @@ func TestPruneUnreadableKept(t *testing.T) {
 	Prune(dir)
 	if _, err := os.Lstat(p); err != nil {
 		t.Fatalf("нечитаемый вид удалён: %v", err)
+	}
+	// Не читается дольше 90 дней — уже не временная помеха: файл убирается.
+	old := time.Now().Add(-91 * 24 * time.Hour)
+	if err := os.Chtimes(p, old, old); err != nil {
+		t.Fatal(err)
+	}
+	Prune(dir)
+	if _, err := os.Lstat(p); err == nil {
+		t.Fatal("нечитаемый 90 дней вид остался")
 	}
 }
 
@@ -197,5 +226,19 @@ func TestTouch(t *testing.T) {
 	Prune(dir)
 	if _, err := os.Stat(f); err != nil {
 		t.Fatalf("вид недавно открытого проекта удалён: %v", err)
+	}
+}
+
+// Каталоги томов по умолчанию — от корня: /Volumes, /mnt, /media, /run/media, их
+// <user> у /media и /run/media, корень диска; одноимённые папки глубже — обычные.
+func TestDefaultMountDirs(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/Volumes": true, "/mnt": true, "/media": true, "/run/media": true,
+		"/media/u": true, "/run/media/u": true, "/": true,
+		"/Users/u": false, "/home/u/media": false, "/home/u/Volumes": false, "/mnt/usb": false,
+	} {
+		if got := defaultMounts.isMountDir(filepath.FromSlash(p)); got != want {
+			t.Errorf("%s: каталог томов = %v, want %v", p, got, want)
+		}
 	}
 }

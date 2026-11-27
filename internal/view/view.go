@@ -38,17 +38,22 @@ func File(dir, project string) string {
 	return agent.ProjectFile(dir, project, ext)
 }
 
-// Load читает вид; нет файла или он битый — ok=false: bdv откроется с видом по умолчанию.
-func Load(path string) (State, bool) {
+// ErrBroken — файл вида прочитан, но это не вид: его можно заменить.
+var ErrBroken = errors.New("view: broken file")
+
+// Load читает вид. Нет файла — ошибка с fs.ErrNotExist, битый файл — ErrBroken: в обоих
+// случаях вида нет, и файл можно писать заново. Другая ошибка — файл есть, но не
+// прочитался (нет доступа, занят другим bdv): затирать его нельзя.
+func Load(path string) (State, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return State{}, false
+		return State{}, err
 	}
 	var s State
 	if json.Unmarshal(b, &s) != nil {
-		return State{}, false
+		return State{}, ErrBroken
 	}
-	return s, true
+	return s, nil
 }
 
 // Save записывает вид через свой временный файл: два bdv одного проекта не пишут
@@ -79,23 +84,30 @@ func Save(path string, s State) error {
 }
 
 // staleAfter — сколько ждёт вид проекта, чья папка пропала так, что это может быть
-// отключённый диск: дольше его уже не ждут. Отсчёт — от последнего открытия проекта
-// (Touch) или смены вида.
+// отключённый диск, и вид, который не читается: дольше их уже не ждут. Отсчёт — от
+// последнего открытия проекта (Touch) или смены вида.
 const staleAfter = 90 * 24 * time.Hour
 
 // Prune удаляет в dir битые файлы вида и файлы проектов, которых больше нет. Остальные
 // файлы папки не трогает, кроме забытых временных файлов Save. Ошибки не важны:
 // в худшем случае файл удалится в другой раз.
-func Prune(dir string) {
+func Prune(dir string) { pruneWith(dir, defaultMounts) }
+
+// pruneWith — Prune с каталогами томов m (тестам — свои).
+func pruneWith(dir string, m mounts) {
 	paths, _ := filepath.Glob(filepath.Join(dir, "*"+ext))
 	for _, p := range paths {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			// Нет доступа или файл занят (Windows, другой bdv пишет): не повод удалять.
-			continue
-		}
-		var s State
-		if json.Unmarshal(b, &s) != nil || s.Project == "" || projectGone(s.Project, p) {
+		s, err := Load(p)
+		switch {
+		case errors.Is(err, ErrBroken), err == nil && s.Project == "":
+			os.Remove(p)
+		case err != nil:
+			// Не прочитался (нет доступа, занят другим bdv) — временная помеха; если так
+			// дольше staleAfter, это уже мусор.
+			if stale(p) {
+				os.Remove(p)
+			}
+		case projectGone(s.Project, p, m):
 			os.Remove(p)
 		}
 	}
@@ -109,39 +121,58 @@ func Prune(dir string) {
 	}
 }
 
-// projectGone — папки проекта точно нет. Сразу — если удалили её саму: родитель на
-// месте, не пуст и не каталог томов. Иначе это может быть отключённый диск, и вид ждёт
-// staleAfter с последнего открытия (время файла вида p). Другая ошибка stat (нет
-// доступа) — не повод удалять.
-func projectGone(project, p string) bool {
-	// Lstat: ссылка на проект на отключённом диске — сама на месте, проект не удалён.
-	if _, err := os.Lstat(project); !errors.Is(err, fs.ErrNotExist) {
-		return false
-	}
-	if parentHolds(filepath.Dir(project)) {
-		return true
-	}
-	st, err := os.Stat(p)
+// stale — файл p не менялся и не открывался (Touch) дольше staleAfter.
+func stale(p string) bool {
+	st, err := os.Lstat(p)
 	return err == nil && time.Since(st.ModTime()) > staleAfter
 }
 
-// mountRoots — каталоги подключённых томов от корня: проект прямо в них — корень
-// диска. userMountRoots — то же, но тома лежат в <каталог>/<user>. Переменные — для тестов.
-var (
-	mountRoots     = []string{"/Volumes", "/mnt", "/media", "/run/media"}
-	userMountRoots = []string{"/media", "/run/media"}
-)
-
-// parentHolds — папка parent есть, в ней что-то лежит, и она не каталог томов
-// (mountRoots, /media/<user>, /run/media/<user>) и не корень диска: значит, проект
-// из неё удалили, а не отключили. Пустая папка — может быть точкой монтирования без
-// диска.
-func parentHolds(parent string) bool {
-	if filepath.Dir(parent) == parent || slices.Contains(mountRoots, parent) ||
-		slices.Contains(userMountRoots, filepath.Dir(parent)) {
+// projectGone — папки проекта точно нет. Сразу — если удалили её саму: родитель на
+// месте, не пуст и не каталог томов. Иначе это может быть отключённый диск (в том числе
+// за ссылкой на проект), и вид ждёт staleAfter с последнего открытия (время файла вида
+// p). Другая ошибка stat (нет доступа) — не повод удалять.
+func projectGone(project, p string, m mounts) bool {
+	fi, err := os.Lstat(project)
+	if err == nil {
+		if fi.Mode()&fs.ModeSymlink == 0 {
+			return false
+		}
+		// Ссылка на месте, а цели нет — диск за ней отключён или пропал.
+		if _, err := os.Stat(project); !errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+		return stale(p)
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
-	entries, err := os.ReadDir(parent)
+	if parent := filepath.Dir(project); !m.isMountDir(parent) && nonEmptyDir(parent) {
+		return true
+	}
+	return stale(p)
+}
+
+// mounts — каталоги подключённых томов: roots — от корня (проект прямо в них — корень
+// диска), userRoots — те, где тома лежат в <каталог>/<user>.
+type mounts struct{ roots, userRoots []string }
+
+// defaultMounts — каталоги томов macOS и Linux; корни дисков Windows (D:\) ловит
+// isMountDir как корень.
+var defaultMounts = mounts{
+	roots:     []string{"/Volumes", "/mnt", "/media", "/run/media"},
+	userRoots: []string{"/media", "/run/media"},
+}
+
+// isMountDir — в dir лежат тома: корень диска, каталог томов или его <user>.
+func (m mounts) isMountDir(dir string) bool {
+	return filepath.Dir(dir) == dir || slices.Contains(m.roots, filepath.ToSlash(dir)) ||
+		slices.Contains(m.userRoots, filepath.ToSlash(filepath.Dir(dir)))
+}
+
+// nonEmptyDir — папка dir есть и в ней что-то лежит. Пустая может быть точкой
+// монтирования без диска.
+func nonEmptyDir(dir string) bool {
+	entries, err := os.ReadDir(dir)
 	return err == nil && len(entries) > 0
 }
 
