@@ -50,32 +50,15 @@ func (m *Model) record(d agent.Dispatch) tea.Cmd {
 	return m.ensureSessionLive(d.Issue)
 }
 
-// dispatched — запись отправки задачи id этого проекта.
-func (m Model) dispatched(id string) (agent.Dispatch, bool) {
-	if m.o.Agents == nil || id == "" {
-		return agent.Dispatch{}, false
-	}
-	return agent.FindDispatch(m.o.Agents.Dispatches(m.projectDir()), id)
-}
-
-// dispatchAccount — аккаунт записи (со скрытыми); ok=false — его больше нет.
-func (m Model) dispatchAccount(d agent.Dispatch) (agent.Account, bool) {
-	for _, a := range m.o.Agents.AllAccounts() {
-		if a.Dir == d.Account {
-			return a, true
-		}
-	}
-	return agent.Account{}, false
-}
-
 // ensureSessionLive запрашивает список сессий аккаунта записи задачи id, если его нет
 // или он старше liveFor.
 func (m *Model) ensureSessionLive(id string) tea.Cmd {
-	d, ok := m.dispatched(id)
+	p := m.project()
+	d, ok := p.TaskDispatch(id)
 	if !ok {
 		return nil
 	}
-	acc, ok := m.dispatchAccount(d)
+	acc, ok := p.Account(d.Account)
 	if !ok {
 		return nil
 	}
@@ -126,11 +109,12 @@ func (m Model) sessStatus(s agent.Session) sessStatus {
 // Пока список не пришёл (или аккаунт не ответил), состояние не пишется: без него
 // «закрыта» была бы неправдой.
 func (m Model) sessionLine(id string) string {
-	d, ok := m.dispatched(id)
+	p := m.project()
+	d, ok := p.TaskDispatch(id)
 	if !ok {
 		return ""
 	}
-	acc, known := m.dispatchAccount(d)
+	acc, known := p.Account(d.Account)
 	name := agent.FolderName(d.Account)
 	if known {
 		name = m.accName(acc)

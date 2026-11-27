@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,15 +102,14 @@ func (r agentRow) key() string {
 
 // agentState — окно «Отправить агенту».
 type agentState struct {
-	open     bool
-	issue    string // полный id задачи
-	short    string
-	title    string
-	tpl      string // шаблон команды на эту отправку
-	epic     bool   // задача — эпик (спека): шаблон для эпиков
-	status   string // статус задачи: значок в шапке окна
-	newDir   string // аккаунт новой сессии — папка (←→): номер в accs устарел бы после настроек
-	realRoot string // корень проекта без символьных ссылок: cwd сессий — настоящие пути
+	open   bool
+	issue  string // полный id задачи
+	short  string
+	title  string
+	tpl    string // шаблон команды на эту отправку
+	epic   bool   // задача — эпик (спека): шаблон для эпиков
+	status string // статус задачи: значок в шапке окна
+	newDir string // аккаунт новой сессии — папка (←→): номер в accs устарел бы после настроек
 	// editing — открыто поле ввода окна: шаблон на отправку или, в настройках,
 	// шаблон по умолчанию и имя аккаунта (edit).
 	editing bool
@@ -180,6 +178,14 @@ func (m Model) accName(a agent.Account) string {
 	return card.CleanLine(a.Name)
 }
 
+// project — сессии и записи отправок этого проекта; без агентов — пустой.
+func (m Model) project() agent.Project {
+	if m.o.Agents == nil {
+		return agent.NewProject(m.projectDir(), nil, nil)
+	}
+	return agent.NewProject(m.projectDir(), m.o.Agents.Dispatches(m.projectDir()), m.o.Agents.AllAccounts())
+}
+
 // projectDir — корень проекта: там запускаются новые сессии и по нему делятся секции.
 func (m Model) projectDir() string {
 	if m.o.ProjectDir != "" {
@@ -237,9 +243,6 @@ func (m *Model) initAgent() {
 		accs:   m.o.Agents.Accounts(),
 	}
 	m.ag.newDir = cfg.LastAccount
-	if r, err := filepath.EvalSymlinks(m.projectDir()); err == nil {
-		m.ag.realRoot = r
-	}
 	if iss.IssueType == "epic" && !bd.IsTemplate(*iss) {
 		// Эпик — спека; шаблон-эпик (формула) — нет.
 		m.ag.epic, m.ag.tpl = true, cfg.SpecTemplate()
@@ -273,15 +276,6 @@ func (m *Model) onAgentList(msg agentListMsg) tea.Cmd {
 	return nil
 }
 
-// inProject — папка сессии внутри корня проекта.
-func inProject(cwd, root string) bool {
-	if root == "" || cwd == "" {
-		return false
-	}
-	cwd, root = filepath.Clean(cwd), filepath.Clean(root)
-	return cwd == root || strings.HasPrefix(cwd, root+string(filepath.Separator))
-}
-
 // agentRows строит строки окна: «Новая сессия», ошибки аккаунтов, сессии этого
 // проекта (и его подпапок: worktree, вложенные пакеты). Сессии других проектов не
 // показываются. Курсор остаётся на той же строке, а пока человек его не двигал —
@@ -299,12 +293,7 @@ func (m *Model) agentRows() {
 	for _, e := range m.ag.list.Errors {
 		rows = append(rows, agentRow{kind: rowErr, text: m.accName(e.Account) + ": " + oneLine(e.Err)})
 	}
-	var mine []agent.Session
-	for _, s := range m.ag.list.Sessions {
-		if inProject(s.Cwd, m.projectDir()) || inProject(s.Cwd, m.ag.realRoot) {
-			mine = append(mine, s)
-		}
-	}
+	mine := m.project().Sessions(m.ag.list)
 	rows = append(rows, sessionTree(mine)...)
 	switch {
 	case len(mine) > 0:

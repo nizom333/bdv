@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -69,16 +67,8 @@ func (m *Model) onSessions(msg sessionsMsg) tea.Cmd {
 	if m.o.Agents == nil {
 		return m.applyLazy(tabSessions, nil, errors.New(m.t.AgentUnavailable))
 	}
-	root, real := m.projectDir(), ""
-	if r, err := filepath.EvalSymlinks(root); err == nil {
-		real = r
-	}
-	var mine []agent.Session
-	for _, s := range msg.l.Sessions {
-		if inProject(s.Cwd, root) || (real != "" && inProject(s.Cwd, real)) {
-			mine = append(mine, s)
-		}
-	}
+	p := m.project()
+	mine := p.Sessions(msg.l)
 	m.sess = map[string]sessItem{}
 	var items []entry
 	add := func(it sessItem, key string) {
@@ -88,58 +78,15 @@ func (m *Model) onSessions(msg sessionsMsg) tea.Cmd {
 	for _, r := range sessionTree(mine) {
 		add(sessItem{s: r.s, depth: r.depth, last: r.last}, sessionKey+r.key())
 	}
-	for _, it := range m.closedSessions(msg.l) {
-		add(it, sessionKey+"closed:"+it.d.Account+":"+it.d.SessionID+":"+it.d.ID)
+	// Закрытые — по аккаунтам, которые опрашивались (loadSessions: видимые).
+	for _, c := range p.Closed(msg.l, m.o.Agents.Accounts()) {
+		add(sessItem{s: c.Session, closed: true, d: c.Last}, sessionKey+"closed:"+c.Last.Account+":"+c.Last.SessionID+":"+c.Last.ID)
 	}
 	var err error
 	if len(msg.l.Errors) > 0 && len(items) == 0 {
 		err = msg.l.Errors[0].Err
 	}
 	return m.applyLazy(tabSessions, items, err)
-}
-
-// closedSessions — сессии из записей bdv, которых нет среди живых: последняя запись
-// на каждую, новые выше. Аккаунт, который не ответил или скрыт, не опрашивался: его
-// сессии могут быть живы — закрытыми они не считаются.
-func (m Model) closedSessions(l agent.Listing) []sessItem {
-	asked := map[string]bool{}
-	for _, a := range m.o.Agents.Accounts() {
-		asked[a.Dir] = true
-	}
-	for _, e := range l.Errors {
-		asked[e.Account.Dir] = false
-	}
-	latest := map[string]agent.Dispatch{}
-	var order []string
-	for _, d := range m.o.Agents.Dispatches(m.projectDir()) {
-		if !asked[d.Account] || slices.ContainsFunc(l.Sessions, d.Matches) {
-			continue
-		}
-		k := d.Account + "|" + d.SessionID + "|" + d.ID
-		prev, seen := latest[k]
-		if !seen {
-			order = append(order, k)
-		}
-		if !seen || !d.At.Before(prev.At) {
-			latest[k] = d
-		}
-	}
-	slices.SortStableFunc(order, func(a, b string) int { return latest[b].At.Compare(latest[a].At) })
-	var out []sessItem
-	for _, k := range order {
-		d := latest[k]
-		acc, ok := m.dispatchAccount(d)
-		if !ok {
-			acc = agent.Account{Dir: d.Account, Name: agent.FolderName(d.Account)}
-		}
-		s := agent.Session{Account: acc, SessionID: d.SessionID, ID: d.ID, Name: d.Name, Cwd: cmp.Or(d.Cwd, m.projectDir())}
-		if d.SessionID == "" && d.ID != "" {
-			// Фоновая без sessionId: поднять её можно только по id.
-			s.Route = agent.Route{Kind: agent.Background, Target: d.ID}
-		}
-		out = append(out, sessItem{s: s, closed: true, d: d})
-	}
-	return out
 }
 
 // sessOf — строка вкладки по ключу.
@@ -150,16 +97,9 @@ func (m Model) sessOf(key string) (sessItem, bool) {
 
 // sessTasks — задачи, которые bdv отправлял в сессию s, новые выше.
 func (m Model) sessTasks(s agent.Session) []*bd.Issue {
-	ds := slices.Clone(m.o.Agents.Dispatches(m.projectDir()))
-	slices.SortStableFunc(ds, func(a, b agent.Dispatch) int { return b.At.Compare(a.At) })
 	var out []*bd.Issue
-	seen := map[string]bool{}
-	for _, d := range ds {
-		if !d.Matches(s) || seen[d.Issue] {
-			continue
-		}
-		seen[d.Issue] = true
-		if is, ok := m.forest.Issue(d.Issue); ok {
+	for _, id := range m.project().Tasks(s) {
+		if is, ok := m.forest.Issue(id); ok {
 			out = append(out, is)
 		}
 	}

@@ -57,7 +57,7 @@ func (m Model) agentHeader(tw int) []string {
 	for _, w := range words[1:] {
 		lines = append(lines, tab+boldSt.Render(w))
 	}
-	d, ok := m.dispatched(m.ag.issue)
+	d, ok := m.project().TaskDispatch(m.ag.issue)
 	if !ok {
 		return lines
 	}
@@ -369,10 +369,7 @@ func (m Model) agentCols(w int) agentColumns {
 
 // sessionTask — короткий id задачи, которую bdv отправлял в сессию s последней.
 func (m Model) sessionTask(s agent.Session) (string, bool) {
-	if m.o.Agents == nil {
-		return "", false
-	}
-	d, ok := agent.LatestFor(m.o.Agents.Dispatches(m.projectDir()), s)
+	d, ok := m.project().LastTask(s)
 	if !ok {
 		return "", false
 	}
