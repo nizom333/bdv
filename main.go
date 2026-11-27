@@ -391,13 +391,11 @@ func startTUI(c config) error {
 	style := markdownStyle(tty, tty && lipgloss.HasDarkBackground())
 	src := bd.NewClient("bd", c.DB)
 	o := appOptions(c, src, style)
-	if agent.Available() {
-		if home, err := os.UserHomeDir(); err == nil {
+	if home, err := os.UserHomeDir(); err == nil {
+		if agent.Available() {
 			o.Agents = agent.NewHub(os.Getenv, home)
 			o.Home = home
 		}
-	}
-	if home, err := os.UserHomeDir(); err == nil {
 		withView(&o, os.Getenv, home)
 	}
 	m := app.New(o)

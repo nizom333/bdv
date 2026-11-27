@@ -200,7 +200,7 @@ func (h *harness) run(cmd tea.Cmd) {
 			return
 		}
 		h.send(msg)
-	case memoriesMsg, formulasMsg:
+	case memoriesMsg, templatesMsg:
 		if h.holdTab {
 			h.held = append(h.held, msg)
 			return

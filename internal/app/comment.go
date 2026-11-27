@@ -69,7 +69,7 @@ func (m Model) commentText() int { return max(1, m.width-4) }
 // возвращает черновик этой задачи, если он есть.
 func (m *Model) openComment() tea.Cmd {
 	if m.selectedIssue() == nil {
-		// Заголовок группы, запись Memory или Formulas, пустой выбор.
+		// Заголовок группы, запись Memory или Templates, пустой выбор.
 		return nil
 	}
 	id := m.selected

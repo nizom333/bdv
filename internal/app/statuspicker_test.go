@@ -11,7 +11,7 @@ import (
 // f открывает окно статусов: встроенные статусы по порядку и свои статусы проекта;
 // Space скрывает статус сразу (дерево под окном меняется), строка closed — то же, что c,
 // a показывает все, Esc закрывает. Пока окно открыто, клавиши дерева не действуют.
-func TestStatusWindow(t *testing.T) {
+func TestStatusPicker(t *testing.T) {
 	h := newHarness(t, fixtureMain)
 	h.fake.SetList(fixtureMain)
 	h.keys("f")
@@ -41,7 +41,7 @@ func TestStatusWindow(t *testing.T) {
 }
 
 // Свой статус проекта (есть у задачи) — в окне после встроенных.
-func TestStatusWindowCustom(t *testing.T) {
+func TestStatusPickerCustom(t *testing.T) {
 	h := newHarness(t, `[{"id":"r","title":"На ревью","status":"review","priority":2,"issue_type":"task",
  "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"}]`)
 	h.keys("f")
@@ -54,11 +54,11 @@ func TestStatusWindowCustom(t *testing.T) {
 }
 
 // Окно статусов — во вкладках из леса; в «Памяти» f ничего не делает.
-func TestStatusWindowOnlyIssueTabs(t *testing.T) {
+func TestStatusPickerOnlyIssueTabs(t *testing.T) {
 	h := specsHarness(t)
 	h.m.enterTab(tabMemory)
 	h.keys("f")
-	if h.m.sw.open {
+	if h.m.picker.open {
 		t.Fatal("окно статусов открылось во вкладке памяти")
 	}
 }
@@ -76,7 +76,7 @@ func TestStatusHiddenRevealed(t *testing.T) {
 }
 
 // Строка клавиш окна влезает целиком на обоих языках: Space — главная клавиша окна.
-func TestStatusWindowKeysFit(t *testing.T) {
+func TestStatusPickerKeysFit(t *testing.T) {
 	for _, l := range []i18n.Lang{i18n.EN, i18n.RU} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = l })
 		h.keys("f")
@@ -94,4 +94,37 @@ func TestStatusHiddenEmptyHint(t *testing.T) {
 	})
 	h.wantTree("press f to pick statuses")
 	h.wantNoView("press c")
+}
+
+// Подсказка f — только если скрытые статусы и правда что-то прячут: пустой проект —
+// «нет задач», остались одни закрытые — подсказка про c.
+func TestStatusHintOnlyWhenHiding(t *testing.T) {
+	h := newHarness(t, `[]`, func(o *Options) {
+		o.View = &view.State{Hidden: []string{"deferred"}, GroupByPriority: true}
+	})
+	h.wantNoView("press f")
+	h = newHarness(t, `[{"id":"z","title":"Закрытая","status":"closed","priority":2,"issue_type":"task",
+ "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z","closed_at":"2026-11-01T10:00:00Z"}]`, func(o *Options) {
+		o.View = &view.State{Hidden: []string{"deferred"}, GroupByPriority: true}
+	})
+	h.wantTree("press c")
+	h.wantNoView("press f")
+}
+
+// closed в hidden_statuses файла (руками) не прячет закрытые мимо c: закрытые — только c.
+func TestHiddenClosedIgnored(t *testing.T) {
+	h := newHarness(t, fixtureMain, func(o *Options) {
+		o.View = &view.State{Hidden: []string{"closed"}, ShowClosed: true, GroupByPriority: true}
+	})
+	h.wantTree("Поиск в рамке") // закрытая ep.2 видна
+}
+
+// Свои группы в «Спеках» подчиняются скрытым статусам, как эпики.
+func TestHiddenStatusLabelGroups(t *testing.T) {
+	h := newHarness(t, `[{"id":"g1","title":"В группе","status":"in_progress","priority":2,"issue_type":"task","labels":["group:рел"],
+ "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"}]`, func(o *Options) {
+		o.View = &view.State{Tab: "specs", Hidden: []string{"in_progress"}, GroupByPriority: true}
+	})
+	h.wantTab("specs")
+	h.wantNoView("# рел")
 }

@@ -21,8 +21,8 @@ import (
 // builtinStatuses — встроенные статусы bd в порядке окна.
 var builtinStatuses = []string{"open", "in_progress", "blocked", "deferred", "closed"}
 
-// statusWin — окно статусов: открыто ли, строка курсора и статусы строк.
-type statusWin struct {
+// statusPicker — окно статусов: открыто ли, строка курсора и статусы строк.
+type statusPicker struct {
 	open   bool
 	cursor int
 	items  []string
@@ -57,33 +57,42 @@ func (m Model) statusShown(st string) bool {
 	return !m.opts.Hidden[st]
 }
 
-// openStatusWin — клавиша f во вкладках из леса.
-func (m *Model) openStatusWin() tea.Cmd {
-	m.sw = statusWin{open: true, items: m.statusItems()}
+// openPicker — клавиша f во вкладках из леса.
+func (m *Model) openPicker() tea.Cmd {
+	m.picker = statusPicker{open: true, items: m.statusItems()}
 	return nil
 }
 
-// statusKey — клавиши окна статусов: j/k движение, Space/Enter переключить, a показать
+// pickerKey — клавиши окна статусов: j/k движение, Space/Enter переключить, a показать
 // все, Esc и f закрыть. Прочие клавиши ничего не делают.
-func (m *Model) statusKey(msg tea.KeyMsg) tea.Cmd {
+func (m *Model) pickerKey(msg tea.KeyMsg) tea.Cmd {
 	switch layoutKey(msg.String()) {
 	case "j", "down":
-		m.sw.cursor = min(m.sw.cursor+1, len(m.sw.items)-1)
+		m.picker.cursor = min(m.picker.cursor+1, len(m.picker.items)-1)
 	case "k", "up":
-		m.sw.cursor = max(m.sw.cursor-1, 0)
+		m.picker.cursor = max(m.picker.cursor-1, 0)
 	case " ", "space", "enter":
-		st := m.sw.items[m.sw.cursor]
+		st := m.picker.items[m.picker.cursor]
 		m.setStatusShown(st, !m.statusShown(st))
 		return m.rebuild()
 	case "a":
-		for _, st := range m.sw.items {
+		for _, st := range m.picker.items {
 			m.setStatusShown(st, true)
 		}
 		return m.rebuild()
 	case "esc", "f":
-		m.sw.open = false
+		m.picker.open = false
 	}
 	return nil
+}
+
+// hidingSome — скрытые статусы прячут хотя бы одну задачу, для которой keep истинно:
+// только тогда пустая панель подсказывает f.
+func (m Model) hidingSome(keep func(*bd.Issue) bool) bool {
+	if len(m.opts.Hidden) == 0 || m.forest == nil {
+		return false
+	}
+	return m.forest.Count(func(is *bd.Issue) bool { return keep(is) && m.opts.Hidden[is.Status] }) > 0
 }
 
 // setStatusShown показывает или скрывает статус st.
@@ -102,30 +111,37 @@ func (m *Model) setStatusShown(st string, on bool) {
 	m.opts.Hidden[st] = true
 }
 
-// hiddenStatuses — скрытые статусы по порядку окна, для статус-строки.
+// hiddenStatuses — скрытые статусы по порядку окна (встроенные, затем свои по
+// алфавиту), для статус-строки. Лес не обходит: строка статуса рисуется на каждый кадр.
 func (m Model) hiddenStatuses() []string {
-	var out []string
-	for _, st := range m.statusItems() {
-		if st != "closed" && m.opts.Hidden[st] {
+	var out, extra []string
+	for st, on := range m.opts.Hidden {
+		if on && !slices.Contains(builtinStatuses, st) {
+			extra = append(extra, st)
+		}
+	}
+	sort.Strings(extra)
+	for _, st := range append(slices.Clone(builtinStatuses), extra...) {
+		if m.opts.Hidden[st] {
 			out = append(out, card.CleanLine(st))
 		}
 	}
 	return out
 }
 
-// statusLines — рамка окна статусов.
-func (m Model) statusLines() []string {
+// pickerLines — рамка окна статусов.
+func (m Model) pickerLines() []string {
 	w := min(m.width, 50) // строка клавиш по-русски влезает целиком
 	tw := w - 4
 	indent := "  "
 	body := []string{""}
-	for i, st := range m.sw.items {
+	for i, st := range m.picker.items {
 		box := "[ ]"
 		if m.statusShown(st) {
 			box = "[x]"
 		}
 		line := box + " " + card.StatusStyle(st).Render(card.StatusIcon(st)) + " " + card.CleanLine(st)
-		if i == m.sw.cursor {
+		if i == m.picker.cursor {
 			line = selOn.Render(fit(line, tw))
 		}
 		body = append(body, indent+fit(line, tw))
@@ -134,9 +150,9 @@ func (m Model) statusLines() []string {
 	return frame(m.t.StatusTitle, body, w, true)
 }
 
-// statusView — окно статусов поверх главного экрана.
-func (m Model) statusView() string {
-	box := m.statusLines()
+// pickerView — окно статусов поверх главного экрана.
+func (m Model) pickerView() string {
+	box := m.pickerLines()
 	x0, y0 := m.boxOrigin(box)
 	return m.overMain(x0, y0, box)
 }

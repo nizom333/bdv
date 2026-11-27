@@ -112,28 +112,28 @@ type Catalog struct {
 	CommentHint      string // подсказка клавиши комментария справа
 
 	// Вкладки (v1.4): строка вкладок, заголовки левой панели, пустые панели и ошибки.
-	TabTasks          string
-	TabSpecs          string
-	TabDecisions      string
-	TabMemory         string
-	TabFormulas       string
-	SpecsFmt          string // заголовок панели Specs: число строк
-	DecisionsFmt      string // заголовок панели Decisions: число строк
-	MemoryFmt         string // заголовок панели Memory: число записей
-	FormulasFmt       string // заголовок панели Formulas: число формул и шаблонов
-	TabLoading        string // идёт чтение вкладки Memory или Formulas
-	NoSpecs           string
-	NoOpenSpecs       string // спеки есть, но все закрыты
-	NoDecisions       string
-	NoOpenDecisions   string // решения есть, но все закрыты
-	NoMemories        string
-	NoFormulas        string
-	MemoryFailedFmt   string // ошибка bd memories: первая строка
-	FormulasFailedFmt string // ошибка bd formula list или bd list --include-templates
-	KindFormula       string // пометка строки формулы
-	KindTemplate      string // пометка строки шаблона
-	TabsHint          string // подсказка клавиш вкладок справа в статус-строке
-	ReloadHint        string // подсказка r во вкладках Memory и Formulas
+	TabTasks           string
+	TabSpecs           string
+	TabDecisions       string
+	TabMemory          string
+	TabTemplates       string
+	SpecsFmt           string // заголовок панели Specs: число строк
+	DecisionsFmt       string // заголовок панели Decisions: число строк
+	MemoryFmt          string // заголовок панели Memory: число записей
+	TemplatesFmt       string // заголовок панели Templates: число формул и шаблонов
+	TabLoading         string // идёт чтение вкладки Memory или Templates
+	NoSpecs            string
+	NoOpenSpecs        string // спеки есть, но все закрыты
+	NoDecisions        string
+	NoOpenDecisions    string // решения есть, но все закрыты
+	NoMemories         string
+	NoTemplates        string
+	MemoryFailedFmt    string // ошибка bd memories: первая строка
+	TemplatesFailedFmt string // ошибка bd formula list или bd list --include-templates
+	KindFormula        string // пометка строки формулы
+	KindTemplate       string // пометка строки шаблона
+	TabsHint           string // подсказка клавиш вкладок справа в статус-строке
+	ReloadHint         string // подсказка r во вкладках Memory и Templates
 
 	// Поле комментария.
 	CommentTitleFmt  string // заголовок рамки поля: id задачи
@@ -417,14 +417,14 @@ func (c *Catalog) DecisionsTitle(n int) string { return fmt.Sprintf(c.DecisionsF
 // MemoryTitle — заголовок панели Memory с n записями.
 func (c *Catalog) MemoryTitle(n int) string { return fmt.Sprintf(c.MemoryFmt, n) }
 
-// FormulasTitle — заголовок панели Formulas с n строками.
-func (c *Catalog) FormulasTitle(n int) string { return fmt.Sprintf(c.FormulasFmt, n) }
+// TemplatesTitle — заголовок панели Templates с n строками.
+func (c *Catalog) TemplatesTitle(n int) string { return fmt.Sprintf(c.TemplatesFmt, n) }
 
 // MemoryFailed — чтение памяти bd не удалось.
 func (c *Catalog) MemoryFailed(msg string) string { return fmt.Sprintf(c.MemoryFailedFmt, msg) }
 
-// FormulasFailed — чтение формул или шаблонов не удалось.
-func (c *Catalog) FormulasFailed(msg string) string { return fmt.Sprintf(c.FormulasFailedFmt, msg) }
+// TemplatesFailed — чтение формул или шаблонов не удалось.
+func (c *Catalog) TemplatesFailed(msg string) string { return fmt.Sprintf(c.TemplatesFailedFmt, msg) }
 
 // NoMatches — пустое дерево при поиске q.
 func (c *Catalog) NoMatches(q string) string { return fmt.Sprintf(c.NoMatchesFmt, q) }

@@ -99,12 +99,12 @@ func TestTabsBarAndCycle(t *testing.T) {
 	if got := strings.Join(strings.Fields(h.tabBar()), " "); got != "Tasks Specs 2 Decisions 1 Memory 2 Templates 3" {
 		t.Fatalf("строка вкладок %q", got)
 	}
-	for _, want := range []string{"specs", "decisions", "memory", "formulas", "tasks"} {
+	for _, want := range []string{"specs", "decisions", "memory", "templates", "tasks"} {
 		h.keys("]")
 		h.wantTab(want)
 	}
 	h.keys("[")
-	h.wantTab("formulas")
+	h.wantTab("templates")
 	h.keys("[", "[", "[", "[")
 	h.wantTab("tasks")
 	// c меняет Specs N и Decisions N.
@@ -231,7 +231,7 @@ func TestTabsTaskOnlyKeys(t *testing.T) {
 	h.wantTab("memory")
 	h.wantNoStatus("closed", "filter")
 	h.keys("]", "c", "/")
-	h.wantTab("formulas")
+	h.wantTab("templates")
 	h.wantNoStatus("closed")
 	h.keys("]")
 	h.wantTab("tasks")
@@ -325,7 +325,7 @@ func TestMemoryTabEmptyAndError(t *testing.T) {
 func TestFormulasTab(t *testing.T) {
 	h := filledSpecs(t)
 	h.keys("[")
-	h.wantTab("formulas")
+	h.wantTab("templates")
 	h.wantCount("formula-list", 1)
 	h.wantCount("list-templates", 1)
 	h.wantIDs("formula:mol-release", "template:mol", "template:tpl")
@@ -350,7 +350,7 @@ func TestFormulasTab(t *testing.T) {
 func TestFormulasTabEmptyAndError(t *testing.T) {
 	h := filledSpecs(t)
 	h.keys("[")
-	h.wantTab("formulas")
+	h.wantTab("templates")
 	h.fake.SetFormulas(`null`)
 	h.fake.SetTemplates(`[]`)
 	h.keys("r")

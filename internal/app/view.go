@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/tree"
@@ -86,8 +87,8 @@ func (m Model) View() string {
 		return m.queueView()
 	case ovAgent:
 		return m.agentView()
-	case ovStatus:
-		return m.statusView()
+	case ovPicker:
+		return m.pickerView()
 	}
 	// Поле комментария и строка имени группы — внизу главного экрана.
 	return m.mainView()
@@ -238,10 +239,13 @@ func (m Model) emptyText() string {
 	if m.opts.ReadyOnly {
 		return m.t.NoReady
 	}
-	if len(m.hiddenStatuses()) > 0 {
+	if m.forest == nil || m.forest.Len() == 0 {
+		return m.t.NoIssues
+	}
+	if m.hidingSome(func(*bd.Issue) bool { return true }) {
 		return m.t.NoShownStatuses
 	}
-	if m.opts.ShowClosed || m.forest == nil || m.forest.Len() == 0 {
+	if m.opts.ShowClosed {
 		return m.t.NoIssues
 	}
 	return m.t.EmptyTree

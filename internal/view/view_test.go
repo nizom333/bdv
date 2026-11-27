@@ -79,3 +79,27 @@ func TestPrune(t *testing.T) {
 		}
 	}
 }
+
+// Папки проекта нет вместе с родителем — похоже на отключённый диск: свежий вид
+// остаётся, вид, не тронутый 90 дней, удаляется.
+func TestPruneUnmounted(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(t.TempDir(), "Volumes", "Диск") // нет на диске
+	fresh, stale := filepath.Join(root, "a"), filepath.Join(root, "b")
+	for _, p := range []string{fresh, stale} {
+		if err := Save(File(dir, p), State{Project: p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-91 * 24 * time.Hour)
+	if err := os.Chtimes(File(dir, stale), old, old); err != nil {
+		t.Fatal(err)
+	}
+	Prune(dir)
+	if _, err := os.Stat(File(dir, fresh)); err != nil {
+		t.Errorf("свежий вид проекта на отключённом диске удалён: %v", err)
+	}
+	if _, err := os.Stat(File(dir, stale)); err == nil {
+		t.Error("вид, не тронутый 90 дней, остался")
+	}
+}

@@ -41,16 +41,21 @@ func DispatchDir(getenv func(string) string, home string) string {
 	return filepath.Join(base, "bdv", "projects")
 }
 
-// DispatchFile — файл записей проекта: свой у каждого проекта, поэтому bdv в разных
-// проектах не пишут один файл. Имя — папка проекта и хеш пути: у «a-b» и «a/b» разные.
-func DispatchFile(dir, project string) string {
+// ProjectFile — файл состояния проекта в dir: свой у каждого проекта, поэтому bdv в
+// разных проектах не пишут один файл. Имя — папка проекта и хеш пути (у «a-b» и «a/b»
+// разные), затем ext: ".json" — записи отправок, ".queue.json" — очередь, ".view.json" —
+// вид (internal/view).
+func ProjectFile(dir, project, ext string) string {
 	sum := sha1.Sum([]byte(filepath.Clean(project)))
 	name := strings.Trim(unsafeName.ReplaceAllString(filepath.Base(project), "-"), "-")
 	if name == "" {
 		name = "project"
 	}
-	return filepath.Join(dir, name+"-"+hex.EncodeToString(sum[:4])+".json")
+	return filepath.Join(dir, name+"-"+hex.EncodeToString(sum[:4])+ext)
 }
+
+// DispatchFile — файл записей отправок проекта.
+func DispatchFile(dir, project string) string { return ProjectFile(dir, project, ".json") }
 
 // LoadDispatches читает записи; нет файла — пусто без ошибки.
 func LoadDispatches(path string) ([]Dispatch, error) {

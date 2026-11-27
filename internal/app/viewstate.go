@@ -48,7 +48,10 @@ func (m *Model) applyView(s view.State) {
 	m.opts.GroupByPriority, m.opts.ReadyOnly = s.GroupByPriority, s.ReadyOnly
 	m.opts.Hidden = map[string]bool{}
 	for _, st := range s.Hidden {
-		m.opts.Hidden[st] = true
+		// closed скрывает только c: иначе закрытые пропали бы мимо c без способа вернуть.
+		if st != "closed" {
+			m.opts.Hidden[st] = true
+		}
 	}
 	if t, ok := tabByName(s.Tab); ok && m.o.InitialID == "" && (t != tabSessions || m.o.Agents != nil) {
 		m.tab = t
@@ -56,7 +59,10 @@ func (m *Model) applyView(s view.State) {
 }
 
 // persistView отдаёт вид в Options.SaveView, если он изменился с прошлого раза.
-// Ошибка записи не мешает работе: вид — удобство, а не данные.
+// Ошибка записи не мешает работе: вид — удобство, а не данные. Пишет сразу, а не
+// командой Bubble Tea: команды идут параллельно, и старый вид мог бы записаться
+// после нового; файл в пару сотен байт пишется за доли миллисекунды и только при
+// изменении вида, а не на каждое сообщение.
 func (m *Model) persistView() {
 	if m.o.SaveView == nil {
 		return
@@ -69,10 +75,11 @@ func (m *Model) persistView() {
 	_ = m.o.SaveView(s)
 }
 
-// startTabLoad — после первой загрузки: Память и Шаблоны (есть ли их вкладки) и
-// восстановленная ленивая вкладка читают свои данные.
-func (m *Model) startTabLoad() tea.Cmd {
-	cmd := m.loadOptional()
+// firstTabLoads — после первой загрузки: Память и Шаблоны (есть ли их вкладки) и
+// восстановленная ленивая вкладка читают свои данные. Вторая ветка нужна только
+// «Сессиям»: Память и Шаблоны уже читаются, и loadTab повтор отсекает.
+func (m *Model) firstTabLoads() tea.Cmd {
+	cmd := m.loadMemoryAndTemplates()
 	if l := m.lazyOf(m.tab); l != nil && !l.loaded {
 		cmd = tea.Batch(cmd, m.loadTab(m.tab))
 	}

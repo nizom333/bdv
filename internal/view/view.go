@@ -7,9 +7,10 @@ package view
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/nizom333/bdv/internal/agent"
@@ -31,10 +32,9 @@ type State struct {
 // ext — окончание имени файла вида: по нему Prune отличает свои файлы от чужих.
 const ext = ".view.json"
 
-// File — файл вида проекта project в папке dir: имя как у записей отправок, другое
-// окончание.
+// File — файл вида проекта project в папке dir (agent.ProjectFile).
 func File(dir, project string) string {
-	return strings.TrimSuffix(agent.DispatchFile(dir, project), ".json") + ext
+	return agent.ProjectFile(dir, project, ext)
 }
 
 // Load читает вид; нет файла или он битый — ok=false: bdv откроется с видом по умолчанию.
@@ -77,19 +77,19 @@ func Save(path string, s State) error {
 	return werr
 }
 
-// Prune удаляет в dir файлы вида, чьей папки проекта больше нет, и битые. Остальные
+// staleAfter — сколько ждёт вид проекта, чья папка пропала вместе с родителем
+// (отключённый диск или удалённое дерево): дольше его уже не ждут.
+const staleAfter = 90 * 24 * time.Hour
+
+// Prune удаляет в dir битые файлы вида и файлы проектов, которых больше нет. Остальные
 // файлы папки не трогает, кроме забытых временных файлов Save. Ошибки не важны:
 // в худшем случае файл удалится в другой раз.
 func Prune(dir string) {
 	paths, _ := filepath.Glob(filepath.Join(dir, "*"+ext))
 	for _, p := range paths {
-		s, ok := Load(p)
-		if ok && s.Project != "" {
-			if st, err := os.Stat(s.Project); err == nil && st.IsDir() {
-				continue
-			}
+		if s, ok := Load(p); !ok || s.Project == "" || projectGone(s.Project, p) {
+			os.Remove(p)
 		}
-		os.Remove(p)
 	}
 	// Временные файлы Save, оставшиеся после падения bdv посреди записи: свежий может
 	// писать другой bdv прямо сейчас.
@@ -99,4 +99,19 @@ func Prune(dir string) {
 			os.Remove(p)
 		}
 	}
+}
+
+// projectGone — папки проекта точно нет: удалили её саму (родитель на месте) или её
+// нет вместе с родителем дольше staleAfter (файл вида p с тех пор не менялся). Пока
+// родителя нет недавно, это может быть отключённый диск: вид остаётся. Другая ошибка
+// stat (нет доступа) — не повод удалять.
+func projectGone(project, p string) bool {
+	if _, err := os.Stat(project); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	if _, err := os.Stat(filepath.Dir(project)); err == nil {
+		return true
+	}
+	st, err := os.Stat(p)
+	return err == nil && time.Since(st.ModTime()) > staleAfter
 }

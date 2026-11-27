@@ -69,7 +69,7 @@ type Queue struct {
 
 // QueueFile — файл очереди проекта: рядом с файлом записей отправок.
 func QueueFile(dir, project string) string {
-	return strings.TrimSuffix(DispatchFile(dir, project), ".json") + ".queue.json"
+	return ProjectFile(dir, project, ".queue.json")
 }
 
 // LoadQueue читает очередь; нет файла — nil без ошибки.

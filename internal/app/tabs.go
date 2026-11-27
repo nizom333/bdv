@@ -16,7 +16,7 @@ import (
 	"github.com/nizom333/bdv/internal/tree"
 )
 
-// --- Вкладки (v1.4): Tasks, Specs, Decisions, Memory, Formulas ---
+// --- Вкладки (v1.4): Tasks, Specs, Decisions, Memory, Templates ---
 //
 // Инвариант состояния. Поля дерева в Model — rows, cursor, offset, selected, opts.Query
 // и preSearch — всегда принадлежат активной вкладке m.tab. Состояние неактивных вкладок
@@ -35,12 +35,12 @@ const (
 	tabSpecs
 	tabDecisions
 	tabMemory
-	tabFormulas
+	tabTemplates
 	tabSessions // сессии Claude Code этого проекта (sessions_tab.go)
 	tabCount    // число вкладок, не вкладка
 )
 
-// String — имя вкладки для Model.Tab: "tasks", "specs", "decisions", "memory", "formulas".
+// String — имя вкладки для Model.Tab: "tasks", "specs", "decisions", "memory", "templates".
 func (t tab) String() string {
 	switch t {
 	case tabSpecs:
@@ -49,8 +49,8 @@ func (t tab) String() string {
 		return "decisions"
 	case tabMemory:
 		return "memory"
-	case tabFormulas:
-		return "formulas"
+	case tabTemplates:
+		return "templates"
 	case tabSessions:
 		return "sessions"
 	}
@@ -58,14 +58,14 @@ func (t tab) String() string {
 }
 
 // issues — строки вкладки — задачи леса (Tasks, Specs, Decisions): у них карточка задачи,
-// комментарии, копирование и bd show. Строки Memory и Formulas — записи вне леса.
+// комментарии, копирование и bd show. Строки Memory и Templates — записи вне леса.
 func (t tab) issues() bool { return t == tabTasks || t == tabSpecs || t == tabDecisions }
 
 // lazy — вкладка загружается своим чтением bd при первом входе и по r.
-func (t tab) lazy() bool { return t == tabMemory || t == tabFormulas || t == tabSessions }
+func (t tab) lazy() bool { return t == tabMemory || t == tabTemplates || t == tabSessions }
 
 // member — задача входит в плоскую вкладку t: Specs — эпик, но не шаблон (шаблоны —
-// во вкладке Formulas), Decisions — задача типа decision. У прочих вкладок плоского
+// во вкладке Templates), Decisions — задача типа decision. У прочих вкладок плоского
 // списка из леса нет.
 func (t tab) member(is *bd.Issue) bool {
 	switch t {
@@ -89,7 +89,7 @@ type tabView struct {
 	forest *tree.Forest
 }
 
-// Ключи строк Memory и Formulas: префикс отделяет их от ID задач, чтобы поиск задачи
+// Ключи строк Memory и Templates: префикс отделяет их от ID задач, чтобы поиск задачи
 // в лесу (bd show, копирование, комментарий) по ним никогда не срабатывал.
 const (
 	memoryKey   = "memory:"
@@ -97,13 +97,14 @@ const (
 	templateKey = "template:"
 )
 
-// entry — строка вкладки Memory или Formulas: ключ строки, имя слева, пометка справа
+// entry — строка вкладки Memory или Templates: ключ строки, имя слева, пометка справа
 // (formula/template), строка meta и текст карточки (markdown).
 type entry struct {
 	key, name, kind, meta, text string
 }
 
-// lazyTab — данные вкладки Memory или Formulas: загружаются при первом входе и по r.
+// lazyTab — данные вкладки Memory, Templates или «Сессии»: Memory и Templates читаются
+// при запуске (видны ли вкладки) и по r, «Сессии» — при первом входе и по r.
 type lazyTab struct {
 	loaded, loading bool
 	err             string // очищенная первая строка ошибки последней загрузки; "" — нет
@@ -120,14 +121,14 @@ type (
 		items []bd.Memory
 		err   error
 	}
-	formulasMsg struct {
+	templatesMsg struct {
 		formulas  []bd.Formula
 		templates []bd.Issue
 		err       error
 	}
 )
 
-// Tab — активная вкладка: "tasks", "specs", "decisions", "memory" или "formulas".
+// Tab — активная вкладка: "tasks", "specs", "decisions", "memory" или "templates".
 func (m Model) Tab() string { return m.tab.String() }
 
 // tabShown — вкладка есть в строке вкладок и в переключении: «Сессии» — только если
@@ -138,7 +139,7 @@ func (m Model) tabShown(t tab) bool {
 	switch t {
 	case tabSessions:
 		return m.o.Agents != nil
-	case tabDecisions, tabMemory, tabFormulas:
+	case tabDecisions, tabMemory, tabTemplates:
 		return t == m.tab || m.tabHasItems(t)
 	}
 	return true
@@ -153,9 +154,9 @@ func (m Model) tabHasItems(t tab) bool {
 	return m.forest != nil && m.forest.Count(t.member) > 0
 }
 
-// loadOptional читает Память и Шаблоны в фоне: по ним видно, показывать ли вкладки.
-func (m *Model) loadOptional() tea.Cmd {
-	return tea.Batch(m.loadTab(tabMemory), m.loadTab(tabFormulas))
+// loadMemoryAndTemplates читает Память и Шаблоны в фоне: по ним видно, показывать ли вкладки.
+func (m *Model) loadMemoryAndTemplates() tea.Cmd {
+	return tea.Batch(m.loadTab(tabMemory), m.loadTab(tabTemplates))
 }
 
 // lazyOf — данные ленивой вкладки t; nil для вкладок из леса.
@@ -163,8 +164,8 @@ func (m *Model) lazyOf(t tab) *lazyTab {
 	switch t {
 	case tabMemory:
 		return &m.mem
-	case tabFormulas:
-		return &m.forms
+	case tabTemplates:
+		return &m.tmpl
 	case tabSessions:
 		return &m.sessT
 	}
@@ -238,7 +239,7 @@ func (m *Model) loadTab(t tab) tea.Cmd {
 		defer cancel()
 		fs, ferr := src.Formulas(ctx)
 		ts, terr := src.Templates(ctx)
-		return formulasMsg{formulas: fs, templates: ts, err: timeoutErr(ctx, errors.Join(ferr, terr), d, tc)}
+		return templatesMsg{formulas: fs, templates: ts, err: timeoutErr(ctx, errors.Join(ferr, terr), d, tc)}
 	}
 }
 
@@ -251,9 +252,9 @@ func (m *Model) onMemories(msg memoriesMsg) tea.Cmd {
 	return m.applyLazy(tabMemory, items, msg.err)
 }
 
-// onFormulas — ответ bd formula list и bd list --include-templates: сначала формулы
+// onTemplates — ответ bd formula list и bd list --include-templates: сначала формулы
 // по имени, затем шаблоны по заголовку.
-func (m *Model) onFormulas(msg formulasMsg) tea.Cmd {
+func (m *Model) onTemplates(msg templatesMsg) tea.Cmd {
 	var fs, ts []entry
 	for _, f := range msg.formulas {
 		meta := joinMeta(m.t.KindFormula, f.Type, f.Source)
@@ -268,7 +269,7 @@ func (m *Model) onFormulas(msg formulasMsg) tea.Cmd {
 	}
 	byName(fs)
 	byName(ts)
-	return m.applyLazy(tabFormulas, append(fs, ts...), msg.err)
+	return m.applyLazy(tabTemplates, append(fs, ts...), msg.err)
 }
 
 // joinMeta — непустые части строки meta через « · ».
@@ -311,7 +312,7 @@ func (m *Model) applyLazy(t tab, items []entry, err error) tea.Cmd {
 }
 
 // tabRows — строки вкладки t для текущих фильтров (Tasks — дерево, Specs и Decisions —
-// плоские списки леса, Memory и Formulas — записи).
+// плоские списки леса, Memory и Templates — записи).
 func (m *Model) tabRows(t tab) []tree.Row {
 	switch t {
 	case tabSpecs:
@@ -319,7 +320,7 @@ func (m *Model) tabRows(t tab) []tree.Row {
 		return append(tree.LabelGroupRows(m.forest, m.opts), tree.Flat(m.forest, m.opts, t.member)...)
 	case tabDecisions:
 		return tree.Flat(m.forest, m.opts, t.member)
-	case tabMemory, tabFormulas, tabSessions:
+	case tabMemory, tabTemplates, tabSessions:
 		l := m.lazyOf(t)
 		rows := make([]tree.Row, len(l.row))
 		for i := range l.row {
@@ -365,7 +366,7 @@ func (m Model) tabCountOf(t tab) int {
 			n += len(tree.LabelGroupRows(m.forest, o))
 		}
 		return n
-	case tabMemory, tabFormulas, tabSessions:
+	case tabMemory, tabTemplates, tabSessions:
 		l := m.lazyOf(t)
 		if !l.loaded || l.err != "" {
 			return -1
@@ -375,11 +376,11 @@ func (m Model) tabCountOf(t tab) int {
 	return -1
 }
 
-// tabBar — строка вкладок «  Tasks 86   Specs 2   Decisions 1   Memory   Formulas»:
+// tabBar — строка вкладок «  Tasks 86   Specs 2   Decisions 1   Memory 2   Templates 3»:
 // активная — жирная на фоне выделения с полями, у прочих число бледное, пустые (0)
 // бледные целиком. Без разделителей: вкладки отделяет воздух.
 func (m Model) tabBar() string {
-	names := []string{m.t.TabTasks, m.t.TabSpecs, m.t.TabDecisions, m.t.TabMemory, m.t.TabFormulas, m.t.TabSessions}
+	names := []string{m.t.TabTasks, m.t.TabSpecs, m.t.TabDecisions, m.t.TabMemory, m.t.TabTemplates, m.t.TabSessions}
 	var parts []string
 	for i, name := range names {
 		t := tab(i)
@@ -413,8 +414,8 @@ func (m Model) tabTitle() string {
 		return m.t.DecisionsTitle(n)
 	case tabMemory:
 		return m.t.MemoryTitle(n)
-	case tabFormulas:
-		return m.t.FormulasTitle(n)
+	case tabTemplates:
+		return m.t.TemplatesTitle(n)
 	case tabSessions:
 		return m.t.SessionsTitle(n)
 	}
@@ -442,7 +443,7 @@ func (m Model) flatLine(r tree.Row, selected, focused bool, w int, withPrio bool
 	return withRight(base, w, segs, right)
 }
 
-// entryLine — строка записи Memory или Formulas: имя и приглушённая пометка вида справа.
+// entryLine — строка записи Memory или Templates: имя и приглушённая пометка вида справа.
 func (m Model) entryLine(r tree.Row, selected, focused bool, w int) string {
 	base := rowBase(selected, focused)
 	right := ""
@@ -472,7 +473,7 @@ func (m Model) tabLine(r tree.Row, selected, focused bool, w int) string {
 		return m.flatLine(r, selected, focused, w, false, card.ProgressBar(m.forest.Progress(r.Issue.ID)))
 	case tabDecisions:
 		return m.flatLine(r, selected, focused, w, true, "")
-	case tabMemory, tabFormulas:
+	case tabMemory, tabTemplates:
 		return m.entryLine(r, selected, focused, w)
 	case tabSessions:
 		return m.sessTabLine(r.Issue.ID, selected, focused, w)
@@ -493,16 +494,16 @@ func (m Model) tabEmpty() string {
 		case l.err != "" && m.tab == tabMemory:
 			return "⚠ " + m.t.MemoryFailed(l.err)
 		case l.err != "":
-			return "⚠ " + m.t.FormulasFailed(l.err)
+			return "⚠ " + m.t.TemplatesFailed(l.err)
 		case m.tab == tabMemory:
 			return m.t.NoMemories
 		}
-		return m.t.NoFormulas
+		return m.t.NoTemplates
 	}
 	if q := strings.TrimSpace(m.opts.Query); q != "" {
 		return m.t.NoMatches(card.CleanLine(q))
 	}
-	if len(m.hiddenStatuses()) > 0 && m.forest.Count(m.tab.member) > 0 {
+	if m.hidingSome(m.tab.member) {
 		return m.t.NoShownStatuses
 	}
 	none, noOpen := m.t.NoSpecs, m.t.NoOpenSpecs
@@ -539,7 +540,7 @@ func (m *Model) specInput(in *card.Input) {
 	in.Progress = card.ProgressBar(m.forest.Progress(id))
 }
 
-// entryCard — карточка записи Memory или Formulas: имя, строка meta, текст как markdown
+// entryCard — карточка записи Memory или Templates: имя, строка meta, текст как markdown
 // (card.Doc). Кешируется по поколению загрузки и ширине.
 func (m *Model) entryCard() {
 	if m.tab == tabSessions {
@@ -580,7 +581,7 @@ func (m Model) cardTitleOf() string {
 }
 
 // selectedIssue — выбранная задача леса; nil — заголовок группы, запись Memory или
-// Formulas, пустой выбор.
+// Templates, пустой выбор.
 func (m Model) selectedIssue() *bd.Issue {
 	if !m.tab.issues() || m.selected == "" || m.forest == nil {
 		return nil

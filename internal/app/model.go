@@ -47,9 +47,9 @@ type Source interface {
 	Types(ctx context.Context) ([]bd.TypeInfo, error)
 	// Memories — постоянная память bd: bd memories --json (чтение, вкладка Memory).
 	Memories(ctx context.Context) ([]bd.Memory, error)
-	// Formulas — формулы: bd formula list --json (чтение, вкладка Formulas).
+	// Templates — формулы: bd formula list --json (чтение, вкладка Templates).
 	Formulas(ctx context.Context) ([]bd.Formula, error)
-	// Templates — шаблоны: bd list --include-templates (чтение, вкладка Formulas).
+	// Templates — шаблоны: bd list --include-templates (чтение, вкладка Templates).
 	Templates(ctx context.Context) ([]bd.Issue, error)
 	// AddLabel и RemoveLabel — пятая запись: bd label add|remove, свои группы (groups.go).
 	AddLabel(ctx context.Context, ids []string, label string) error
@@ -66,7 +66,7 @@ type Options struct {
 	MarkdownStyle string                                     // "" → "dark"; "auto" не годится, см. main.markdownStyle
 	Now           func() time.Time                           // nil → time.Now
 	ListTimeout   time.Duration                              // 0 → 30s: предел на bd list
-	DetailTimeout time.Duration                              // 0 → 15s: предел на bd show, bd comments, bd comments add, чтение настроек, вкладок Memory и Formulas и bd config set/unset
+	DetailTimeout time.Duration                              // 0 → 15s: предел на bd show, bd comments, bd comments add, чтение настроек, вкладок Memory и Templates и bd config set/unset
 	Lang          i18n.Lang                                  // язык интерфейса; нулевое значение — английский
 	Project       string                                     // имя проекта в верхней строке; "" — только сводка
 	// InitAllowed — можно предлагать bd init: --db, BEADS_DIR и BEADS_DB не заданы (решает main).
@@ -261,7 +261,7 @@ type Model struct {
 	tab   tab
 	views [tabCount]tabView
 	mem   lazyTab // вкладка Memory
-	forms lazyTab // вкладка Formulas
+	tmpl  lazyTab // вкладка Templates (формулы и шаблоны)
 	sessT lazyTab // вкладка «Сессии»: строки — ключи sess
 	// sess — строки вкладки «Сессии» по ключу; sessConfirm — ключ сессии, остановку
 	// которой ждёт y после x.
@@ -272,8 +272,8 @@ type Model struct {
 	marked map[string]bool
 	gp     groupPrompt
 
-	// sw — окно статусов f (statuswin.go).
-	sw statusWin
+	// picker — окно статусов f (statuspicker.go).
+	picker statusPicker
 
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State
@@ -355,6 +355,11 @@ func New(o Options) Model {
 	if o.View != nil {
 		m.applyView(*o.View)
 	}
+	if o.InitialID != "" {
+		// bdv <id> — посмотреть задачу: её показ (reveal) и клавиши этого запуска не
+		// меняют сохранённый вид.
+		m.o.SaveView = nil
+	}
 	// Вид на старте — уже сохранённый: пишется только изменение.
 	m.savedView = m.viewState()
 	return m
@@ -432,8 +437,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onSessStopped(msg)
 	case memoriesMsg:
 		return m.onMemories(msg)
-	case formulasMsg:
-		return m.onFormulas(msg)
+	case templatesMsg:
+		return m.onTemplates(msg)
 	case pollMsg:
 		// Опрос не накладывается на идущую загрузку, но таймер планируется всегда.
 		// Без базы опроса нет: он только повторял бы ту же ошибку.
@@ -458,7 +463,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 func (m Model) SelectedID() string { return m.selected }
 
 // VisibleIDs — ID видимых строк левой панели активной вкладки по порядку; заголовки
-// групп — "#P<n>", записи Memory — "memory:<ключ>", Formulas — "formula:<имя>"
+// групп — "#P<n>", записи Memory — "memory:<ключ>", Templates — "formula:<имя>"
 // и "template:<ID>".
 func (m Model) VisibleIDs() []string {
 	ids := make([]string, len(m.rows))
@@ -623,7 +628,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 		m.selected = m.applyInitialID()
 		m.loadQueue()
 		old = m.forest
-		startTab = m.startTabLoad()
+		startTab = m.firstTabLoads()
 	} else {
 		m.dropStale(old)
 	}

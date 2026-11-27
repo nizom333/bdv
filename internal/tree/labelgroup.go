@@ -108,13 +108,14 @@ func groupStatus(tickets []*bd.Issue) string {
 
 // LabelGroupRows — строки групп для вкладки Specs: задача-пустышка с ключом
 // LabelGroupKey, именем в Title и статусом группы. Закрытая группа (всё сделано)
-// видна только с c (o.ShowClosed); запрос ищет по имени.
+// видна только с c (o.ShowClosed), группа скрытого статуса (o.Hidden) не видна;
+// запрос ищет по имени.
 func LabelGroupRows(f *Forest, o Options) []Row {
 	q := normQuery(o)
 	var rows []Row
 	for _, name := range f.LabelGroups() {
 		st := groupStatus(f.LabelGroupTickets(name))
-		if st == "closed" && !o.ShowClosed {
+		if st == "closed" && !o.ShowClosed || o.Hidden[st] {
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(name), q) {

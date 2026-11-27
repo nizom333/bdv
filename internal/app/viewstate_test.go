@@ -57,3 +57,19 @@ func TestViewUnknownTab(t *testing.T) {
 	h := viewHarness(t, fixtureMain, &view.State{Tab: "sessions", GroupByPriority: true}, &saved)
 	h.wantTab("tasks")
 }
+
+// bdv <id> — посмотреть задачу: вид этого запуска не сохраняется, сохранённый фильтр
+// не меняется ни от reveal, ни от клавиш.
+func TestViewNotSavedWithInitialID(t *testing.T) {
+	var saved []view.State
+	h := newHarness(t, fixtureMain, func(o *Options) {
+		o.ProjectDir, o.InitialID = "/work/app", "ep.2"
+		o.View = &view.State{Tab: "specs", GroupByPriority: true}
+		o.SaveView = func(s view.State) error { saved = append(saved, s); return nil }
+	})
+	h.wantSelected("ep.2")
+	h.keys("e")
+	if len(saved) != 0 {
+		t.Fatalf("bdv <id> сохранил вид: %+v", saved)
+	}
+}

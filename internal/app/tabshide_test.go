@@ -42,7 +42,7 @@ func TestFilledTabsShown(t *testing.T) {
 		t.Fatalf("заголовок решений %q", tt)
 	}
 	h.keys("]", "]")
-	h.wantTab("formulas")
+	h.wantTab("templates")
 	if tt := h.treeTitle(); !strings.Contains(tt, "Templates (3)") {
 		t.Fatalf("заголовок шаблонов %q", tt)
 	}
