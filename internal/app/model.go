@@ -94,6 +94,7 @@ type (
 		sum    uint64 // контрольная сумма ответа bd list (listSummer); 0 — нет
 		same   bool   // ответ тот же, что в прошлый раз: issues пустые, применять нечего
 		err    error
+		at     time.Time // когда запрошен: очередь сверяет с ним, что список свежий
 	}
 	// gen — поколение кеша задачи на момент запроса; см. Model.gen.
 	showMsg struct {
@@ -269,6 +270,8 @@ type Model struct {
 	q  *agent.Queue
 	qr queueRun
 	qw queueWin
+	// listAt — когда запрошен последний применённый список задач.
+	listAt time.Time
 }
 
 // New создаёт модель; первая загрузка стартует в Init.
@@ -467,15 +470,16 @@ func (m Model) listCmd() tea.Cmd {
 	if m.forest == nil {
 		prev = 0 // применять нечего: нужен разобранный список
 	}
+	at := m.o.Now()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, d)
 		defer cancel()
 		if ls, ok := src.(listSummer); ok {
 			issues, sum, same, err := ls.ListSum(ctx, prev)
-			return listMsg{issues: issues, sum: sum, same: same, err: timeoutErr(ctx, err, d, t)}
+			return listMsg{issues: issues, sum: sum, same: same, err: timeoutErr(ctx, err, d, t), at: at}
 		}
 		issues, err := src.List(ctx)
-		return listMsg{issues: issues, err: timeoutErr(ctx, err, d, t)}
+		return listMsg{issues: issues, err: timeoutErr(ctx, err, d, t), at: at}
 	}
 }
 
@@ -554,6 +558,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 		// Список тот же байт в байт: ни дерево, ни карточки не меняются.
 		m.loadErr, m.refreshErr = nil, ""
 		m.lastOK = m.o.Now()
+		m.listAt = msg.at
 		return m.queueStep()
 	}
 	m.listSum = msg.sum
@@ -583,6 +588,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 	// он менялся бы от фильтров.
 	m.prefix = tree.ShortPrefix(msg.issues)
 	m.loadErr, m.refreshErr = nil, ""
+	m.listAt = msg.at
 	if m.initCfgErr != "" {
 		// Ошибка bd config set: база создана, дерево открывается, предупреждение — в статусе.
 		m.status = errorSt.Render("⚠ " + m.initCfgErr)

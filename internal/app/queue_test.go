@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -188,4 +189,68 @@ func TestEpicAgentWindowOffersQueue(t *testing.T) {
 	h.wantView("Queue of tickets", "New session")
 	h.keys("k", "enter")
 	h.wantView("Queue", "Order", "Enter start")
+}
+
+// Задача закрыта, а список сессий не прочитался: неизвестно, работает ли сессия, —
+// следующая не запускается.
+func TestQueueWaitsWhenSessionListFails(t *testing.T) {
+	clock := &queueClock{t: fixedNow}
+	f := &fakeAgents{launched: agent.Launched{ID: "q1", Name: "a"}}
+	h := queueHarness(t, f, clock)
+	h.keys("a", "enter")
+	f.listing = agent.Listing{Errors: []agent.AccountError{{Account: accMain, Err: errors.New("timeout")}}}
+	h.fake.SetList(fixtureQueueStatus("closed", "open"))
+	for range 6 {
+		clock.t = clock.t.Add(6 * time.Second)
+		h.tick()
+	}
+	if len(f.launches) != 1 {
+		t.Fatalf("advanced without a session list: %q", f.launches)
+	}
+	f.listing = agent.Listing{}
+	wait(h, clock, func() bool { return len(f.launches) == 2 })
+}
+
+// Очередь остановили в другом bdv (файла нет): этот перестаёт её вести.
+func TestQueueStoppedElsewhere(t *testing.T) {
+	clock := &queueClock{t: fixedNow}
+	f := &fakeAgents{launched: agent.Launched{ID: "q1", Name: "a"}}
+	h := queueHarness(t, f, clock)
+	h.keys("a", "enter")
+	f.listing = agent.Listing{Sessions: []agent.Session{bgSession("q1", true)}}
+	f.queue = nil
+	clock.t = clock.t.Add(11 * time.Second)
+	h.tick()
+	if strings.Contains(h.topBar(), "queue") {
+		t.Fatalf("top bar %q", h.topBar())
+	}
+	h.fake.SetList(fixtureQueueStatus("closed", "open"))
+	for range 4 {
+		clock.t = clock.t.Add(6 * time.Second)
+		h.tick()
+	}
+	if len(f.launches) != 1 {
+		t.Fatalf("launches %q", f.launches)
+	}
+}
+
+// Очередь ведёт другой bdv; он вышел — этот видит паузу «bdv был закрыт», а не
+// «ведёт другой bdv» навсегда.
+func TestQueueOwnerDiedWhileObserving(t *testing.T) {
+	clock := &queueClock{t: fixedNow}
+	f := &fakeAgents{queue: &agent.Queue{Project: "/p/proj", Kind: "group", Target: "rel", Command: agent.DefaultQueueCommand,
+		Account: accMain.Dir, State: agent.QueueRunning, Current: "a", ID: "q1", Name: "a", PID: os.Getppid()}}
+	h := queueHarness(t, f, clock)
+	if !strings.Contains(h.topBar(), "run by another bdv") {
+		t.Fatalf("top bar %q", h.topBar())
+	}
+	f.queue.PID = 1 << 30 // тот bdv вышел
+	clock.t = clock.t.Add(11 * time.Second)
+	h.tick()
+	if f.queue.State != agent.QueuePaused || f.queue.Reason != agent.PauseBdvClosed {
+		t.Fatalf("queue %+v", f.queue)
+	}
+	if !strings.Contains(h.topBar(), "⏸ queue # rel") {
+		t.Fatalf("top bar %q", h.topBar())
+	}
 }

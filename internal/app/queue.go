@@ -149,7 +149,8 @@ func (m *Model) queueStep() tea.Cmd {
 				m.qr.endedAt = now
 				return m.reloadFresh()
 			}
-			if m.lastOK.After(m.qr.endedAt) {
+			// Список запрошен после того, как сессия пропала, — а не шёл уже до этого.
+			if !m.listAt.Before(m.qr.endedAt) {
 				return m.queuePause(agent.PauseSessionEnded, q.Name)
 			}
 			return nil
@@ -161,7 +162,8 @@ func (m *Model) queueStep() tea.Cmd {
 				m.qr.closedAt = now
 				return m.queueLive(true)
 			}
-			if !m.qr.liveAt.After(m.qr.closedAt) || (seen && s.Busy) {
+			// Список сессий — свежий и без ошибок: не прочитался — не значит, что она не работает.
+			if !m.qr.liveAt.After(m.qr.closedAt) || !fresh || (seen && s.Busy) {
 				return nil
 			}
 		}
@@ -282,19 +284,45 @@ func (m *Model) onQueueLive(msg queueLiveMsg) tea.Cmd {
 	return m.queueStep()
 }
 
-// queuePoll — опрос: ведущий bdv спрашивает сессии, другой перечитывает файл очереди.
+// queueSync сверяет очередь с файлом: её могли запустить, остановить или перехватить
+// в другом bdv того же проекта. Ведущий остаётся ведущим, пока файл за ним; чужая
+// идущая очередь, чей bdv вышел, встаёт на паузу «bdv был закрыт».
+func (m *Model) queueSync() {
+	fq, err := m.o.Agents.Queue(m.projectDir())
+	if err != nil {
+		return
+	}
+	if m.queueDriver() {
+		switch {
+		case fq == nil:
+			m.q, m.qr = nil, queueRun{launching: m.qr.launching} // остановили в другом bdv
+		case fq.PID != os.Getpid():
+			m.q = fq // продолжил другой bdv: он и ведёт
+		}
+		return
+	}
+	m.q = fq
+	if fq != nil && fq.State == agent.QueueRunning && fq.PID != os.Getpid() && !agent.Alive(fq.PID) {
+		fq.State, fq.Reason, fq.Detail = agent.QueuePaused, agent.PauseBdvClosed, ""
+		_ = m.o.Agents.SaveQueue(fq)
+	}
+}
+
+// queuePoll — опрос: сверить с файлом; ведущий спрашивает сессии своей задачи.
 func (m *Model) queuePoll() tea.Cmd {
 	if m.o.Agents == nil || m.forest == nil {
 		return nil
 	}
-	if m.q != nil && !m.queueDriver() {
-		m.q, _ = m.o.Agents.Queue(m.projectDir())
-		return nil
-	}
-	if m.q != nil && m.q.State == agent.QueueRunning {
+	m.queueSync()
+	if m.queueDriver() && m.q.State == agent.QueueRunning {
 		return m.queueLive(false)
 	}
 	return nil
+}
+
+// queueTaken — очередь идёт в другом живом bdv: этот её не трогает.
+func (m Model) queueTaken() bool {
+	return m.q != nil && m.q.State == agent.QueueRunning && !m.queueDriver() && agent.Alive(m.q.PID)
 }
 
 // queueReason — почему очередь на паузе, словами.
@@ -406,7 +434,8 @@ func (m *Model) queueKey(msg tea.KeyMsg) tea.Cmd {
 		if k == "y" && m.queueMine() {
 			target := m.q.Target
 			_ = m.o.Agents.ClearQueue(m.projectDir())
-			m.q, m.qr = nil, queueRun{}
+			// Идущий запуск не забывается: пока он не ответил, новая очередь не стартует.
+			m.q, m.qr = nil, queueRun{launching: m.qr.launching}
 			m.qw = queueWin{}
 			return m.showToast(m.t.QueueStopped(card.CleanLine(target)), agentToastFor)
 		}
@@ -452,7 +481,12 @@ func (m *Model) queueKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return m.queueStart()
 	case "x":
-		if m.queueMine() {
+		m.queueSync()
+		switch {
+		case !m.queueMine():
+		case m.queueTaken():
+			m.qw.note = m.t.QueueElsewhere
+		default:
 			m.qw.confirm, m.qw.note = true, m.t.QueueStopConfirm
 		}
 	case "o":
@@ -506,6 +540,11 @@ func (m *Model) queueEditKey(msg tea.KeyMsg) tea.Cmd {
 
 // queueStart — Enter: новая очередь цели окна. Одна на проект: другая идёт — нельзя.
 func (m *Model) queueStart() tea.Cmd {
+	m.queueSync() // очередь могли запустить в другом bdv
+	if m.qr.launching {
+		m.qw.note = faintSt.Render(m.t.AgentLaunching)
+		return nil
+	}
 	if m.q != nil {
 		m.qw.note = warn(m.t.QueueOther(m.queueName(m.q.Kind, m.q.Target)))
 		return nil
@@ -537,6 +576,12 @@ func (m *Model) queueStart() tea.Cmd {
 
 // queueToggle — Space: пауза или продолжение. Продолжает этот bdv (он и ведёт дальше).
 func (m *Model) queueToggle() tea.Cmd {
+	m.queueSync()
+	if !m.queueMine() {
+		// Остановили в другом bdv.
+		m.qw.note = ""
+		return nil
+	}
 	q := m.q
 	if q.State == agent.QueueRunning {
 		if !m.queueDriver() {
@@ -546,8 +591,13 @@ func (m *Model) queueToggle() tea.Cmd {
 		q.State, q.Reason, q.Detail = agent.QueuePaused, agent.PauseUser, ""
 		return m.queueSaved()
 	}
+	if q.Current != "" && (q.ID == "" || q.Reason == agent.PauseSessionEnded || q.Reason == agent.PauseLaunchFailed) {
+		// Сессии задачи нет (закончила, не запустилась, ответ запуска потерян): задача
+		// снова в очереди — открытая и готовая получит новую сессию.
+		q.Current, q.ID, q.Name, q.Since = "", "", "", time.Time{}
+	}
 	q.State, q.Reason, q.Detail, q.PID = agent.QueueRunning, "", "", os.Getpid()
-	m.qr = queueRun{}
+	m.qr = queueRun{launching: m.qr.launching}
 	return tea.Batch(m.queueSaved(), m.queueStep(), m.queueLive(true))
 }
 
