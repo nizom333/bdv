@@ -105,30 +105,37 @@ type Catalog struct {
 	CopiedCommandFmt string // команда агенту скопирована (C)
 	KeysSkippedFmt   string // записи раздела keys config.json, которые bdv пропустил
 	// Страница «Клавиши bdv» экрана настроек (keyspage.go).
-	KeysTitle         string
-	KeysHint          string            // клавиши страницы
-	KeysHintNoDB      string            // клавиши страницы без базы: без Tab
-	KeysCapture       string            // ждём новую клавишу
-	KeysWhere         string            // где хранятся свои клавиши
-	KeyTakenFmt       string            // клавиша %s занята действием %s
-	KeyReservedFmt    string            // клавишу %s нельзя отдать действию
-	KeyPinnedFmt      string            // клавиша %s — только для действия %s
-	KeyDefaultFmt     string            // пометка изменённой: умолчание %s
-	KeysSaveFailedFmt string            // config.json не записан
-	ConfigBusy        string            // config.json занят другим bdv (files.ErrLocked)
-	KeysBrokenFmt     string            // раздел keys не прочитался
-	KeysNoSaveBroken  string            // клавиши не сохраняются: раздел keys битый
-	KeysNoSaveNoHome  string            // клавиши не сохраняются: некуда (нет домашней папки)
-	KeyLabels         map[string]string // keymap.Action → название действия
-	CopiedTitle       string            // Y: скопирован заголовок
-	CopiedDesc        string            // D: скопировано описание
-	CopiedCard        string            // M: скопирована карточка markdown
-	NothingToCopy     string            // копировать нечего: пустое поле или заголовок группы
-	CopyFailedFmt     string
-	MouseOffToggle    string // перехват мыши выключен (S)
-	SearchHint        string // подсказка клавиши поиска справа
-	HelpHint          string // подсказка клавиши справки справа
-	CommentHint       string // подсказка клавиши комментария справа
+	KeysTitle string
+	// Страница «bdv»: разделы и настройки интерфейса (prefs).
+	SecInterface, SecKeys           string
+	PrefLang, PrefCard              string
+	LangAutoFmt                     string // «по системе (%s)»
+	CardRightLabel, CardBottomLabel string
+	PickHint                        string // клавиши списка вариантов
+	PrefsSaveFailedFmt              string
+	KeysHint                        string            // клавиши страницы
+	KeysHintNoDB                    string            // клавиши страницы без базы: без Tab
+	KeysCapture                     string            // ждём новую клавишу
+	KeysWhere                       string            // где хранятся свои клавиши
+	KeyTakenFmt                     string            // клавиша %s занята действием %s
+	KeyReservedFmt                  string            // клавишу %s нельзя отдать действию
+	KeyPinnedFmt                    string            // клавиша %s — только для действия %s
+	KeyDefaultFmt                   string            // пометка изменённой: умолчание %s
+	KeysSaveFailedFmt               string            // config.json не записан
+	ConfigBusy                      string            // config.json занят другим bdv (files.ErrLocked)
+	KeysBrokenFmt                   string            // раздел keys не прочитался
+	KeysNoSaveBroken                string            // клавиши не сохраняются: раздел keys битый
+	KeysNoSaveNoHome                string            // клавиши не сохраняются: некуда (нет домашней папки)
+	KeyLabels                       map[string]string // keymap.Action → название действия
+	CopiedTitle                     string            // Y: скопирован заголовок
+	CopiedDesc                      string            // D: скопировано описание
+	CopiedCard                      string            // M: скопирована карточка markdown
+	NothingToCopy                   string            // копировать нечего: пустое поле или заголовок группы
+	CopyFailedFmt                   string
+	MouseOffToggle                  string // перехват мыши выключен (S)
+	SearchHint                      string // подсказка клавиши поиска справа
+	HelpHint                        string // подсказка клавиши справки справа
+	CommentHint                     string // подсказка клавиши комментария справа
 
 	// Вкладки (v1.4): строка вкладок, заголовки левой панели, пустые панели и ошибки.
 	TabTasks           string
@@ -476,6 +483,12 @@ func (c *Catalog) KeyDefault(key string) string { return fmt.Sprintf(c.KeyDefaul
 
 // KeysBroken — раздел keys config.json не прочитался.
 func (c *Catalog) KeysBroken(msg string) string { return fmt.Sprintf(c.KeysBrokenFmt, msg) }
+
+// LangAuto — вариант «по системе» с языком, который он сейчас даёт.
+func (c *Catalog) LangAuto(lang string) string { return fmt.Sprintf(c.LangAutoFmt, lang) }
+
+// PrefsSaveFailed — настройки интерфейса не записались в config.json.
+func (c *Catalog) PrefsSaveFailed(msg string) string { return fmt.Sprintf(c.PrefsSaveFailedFmt, msg) }
 
 // KeysSaveFailed — свои клавиши не записались в config.json.
 func (c *Catalog) KeysSaveFailed(msg string) string { return fmt.Sprintf(c.KeysSaveFailedFmt, msg) }

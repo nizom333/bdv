@@ -42,7 +42,7 @@ func newNoDB(t *testing.T, opts ...func(*Options)) *harness {
 // wantNoDBScreen — экран без базы: заголовок, stderr bd и подсказка с i.
 func (h *harness) wantNoDBScreen() {
 	h.t.Helper()
-	h.wantView("No beads database in this project.", "i — bd init · s — bdv keys · r — retry · q — quit")
+	h.wantView("No beads database in this project.", "i — bd init · s — bdv settings · r — retry · q — quit")
 	h.wantNoView("bd exited with an error", "Initialize beads in", "initializing…")
 }
 
@@ -303,11 +303,11 @@ func TestInitScreensFit80x24AndRU(t *testing.T) {
 		hash, seq                         string
 		running, failed, loading, empty   string
 	}{
-		{i18n.EN, "No beads database in this project.", "i — bd init · s — bdv keys · r — retry · q — quit",
+		{i18n.EN, "No beads database in this project.", "i — bd init · s — bdv settings · r — retry · q — quit",
 			"Initialize beads in", "prefix: " + strings.Repeat("p", 10), "y — run bd init · c — switch IDs · n — cancel",
 			"IDs: hash (bd default)", "IDs: sequential 1, 2, 3",
 			"initializing…", "bd init failed: exit status 1", "Loading tasks…", "No tasks"},
-		{i18n.RU, "В этом проекте нет базы beads.", "i — bd init · s — клавиши bdv · r — повторить · q — выход",
+		{i18n.RU, "В этом проекте нет базы beads.", "i — bd init · s — настройки bdv · r — повторить · q — выход",
 			"Инициализировать beads в", "префикс: " + strings.Repeat("p", 10), "y — запустить bd init · c — сменить ID · n — отмена",
 			"ID: хеш (по умолчанию bd)", "ID: последовательные 1, 2, 3",
 			"инициализация…", "bd init не удался: код выхода 1", "Загрузка задач…", "Нет задач"},
@@ -427,11 +427,11 @@ func TestInitFlowOtherCallsReadonly(t *testing.T) {
 
 // Подсказка клавиш переносится между пунктами « · », а не посреди пункта.
 func TestPackKeys(t *testing.T) {
-	const s = "i — bd init · s — bdv keys · r — retry · q — quit"
+	const s = "i — bd init · s — bdv settings · r — retry · q — quit"
 	if got := packKeys(s, 80); !slices.Equal(got, []string{s}) {
 		t.Errorf("80: %q", got)
 	}
-	if got, want := packKeys(s, 40), []string{"i — bd init · s — bdv keys · r — retry", "q — quit"}; !slices.Equal(got, want) {
+	if got, want := packKeys(s, 40), []string{"i — bd init · s — bdv settings", "r — retry · q — quit"}; !slices.Equal(got, want) {
 		t.Errorf("40: %q, want %q", got, want)
 	}
 	for _, r := range packKeys(s, 10) {

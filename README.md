@@ -281,9 +281,9 @@ The keys work in the Russian layout too: outside text fields bdv reads a Cyrilli
 
 `C` copies the command the agent window would send for the selected task, using the agent's templates (`/implement <id>`, `/implement-spec <id>` for an epic; the templates are set with `s` in the agent window), so you can paste it into any Claude Code session.
 
-### Your own keys
+### bdv settings: interface and keys
 
-`Tab` in the settings screen (`s`) opens **bdv keys**: the actions of the main screen — copying, the `c` `f` `e` `p` `R` filters, tabs, search, refresh, comment, agent, groups, mouse and the card. `Enter` on a line waits for the new key and saves it at once; `u` puts the default back. A key that is taken is refused with the action that holds it (`y is taken: copy ID`). Navigation (arrows, `j k h l g G`, PgUp/PgDn), `Enter`, `Space`, `Esc`, `Tab`, `1`–`9`, `Shift+↑↓`, `Ctrl+C`, `?` `s` `q`, and `x` (stops a session in the Sessions tab) never change, `c` can be given only to "closed tasks" (in the Sessions tab it copies the session command), so help, settings and quit are always where they were; keys inside windows (agent, queue, statuses, settings) stay as they are too. Once an action has a new key, its old key does nothing. Help, the status-line hints and empty-panel hints show your keys. The keys are the same for all projects and live in `~/.config/bdv/config.json`, only the differences from the defaults:
+`Tab` in the settings screen (`s`) opens **bdv settings**, in two sections. **Interface**: the language (system, English, Русский — it switches at once) and where the task card goes (right of the list or below it; in a narrow window there is still one pane). `Enter` opens the list of choices under the line, `j k` pick, `Enter` sets it, `u` puts the default back. **Keys**: the actions of the main screen — copying, the `c` `f` `e` `p` `R` filters, tabs, search, refresh, comment, agent, groups, mouse and the card. `Enter` on a line waits for the new key and saves it at once; `u` puts the default back. A key that is taken is refused with the action that holds it (`y is taken: copy ID`). Navigation (arrows, `j k h l g G`, PgUp/PgDn), `Enter`, `Space`, `Esc`, `Tab`, `1`–`9`, `Shift+↑↓`, `Ctrl+C`, `?` `s` `q`, and `x` (stops a session in the Sessions tab) never change, `c` can be given only to "closed tasks" (in the Sessions tab it copies the session command), so help, settings and quit are always where they were; keys inside windows (agent, queue, statuses, settings) stay as they are too. Once an action has a new key, its old key does nothing. Help, the status-line hints and empty-panel hints show your keys. The keys are the same for all projects and live in `~/.config/bdv/config.json`, only the differences from the defaults:
 
 ```json
 { "keys": { "copy_command": "K", "toggle_closed": "H" } }
@@ -307,7 +307,7 @@ To select text with the mouse while bdv captures it, hold Shift and drag (Ghostt
 
 bdv has no config file of its own. It finds the database the way `bd` does: `--db <path>`, then `BEADS_DIR` / `BEADS_DB`, then `.beads` in the current directory and above. Project settings live in bd and are edited from the settings screen (`s`).
 
-The interface is in English by default. It switches to Russian when the locale starts with `ru`: the first non-empty of `LC_ALL`, `LC_MESSAGES`, `LANG`. `BDV_LANG=en` or `BDV_LANG=ru` overrides the locale.
+The interface is in English by default. It switches to Russian when the locale starts with `ru`: the first non-empty of `LC_ALL`, `LC_MESSAGES`, `LANG`. The language chosen in the bdv settings (`ui.lang` in `~/.config/bdv/config.json`) is used instead of the locale; `BDV_LANG=en` or `BDV_LANG=ru` overrides both.
 
 ```sh
 BDV_LANG=ru bdv

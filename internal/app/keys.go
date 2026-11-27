@@ -429,14 +429,18 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 	overTree := msg.X < m.treeWidth()
-	if m.narrow() {
+	switch {
+	case m.narrow():
 		overTree = m.focus == focusTree
+	case m.bottom():
+		// Список — от верхней границы своей рамки до нижней.
+		overTree = msg.Y <= 1+m.tabGap()+m.treeRows()+1
 	}
 	if overTree {
 		// Колесо листает список, не двигая выбор: от каждого щелчка колеса (тачпад шлёт
 		// их десятками) карточка не перерисовывается. Клавиша вернёт список к выбору
 		// (selectIndex → scrollTree).
-		h := m.treeHeight()
+		h := m.treeRows()
 		m.offset = max(0, min(m.offset+d*wheelStep, len(m.rows)-h))
 		return nil
 	}

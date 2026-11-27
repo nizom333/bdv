@@ -281,9 +281,9 @@ Tugmalar rus klaviatura tartibida ham ishlaydi: matn maydonlaridan tashqarida bd
 
 `C` tanlangan vazifa uchun agent oynasi yuboradigan buyruqni agent shablonlari boʻyicha nusxalaydi (`/implement <id>`, epik uchun `/implement-spec <id>`; shablonlar agent oynasida `s` bilan oʻzgartiriladi): uni istalgan Claude Code sessiyasiga qoʻyish mumkin.
 
-### Oʻz tugmalaringiz
+### bdv sozlamalari: interfeys va tugmalar
 
-Sozlamalar ekranida (`s`) `Tab` **bdv tugmalari** ni ochadi: asosiy ekran amallari — nusxalash, `c` `f` `e` `p` `R` filtrlari, varaqlar, qidiruv, yangilash, izoh, agent, guruhlar, sichqoncha va kartochka. Qatorda `Enter` yangi tugmani kutadi va darhol saqlaydi; `u` standartni qaytaradi. Band tugmani bdv bermaydi va kimniki ekanini aytadi (`y is taken: copy ID`). Navigatsiya (strelkalar, `j k h l g G`, PgUp/PgDn), `Enter`, `Space`, `Esc`, `Tab`, `1`–`9`, `Shift+↑↓`, `Ctrl+C`, `?` `s` `q`, shuningdek Sessions varaqidagi `x` (Sessions varaqida sessiyani toʻxtatish) oʻzgarmaydi, `c` esa faqat «yopilgan vazifalar» ga berilishi mumkin (Sessions varaqida u sessiya buyrugʻini nusxalaydi): yordam, sozlamalar va chiqish doim joyida; oynalar ichidagi tugmalar (agent, navbat, statuslar, sozlamalar) ham oʻz holicha. Amalga yangi tugma berilgach, eskisi hech narsa qilmaydi. Yordam, holat qatori va boʻsh panel maslahatlari sizning tugmalaringizni koʻrsatadi. Tugmalar barcha loyihalar uchun umumiy va `~/.config/bdv/config.json` da, faqat standartdan farqlari bilan saqlanadi:
+Sozlamalar ekranida (`s`) `Tab` **bdv sozlamalari** ni ochadi, unda ikki boʻlim. **Interfeys**: til (tizim boʻyicha, English, Русский — darhol oʻzgaradi) va vazifa kartochkasi qayerda (roʻyxat oʻngida yoki ostida; tor oynada baribir bitta panel). `Enter` qator ostida variantlar roʻyxatini ochadi, `j k` tanlaydi, `Enter` qoʻyadi, `u` standartni qaytaradi. **Tugmalar**: asosiy ekran amallari — nusxalash, `c` `f` `e` `p` `R` filtrlari, varaqlar, qidiruv, yangilash, izoh, agent, guruhlar, sichqoncha va kartochka. Qatorda `Enter` yangi tugmani kutadi va darhol saqlaydi; `u` standartni qaytaradi. Band tugmani bdv bermaydi va kimniki ekanini aytadi (`y is taken: copy ID`). Navigatsiya (strelkalar, `j k h l g G`, PgUp/PgDn), `Enter`, `Space`, `Esc`, `Tab`, `1`–`9`, `Shift+↑↓`, `Ctrl+C`, `?` `s` `q`, shuningdek Sessions varaqidagi `x` (Sessions varaqida sessiyani toʻxtatish) oʻzgarmaydi, `c` esa faqat «yopilgan vazifalar» ga berilishi mumkin (Sessions varaqida u sessiya buyrugʻini nusxalaydi): yordam, sozlamalar va chiqish doim joyida; oynalar ichidagi tugmalar (agent, navbat, statuslar, sozlamalar) ham oʻz holicha. Amalga yangi tugma berilgach, eskisi hech narsa qilmaydi. Yordam, holat qatori va boʻsh panel maslahatlari sizning tugmalaringizni koʻrsatadi. Tugmalar barcha loyihalar uchun umumiy va `~/.config/bdv/config.json` da, faqat standartdan farqlari bilan saqlanadi:
 
 ```json
 { "keys": { "copy_command": "K", "toggle_closed": "H" } }
@@ -307,7 +307,7 @@ bdv sichqonchani ushlab turganda matnni belgilash uchun Shift ni bosib torting (
 
 bdv ning oʻz konfiguratsiya fayli yoʻq. Bazani u `bd` kabi qidiradi: `--db <yoʻl>`, keyin `BEADS_DIR` / `BEADS_DB`, keyin joriy papkada va undan yuqorida `.beads`. Loyiha sozlamalari bd da saqlanadi va sozlamalar ekranidan (`s`) oʻzgartiriladi.
 
-Interfeys standart holda inglizcha. Lokal `ru` bilan boshlansa, rus tiliga oʻtadi: `LC_ALL`, `LC_MESSAGES`, `LANG` dan birinchi boʻsh boʻlmagani olinadi. `BDV_LANG=en` yoki `BDV_LANG=ru` lokaldan ustun turadi.
+Interfeys standart holda inglizcha. Lokal `ru` bilan boshlansa, rus tiliga oʻtadi: `LC_ALL`, `LC_MESSAGES`, `LANG` dan birinchi boʻsh boʻlmagani olinadi. bdv sozlamalarida tanlangan til (`~/.config/bdv/config.json` dagi `ui.lang`) lokaldan ustun; `BDV_LANG=en` yoki `BDV_LANG=ru` ikkalasidan ham ustun.
 
 ```sh
 BDV_LANG=ru bdv

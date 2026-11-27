@@ -27,6 +27,7 @@ import (
 	"github.com/nizom333/bdv/internal/files"
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/keymap"
+	"github.com/nizom333/bdv/internal/prefs"
 	"github.com/nizom333/bdv/internal/view"
 )
 
@@ -303,7 +304,8 @@ var pseudoVersion = regexp.MustCompile(`[-.]\d{14}-[0-9a-f]{12}$`)
 // Язык определяется один раз по getenv и идёт и в тексты командной строки, и в TUI.
 func run(args []string, getenv func(string) string, lookPath func(string) (string, error), cwd string,
 	stdout, stderr io.Writer, start func(config) error) int {
-	lang := i18n.Detect(getenv)
+	// Язык: BDV_LANG, затем настройка ui.lang из config.json, затем язык системы.
+	lang := userPrefs(getenv).Language(getenv)
 	t := i18n.For(lang)
 	c, err := parseArgs(args, t)
 	if err != nil {
@@ -382,6 +384,17 @@ func homeDir(getenv func(string) string, goos string) string {
 	return getenv("HOME")
 }
 
+// userPrefs — настройки интерфейса из раздела ui ~/.config/bdv/config.json; ошибка
+// чтения — по умолчанию.
+func userPrefs(getenv func(string) string) prefs.Prefs {
+	home := homeDir(getenv, runtime.GOOS)
+	if home == "" && getenv("XDG_CONFIG_HOME") == "" {
+		return prefs.Prefs{}
+	}
+	p, _ := prefs.Load(files.ConfigPath(getenv, home))
+	return p
+}
+
 // userKeys — свои клавиши из раздела keys ~/.config/bdv/config.json; ошибка чтения —
 // умолчания (о битом файле скажет окно агента).
 func userKeys(getenv func(string) string) map[string]string {
@@ -441,7 +454,13 @@ func startTUI(c config) error {
 			o.Keys = over
 			o.SaveKeys = func(over map[string]string) error { return keymap.Save(path, over) }
 		}
+		if p, err := prefs.Load(path); err == nil {
+			// Битый раздел ui — по умолчанию и без записи, как у клавиш.
+			o.Prefs = p
+			o.SavePrefs = func(p prefs.Prefs) error { return prefs.Save(path, p) }
+		}
 	}
+	o.AutoLang = i18n.Detect(os.Getenv) // «по системе» на странице bdv
 	m := app.New(o)
 	// 30 кадров в секунду, а не 60 по умолчанию: в простое вдвое меньше пробуждений
 	// (около 0.4% ядра вместо 1%), а задержка ввода не больше 33 мс — незаметна.

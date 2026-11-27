@@ -165,7 +165,7 @@ func TestSettingsOpenLoadEsc(t *testing.T) {
 	h.release()
 	h.wantView("IDs", "Statuses & types", "Creating issues", "Storage (advanced)",
 		"ID prefix", "demo-app", "ID mode", "hash (default)", "Require description", "false (default)",
-		"j k move · Enter change · u reset · Tab bdv keys · Esc back")
+		"j k move · Enter change · u reset · Tab bdv settings · Esc back")
 	// Под выбранной строкой — описание и ключ bd.
 	h.wantView("change with bd rename-prefix", "issue_prefix")
 	h.keys("j")
@@ -211,7 +211,7 @@ func TestSettingsLoadError(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.fake.Fail("config-list", "Error: dolt locked\nmore", 1)
 	h.keys("s")
-	h.wantView("⚠ settings not loaded: Error: dolt locked", "r — retry · Tab — bdv keys · Esc — back")
+	h.wantView("⚠ settings not loaded: Error: dolt locked", "r — retry · Tab — bdv settings · Esc — back")
 	h.fake.Fail("config-list", "", 0)
 	h.keys("r")
 	h.wantView("ID prefix", "demo-app")
@@ -797,7 +797,7 @@ func TestSettingsRussian(t *testing.T) {
 	h := settingsHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
 	h.openSettings()
 	h.wantView("Настройки · demo-app", "ID задач", "Префикс ID", "hash (по умолчанию)",
-		"j k выбор · Enter изменить · u сброс · Tab клавиши bdv · Esc назад", "меняется командой bd rename-prefix")
+		"j k выбор · Enter изменить · u сброс · Tab настройки bdv · Esc назад", "меняется командой bd rename-prefix")
 	h.gotoSetting("issue_id_mode")
 	h.keys("enter")
 	h.wantView("issue_id_mode: hash (по умолчанию) → counter", "Действует только на новые задачи",
@@ -809,7 +809,7 @@ func TestHelpSettingsKey(t *testing.T) {
 	for _, c := range []struct {
 		lang   i18n.Lang
 		action string
-	}{{i18n.EN, "settings: bd, keys"}, {i18n.RU, "настройки: bd, клавиши"}} {
+	}{{i18n.EN, "settings: bd, bdv"}, {i18n.RU, "настройки: bd, bdv"}} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = c.lang })
 		h.send(tea.WindowSizeMsg{Width: 120, Height: 40})
 		h.keys("?")

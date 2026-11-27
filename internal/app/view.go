@@ -132,6 +132,9 @@ func (m Model) mainView() string {
 		lines = append(lines, m.cardPane(cw, h, on)...)
 	case m.narrow():
 		lines = append(lines, m.treePane(tw, h, on)...)
+	case m.bottom():
+		lines = append(lines, m.treePane(m.width, m.treeRows(), on && m.focus == focusTree)...)
+		lines = append(lines, m.cardPane(m.width, m.cardRows(), on && m.focus == focusDetail)...)
 	default:
 		left := m.treePane(tw, h, on && m.focus == focusTree)
 		right := m.cardPane(cw, h, on && m.focus == focusDetail)
@@ -468,7 +471,7 @@ func (m Model) narrow() bool { return m.width < 80 || m.hideCard }
 
 // treeWidth — ширина дерева с рамкой: 40% экрана в пределах [30, 60], в узком режиме вся ширина.
 func (m Model) treeWidth() int {
-	if m.narrow() {
+	if m.narrow() || m.bottom() {
 		return m.width
 	}
 	return max(30, min(m.width*40/100, 60))
@@ -476,7 +479,7 @@ func (m Model) treeWidth() int {
 
 // cardWidth — ширина карточки с рамкой: окно за вычетом дерева, в узком режиме вся ширина.
 func (m Model) cardWidth() int {
-	if m.narrow() {
+	if m.narrow() || m.bottom() {
 		return m.width
 	}
 	return max(0, m.width-m.treeWidth())

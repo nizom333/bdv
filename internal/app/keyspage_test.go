@@ -28,7 +28,8 @@ func keysHarness(t *testing.T, saved *[]map[string]string) *harness {
 // toKeyRow — курсор страницы клавиш на действие a.
 func (h *harness) toKeyRow(a keymap.Action) {
 	h.t.Helper()
-	i := slices.IndexFunc(keymap.Defs, func(d keymap.Def) bool { return d.Action == a })
+	// Над клавишами — две строки раздела «Интерфейс» (язык, карточка).
+	i := slices.IndexFunc(keymap.Defs, func(d keymap.Def) bool { return d.Action == a }) + 2
 	h.keys("g")
 	for range i {
 		h.keys("j")
@@ -42,7 +43,7 @@ func TestKeysPageChange(t *testing.T) {
 	h := keysHarness(t, &saved)
 	h.openSettings()
 	h.keys("tab")
-	h.wantView("bdv keys", "copy agent command", "closed tasks")
+	h.wantView("bdv settings", "copy agent command", "closed tasks")
 	h.toKeyRow(keymap.CopyCommand)
 	h.keys("enter")
 	h.wantView("press the new key")
@@ -116,9 +117,9 @@ func TestKeysBrokenConfig(t *testing.T) {
 func TestKeysPageNoDB(t *testing.T) {
 	h := newNoDB(t)
 	h.keys("s")
-	h.wantView("bdv keys", "copy agent command")
+	h.wantView("bdv settings", "copy agent command")
 	h.keys("tab")
-	h.wantView("bdv keys")
+	h.wantView("bdv settings")
 	h.keys("esc")
 	h.wantNoView("copy agent command")
 	h.wantNoDBScreen()

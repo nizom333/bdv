@@ -1,0 +1,46 @@
+// Package prefs — настройки интерфейса bdv (раздел "ui" файла ~/.config/bdv/config.json):
+// язык и где показывать карточку задачи. Меняются на странице «bdv» экрана настроек.
+package prefs
+
+import (
+	"github.com/nizom333/bdv/internal/files"
+	"github.com/nizom333/bdv/internal/i18n"
+)
+
+// Где карточка задачи: справа от списка (по умолчанию) или под ним.
+const (
+	CardRight  = "right"
+	CardBottom = "bottom"
+)
+
+// Prefs — настройки интерфейса; пустое поле — по умолчанию.
+type Prefs struct {
+	// Lang — "en", "ru" или "" — по системе (LC_ALL, LC_MESSAGES, LANG).
+	Lang string `json:"lang,omitempty"`
+	// Card — CardRight, CardBottom или "" — справа.
+	Card string `json:"card,omitempty"`
+}
+
+// Language — язык интерфейса: BDV_LANG из окружения главнее всего, затем Lang, затем
+// язык системы.
+func (p Prefs) Language(getenv func(string) string) i18n.Lang {
+	if getenv("BDV_LANG") == "" {
+		switch p.Lang {
+		case "ru":
+			return i18n.RU
+		case "en":
+			return i18n.EN
+		}
+	}
+	return i18n.Detect(getenv)
+}
+
+// Load читает раздел "ui"; нет файла или раздела — пусто.
+func Load(path string) (Prefs, error) {
+	var p Prefs
+	err := files.LoadSection(path, "ui", &p)
+	return p, err
+}
+
+// Save записывает раздел "ui", сохраняя остальные разделы файла.
+func Save(path string, p Prefs) error { return files.SaveSection(path, "ui", p) }

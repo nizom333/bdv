@@ -22,6 +22,7 @@ import (
 	"github.com/nizom333/bdv/internal/clip"
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/keymap"
+	"github.com/nizom333/bdv/internal/prefs"
 	"github.com/nizom333/bdv/internal/queue"
 	"github.com/nizom333/bdv/internal/tree"
 	"github.com/nizom333/bdv/internal/view"
@@ -97,6 +98,12 @@ type Options struct {
 	Keys map[string]string
 	// SaveKeys записывает свои клавиши со страницы «Клавиши» настроек; nil — не сохраняются.
 	SaveKeys func(map[string]string) error
+	// Prefs — настройки интерфейса (раздел "ui" config.json): язык, где карточка.
+	Prefs prefs.Prefs
+	// SavePrefs записывает их со страницы «bdv» настроек; nil — не сохраняются.
+	SavePrefs func(prefs.Prefs) error
+	// AutoLang — язык «по системе» для выбора языка в настройках; нулевое — английский.
+	AutoLang i18n.Lang
 	// KeysErr — раздел "keys" не прочитался: клавиши по умолчанию, SaveKeys main не
 	// задаёт, чтобы не затереть раздел, пока человек его не исправит.
 	KeysErr error
@@ -930,6 +937,31 @@ func (m Model) tabGap() int {
 // treeHeight — высота тела панелей: окно без chromeRows и открытого поля комментария.
 // Если рядом с полем не остаётся minPanelBody строк, панели скрыты (0), а поле
 // занимает всё тело.
+// bottom — карточка под списком (prefs.CardBottom): если окно не узкое и тела хватает
+// на обе панели; иначе как обычно.
+func (m Model) bottom() bool {
+	return m.o.Prefs.Card == prefs.CardBottom && !m.narrow() && m.treeHeight() >= minBottomBody
+}
+
+// minBottomBody — меньше строк тела — карточка снизу не помещается рядом со списком.
+const minBottomBody = 12
+
+// treeRows и cardRows — высота тела списка и карточки (без рамок). Рядом — обе равны
+// телу; карточка снизу — список две пятых, карточка остальное (за вычетом двух рамок).
+func (m Model) treeRows() int {
+	if !m.bottom() {
+		return m.treeHeight()
+	}
+	return max(3, (m.treeHeight()-2)*2/5)
+}
+
+func (m Model) cardRows() int {
+	if !m.bottom() {
+		return m.treeHeight()
+	}
+	return m.treeHeight() - 2 - m.treeRows()
+}
+
 func (m Model) treeHeight() int {
 	h := max(0, m.height-m.chromeRows())
 	if !m.commenting {
@@ -943,7 +975,7 @@ func (m Model) treeHeight() int {
 
 // scrollTree держит курсор в окне дерева.
 func (m *Model) scrollTree() {
-	h := m.treeHeight()
+	h := m.treeRows()
 	if h <= 0 {
 		m.offset = 0
 		return

@@ -121,7 +121,7 @@ func cancelled(root context.Context, err error) bool {
 
 // layout подгоняет viewport под размер окна и перерисовывает карточку.
 func (m *Model) layout() {
-	m.vp.Width, m.vp.Height = m.cardText(), m.treeHeight()
+	m.vp.Width, m.vp.Height = m.cardText(), m.cardRows()
 	m.ta.SetWidth(m.commentText())
 	m.ta.SetHeight(max(1, m.boxHeight()-3))
 	m.scrollTree()

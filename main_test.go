@@ -645,3 +645,26 @@ func TestHomeDir(t *testing.T) {
 		t.Fatalf("linux: %q", got)
 	}
 }
+
+// Язык из настройки ui.lang в config.json: без BDV_LANG она главнее LANG.
+func TestHelpLangFromPrefs(t *testing.T) {
+	cfg := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(cfg, "bdv"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg, "bdv", "config.json"), []byte(`{"ui":{"lang":"ru"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"XDG_CONFIG_HOME": cfg, "LANG": "en_US.UTF-8"}
+	var out, errb bytes.Buffer
+	run([]string{"--help"}, func(k string) string { return env[k] }, okLook, t.TempDir(), &out, &errb, func(config) error { return nil })
+	if !strings.Contains(out.String(), "использование") {
+		t.Fatalf("справка не по-русски: %q", out.String()[:min(80, out.Len())])
+	}
+	env["BDV_LANG"] = "en"
+	out.Reset()
+	run([]string{"--help"}, func(k string) string { return env[k] }, okLook, t.TempDir(), &out, &errb, func(config) error { return nil })
+	if !strings.Contains(out.String(), "usage") {
+		t.Fatalf("BDV_LANG не главнее настройки: %q", out.String()[:min(80, out.Len())])
+	}
+}
