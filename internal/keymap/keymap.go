@@ -129,7 +129,7 @@ func New(over map[string]string) (m Map, bad []string) {
 		switch _, known := defaults[a]; {
 		case !known:
 			bad = append(bad, name)
-		case reserved[k] || !singleKey(k):
+		case !allowed(k):
 			bad = append(bad, name+"="+k)
 		case k != defaults[a]:
 			want[a] = k
@@ -204,7 +204,7 @@ func (m Map) Set(a Action, k string) (Map, error) {
 	if _, ok := defaults[a]; !ok {
 		return m, fmt.Errorf("keymap: unknown action %s", a)
 	}
-	if reserved[k] || !singleKey(k) {
+	if !allowed(k) {
 		return m, ErrReserved
 	}
 	if by, ok := m.act[k]; ok && by != a {
@@ -266,6 +266,9 @@ func (m Map) clone() Map {
 	}
 	return n
 }
+
+// allowed — клавишу k можно отдать действию: одна клавиша и не неменяемая.
+func allowed(k string) bool { return !reserved[k] && singleKey(k) }
 
 // singleKey — k — одна клавиша: символ или сочетание вида ctrl+x / alt+x.
 func singleKey(k string) bool {

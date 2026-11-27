@@ -645,6 +645,10 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 	clear(m.renders)
 
 	if old == nil {
+		if m.set.keys.noDB {
+			// Страница клавиш была открыта с экрана без базы: база появилась — назад к дереву.
+			m.closeSettings()
+		}
 		m.selected = m.applyInitialID()
 		m.loadQueue()
 		old = m.forest

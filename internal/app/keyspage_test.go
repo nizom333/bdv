@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/keymap"
 )
 
@@ -117,4 +118,16 @@ func TestKeysPageNoDB(t *testing.T) {
 	h.keys("esc")
 	h.wantNoView("copy agent command")
 	h.wantNoDBScreen()
+}
+
+// Страница клавиш открыта с экрана без базы, а база появилась (bd init в другом окне):
+// страница закрывается — под ней главный экран, а Tab с неё никуда не вёл бы.
+func TestKeysPageNoDBClosesOnLoad(t *testing.T) {
+	h := newNoDB(t)
+	h.keys("s")
+	h.send(listMsg{issues: []bd.Issue{{ID: "a", Title: "Задача", Status: "open", IssueType: "task"}}})
+	if h.m.set.open {
+		t.Fatal("страница клавиш осталась поверх главного экрана")
+	}
+	h.wantTree("Задача")
 }

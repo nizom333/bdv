@@ -51,6 +51,7 @@ var en = &Catalog{
 	KeysSaveFailedFmt: "⚠ keys not saved: %s",
 	KeysBrokenFmt:     "⚠ keys not read from config.json, defaults in use: %s",
 	KeysNoSave:        "⚠ keys are not saved: fix the keys section of ~/.config/bdv/config.json first",
+	KeysNoSaveRun:     "⚠ keys work in this run only: there is no home folder to save them in",
 	KeyLabels: map[string]string{
 		"copy_id": "copy ID", "copy_title": "copy title", "copy_desc": "copy description",
 		"copy_card": "copy card (markdown)", "copy_command": "copy agent command",
@@ -142,10 +143,10 @@ var en = &Catalog{
 	TabSessions:          "Sessions",
 	SessionsTitleFmt:     "Sessions (%d)",
 	NoProjectSessions:    "No Claude Code sessions in this project",
-	SessHint:             "{k:o} open · {k:c} command · x stop",
+	SessHint:             "{k:o} open · c command · x stop",
 	SessStartedFmt:       "started %s",
 	SessSentFmt:          "task sent %s",
-	SessKeyOpen:          "o — open here",
+	SessKeyOpen:          "{k:o} — open here",
 	SessKeyCopy:          "c — copy the command",
 	SessKeyStop:          "x — stop",
 	SessKeyForget:        "x — forget",
@@ -372,7 +373,7 @@ var en = &Catalog{
 		}},
 		{"Sessions tab", []HelpKey{
 			{"{k:o} / Enter", "open here or copy"},
-			{"{k:c}", "copy claude --resume"},
+			{"c", "copy claude --resume"},
 			{"x, y", "stop the session"},
 			{"{k:r}", "reload"},
 			{"1–9", "go to its task"},
@@ -499,7 +500,7 @@ Agent:       {k:a} Claude Code sessions: Enter send · c copy · n new · ←→
 Groups:      {k:v} mark · Shift+↑↓ mark a range · {k:t} add to group · {k:T} remove · Esc clear · groups are in Specs
              bdv group --help — groups from the command line (for agents: --json)
 Queue:       {k:a} on a group (or "Queue of tickets" for an epic) · Enter start · Space pause · x then y stop · o session
-Sessions:    {k:o} open here or copy the command · {k:c} copy claude --resume · x stop (y confirms) · 1-9 the task
+Sessions:    {k:o} open here or copy the command · c copy claude --resume · x stop (y confirms) · 1-9 the task
 Copy:        {k:y} copy ID · {k:Y} title · {k:D} description · {k:M} card as markdown · {k:C} command for the agent
 Mouse:       wheel moves cursor or scrolls · {k:S} mouse capture on/off
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)

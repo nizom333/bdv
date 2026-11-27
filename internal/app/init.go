@@ -118,7 +118,7 @@ func (m *Model) startKey(k string) tea.Cmd {
 	case "s":
 		// Настроек bd без базы нет, а свои клавиши bdv — есть: сразу их страница.
 		if m.noDB {
-			m.set = settingsState{open: true, seq: m.set.seq, keys: keysPage{on: true, only: true}}
+			m.set = settingsState{open: true, seq: m.set.seq, keys: keysPage{on: true, noDB: true}}
 		}
 	case "?":
 		// Справка — там раздел про i; на экранах загрузки и ошибки её по-прежнему нет.

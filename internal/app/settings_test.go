@@ -258,7 +258,7 @@ func TestSettingsKeyBlockedInOtherModes(t *testing.T) {
 	// Без базы s открывает только страницу клавиш bdv: настройки bd не читаются.
 	n := newNoDB(t)
 	n.keys("s")
-	if !n.m.set.keys.on || !n.m.set.keys.only {
+	if !n.m.set.keys.on || !n.m.set.keys.noDB {
 		t.Fatal("без базы: нет страницы клавиш")
 	}
 	n.wantCount("config-list", 0)

@@ -67,10 +67,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.searchKey(msg)
 	}
 	sessions := m.tab == tabSessions && m.o.Agents != nil
-	if sessions && m.sessConfirm != "" {
-		// Ответ на «остановить?» — y как есть, что бы ни было отдано клавише y.
-		cmd, _ := m.sessKey(k)
-		return cmd
+	if sessions && (m.sessConfirm != "" || k == "c" || k == "x") {
+		// Ответ на «остановить?» (y как есть, что бы ни было отдано клавише y), c
+		// (команда сессии) и x (остановить) — клавиши самой вкладки, они не меняются.
+		if cmd, ok := m.sessKey(k); ok {
+			return cmd
+		}
 	}
 	// Свои клавиши (internal/keymap): нажатая клавиша действия — в клавишу по
 	// умолчанию, её понимают проверки ниже; у прежней клавиши переназначенного действия
@@ -80,8 +82,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	} else {
 		return nil
 	}
-	if sessions {
-		// o (открыть), c (команда), x и Enter — свои у вкладки «Сессии».
+	if sessions && (k == "o" || k == "enter") {
+		// o — действие open_session (своя клавиша), Enter — как есть.
 		if cmd, ok := m.sessKey(k); ok {
 			return cmd
 		}
