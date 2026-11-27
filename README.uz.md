@@ -197,7 +197,7 @@ bdv group remove <guruh> <id>...   guruhdan olib tashlash
 bdv group delete <guruh>           guruhni tarqatish
 ```
 
-Filtrlar bilan barcha vazifalar: `bdv list`. Odatda u yopilmagan vazifalarni holat, ustuvorlik va sana boʻyicha koʻrsatadi, har birining guruhlari va blokerlari bilan. Filtrlar birlashadi: `--group a,b` (shu guruhlar vazifalari), `--no-group` (guruhsiz), `--epic <id>` (epikning bevosita bolalari), `--status s,…`, `--all` (yopilganlari ham), `--ready` (olish mumkin), `--type`, `-q <matn>`. `--json` bilan har bir vazifada `groups`, `ready` va `waits` bor. Flaglar va misollar — `bdv list --help` va `bdv group --help` da.
+Filtrlar bilan barcha vazifalar: `bdv list`. Odatda u yopilmagan vazifalarni holat, ustuvorlik va sana boʻyicha koʻrsatadi, har birining guruhlari va blokerlari bilan. Filtrlar birlashadi: `--group a,b` (shu guruhlar vazifalari), `--no-group` (guruhsiz), `--epic <id>` (epikning bevosita bolalari), `--status s,…`, `--all` (yopilganlari ham), `--ready` (olish mumkin), `--type`, `-q <matn>`. `--json` bilan har bir vazifada `groups`, `ready`, `waits` va `parent` bor. Flaglar va misollar — `bdv list --help` va `bdv group --help` da.
 
 Claude Code agentlari bu buyruqlarni «guruhla» yoki «relizda nima qoldi» deganingizda oʻzlari chaqirishi uchun skillni oʻrnating: `bdv skill install` `skills/bdv/SKILL.md` ni barcha akkauntlaringizga yozadi, `bdv skill install --dir .claude` — faqat loyihaga. Skill qisqa: u agentga bdv ni qachon chaqirishni aytadi, flaglarni esa agent `--help` dan oladi.
 

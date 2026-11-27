@@ -132,7 +132,6 @@ func TestListArgErrors(t *testing.T) {
 		{[]string{"--group", "--no-group"}, "--group needs a value"},
 		{[]string{"--group="}, "--group needs a value"},
 		{[]string{"--epic="}, "--epic needs a value"},
-		{[]string{"--status", "foo"}, "unknown status foo"},
 		{[]string{"--epic", "3"}, "bdv-3 is not an epic"},
 		{[]string{"--epic", "99"}, "no issue 99"},
 		{[]string{"--group", "a", "--no-group"}, "don't go together"},
@@ -178,3 +177,26 @@ func TestListJSONStableKeys(t *testing.T) {
 }
 
 func bdDep(id, on string) bd.Dep { return bd.Dep{IssueID: id, DependsOnID: on, Type: "blocks"} }
+
+// Значение с дефисом в начале (-q -fix) — это значение, а не флаг; флаг на месте
+// значения — ошибка.
+func TestListDashValue(t *testing.T) {
+	f := groupFake()
+	f.issues[3].Title = "-fix спеки"
+	_, out, errs := runL(f, "-q", "-fix", "--json")
+	if ids := strings.Join(listIDs(t, out), " "); ids != "bdv-10" {
+		t.Fatalf("ids = %s err %q", ids, errs)
+	}
+	if code, _, errs := runL(f, "-q", "-h"); code != 2 || !strings.Contains(errs, "-q needs a value") {
+		t.Fatalf("-q -h: code %d err %q", code, errs)
+	}
+}
+
+// Неизвестный статус — предупреждение в stderr, но не ошибка: свой статус может
+// появиться у задач позже, а агент получает пустой список с кодом 0.
+func TestListUnknownStatusWarns(t *testing.T) {
+	code, out, errs := runL(groupFake(), "--status", "foo", "--json")
+	if code != 0 || strings.TrimSpace(out) != "[]" || !strings.Contains(errs, "unknown status foo") {
+		t.Fatalf("code %d out %q err %q", code, out, errs)
+	}
+}

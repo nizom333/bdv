@@ -14,7 +14,7 @@ bdv sits on top of bd in any project with a `.beads` folder. bd stays the tool f
 - `bdv list [filters] --json`: every task with `groups`, `ready`, `waits` (open blockers, `[]` when none) and `parent`. Filters by group, epic, status, readiness and type: see `bdv list --help`.
 - `bdv group --json`: the groups, their progress and task IDs.
 - `bdv group show <group|epic> --json`: tasks in execution order.
-- `bdv group next <group|epic>`: prints the ID of the next task to take. Exit code 1 means nothing is ready.
+- `bdv group next <group|epic>`: prints the ID of the next task to take. Exit code 1: nothing is ready; 2: no such group or epic.
 - `bdv group add <group> <id>...`, `bdv group remove <group> <id>...`, `bdv group delete <group>`: change membership.
 
 ## Rules

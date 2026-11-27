@@ -46,6 +46,7 @@ func runSkill(args []string, dirs []string, stdout, stderr io.Writer, t *i18n.Ca
 	for i := 0; i < len(args); i++ {
 		if _, v, ok, err := flagValue(args, &i, "--dir"); ok {
 			if err != nil {
+				fmt.Fprintf(stderr, "bdv skill: %s\n", argError(err, t))
 				return usage()
 			}
 			dir = v

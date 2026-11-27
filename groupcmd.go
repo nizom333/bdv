@@ -84,8 +84,8 @@ func splitIDs(s string) []string {
 	return out
 }
 
-// runGroup выполняет bdv group; код выхода: 0 — успех, 1 — ошибка (и «нет готовых» у next),
-// 2 — неверные аргументы.
+// runGroup выполняет bdv group; код выхода: 0 — успех, 1 — ошибка bd и «нет готовых»
+// у next, 2 — неверные аргументы (и неизвестная группа, эпик или задача).
 func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.Catalog) int {
 	g, err := parseGroupArgs(args)
 	if err != nil {
@@ -97,6 +97,11 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 		return 2
 	}
 	fail := func(err error) int { return cliFail(stderr, "group", err) }
+	// argFail — неверный аргумент (неизвестная группа или задача, плохое имя): код 2.
+	argFail := func(msg string) int {
+		fmt.Fprintf(stderr, "bdv group: %s\n", msg)
+		return 2
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), bdTimeout)
 	defer cancel()
 	load := func() (*tree.Forest, error) {
@@ -129,7 +134,7 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 		}
 		kind, rows, ok := groupTree(f, g.pos[0])
 		if !ok {
-			return fail(errors.New(t.GroupNotFound(g.pos[0])))
+			return argFail(t.GroupNotFound(g.pos[0]))
 		}
 		if g.cmd == "next" {
 			return groupNext(rows, g.pos[0], g.json, stdout, stderr, t)
@@ -141,7 +146,7 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 		}
 		name := g.pos[0]
 		if err := tree.CheckGroupName(name); err != nil {
-			return fail(errors.New(t.GroupBadName))
+			return argFail(t.GroupBadName)
 		}
 		var raw []string
 		for _, p := range g.pos[1:] {
@@ -157,7 +162,7 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 		}
 		ids, err := resolveIDs(f, raw, t)
 		if err != nil {
-			return fail(err)
+			return argFail(err.Error())
 		}
 		if g.cmd == "add" {
 			if err := src.AddLabel(ctx, ids, tree.GroupLabel(name)); err != nil {
@@ -184,7 +189,7 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 			ids = append(ids, is.ID)
 		}
 		if len(ids) == 0 {
-			return fail(errors.New(t.GroupNotFound(g.pos[0])))
+			return argFail(t.GroupNotFound(g.pos[0]))
 		}
 		if err := src.RemoveLabel(ctx, ids, tree.GroupLabel(g.pos[0])); err != nil {
 			return fail(err)
@@ -290,14 +295,18 @@ type ticketJSON struct {
 	Status   string   `json:"status"`
 	Priority int      `json:"priority"`
 	Ready    bool     `json:"ready"`
-	Waits    []string `json:"waits,omitempty"`
+	Waits    []string `json:"waits"` // [] — блокеров нет
 	// Prefix — линии дерева порядка выполнения: «└→ » — после задачи строкой выше.
 	Prefix string `json:"prefix,omitempty"`
 }
 
 func ticketOf(r tree.TicketRow) ticketJSON {
+	waits := r.Waits
+	if waits == nil {
+		waits = []string{}
+	}
 	return ticketJSON{ID: r.Issue.ID, Title: r.Issue.Title, Status: r.Issue.Status,
-		Priority: r.Issue.Priority, Ready: r.Ready, Waits: r.Waits, Prefix: r.Prefix}
+		Priority: r.Issue.Priority, Ready: r.Ready, Waits: waits, Prefix: r.Prefix}
 }
 
 func groupShow(f *tree.Forest, name, kind string, rows []tree.TicketRow, asJSON bool, w io.Writer, t *i18n.Catalog) int {

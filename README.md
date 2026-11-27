@@ -197,7 +197,7 @@ bdv group remove <group> <id>...   remove from the group
 bdv group delete <group>           dissolve the group
 ```
 
-All tasks with filters: `bdv list`. By default it shows the tasks that are not closed, sorted by status, priority and date, each with its groups and blockers. Filters combine: `--group a,b` (tasks of these groups), `--no-group` (outside any group), `--epic <id>` (its direct children), `--status s,…`, `--all` (closed ones too), `--ready` (ready to take), `--type`, `-q <text>`. With `--json` every task carries `groups`, `ready` and `waits`. Flags and examples live in `bdv list --help` and `bdv group --help`.
+All tasks with filters: `bdv list`. By default it shows the tasks that are not closed, sorted by status, priority and date, each with its groups and blockers. Filters combine: `--group a,b` (tasks of these groups), `--no-group` (outside any group), `--epic <id>` (its direct children), `--status s,…`, `--all` (closed ones too), `--ready` (ready to take), `--type`, `-q <text>`. With `--json` every task carries `groups`, `ready`, `waits` and `parent`. Flags and examples live in `bdv list --help` and `bdv group --help`.
 
 To have Claude Code agents call these commands on their own when you ask them to "group these" or "what's left in the release", install the skill: `bdv skill install` writes `skills/bdv/SKILL.md` into every account you have, `bdv skill install --dir .claude` into the project only. The skill is short: it tells the agent when to call bdv, and the agent takes the flags from `--help`.
 

@@ -60,10 +60,10 @@ func TestGroupAddResolvesShortIDs(t *testing.T) {
 // Неизвестная задача и плохое имя — ошибка до записи.
 func TestGroupAddRejectsBeforeWriting(t *testing.T) {
 	f := groupFake()
-	if code, _, errs := runG(f, "add", "ui", "nope"); code != 1 || !strings.Contains(errs, "no issue nope") {
+	if code, _, errs := runG(f, "add", "ui", "nope"); code != 2 || !strings.Contains(errs, "no issue nope") {
 		t.Fatalf("unknown id: %d %q", code, errs)
 	}
-	if code, _, errs := runG(f, "add", "a b", "bdv-3"); code != 1 || !strings.Contains(errs, "group name") {
+	if code, _, errs := runG(f, "add", "a b", "bdv-3"); code != 2 || !strings.Contains(errs, "group name") {
 		t.Fatalf("bad name: %d %q", code, errs)
 	}
 	if code, _, _ := runG(f, "add", "ui"); code != 2 {
@@ -83,7 +83,7 @@ func TestGroupDelete(t *testing.T) {
 	if want := []string{"remove bdv-2 bdv-1 group:rel"}; !reflect.DeepEqual(f.calls, want) {
 		t.Fatalf("calls = %q", f.calls)
 	}
-	if code, _, _ := runG(f, "delete", "nope"); code != 1 {
+	if code, _, _ := runG(f, "delete", "nope"); code != 2 {
 		t.Fatalf("missing group: %d", code)
 	}
 }
@@ -127,5 +127,32 @@ func TestGroupJSON(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(out), &show); err != nil || show.Kind != "group" || len(show.Tickets) != 2 || !show.Tickets[1].Ready {
 		t.Fatalf("show json %q: %v", out, err)
+	}
+}
+
+// Неизвестная группа у show и next — код 2 (неверный аргумент), а не 1, как «нет готовых»;
+// --ids без значения — понятная ошибка.
+func TestGroupArgCodes(t *testing.T) {
+	for _, args := range [][]string{{"show", "nope"}, {"next", "nope"}} {
+		if code, _, errs := runG(groupFake(), args...); code != 2 || !strings.Contains(errs, "nope") {
+			t.Errorf("%v: code %d err %q", args, code, errs)
+		}
+	}
+	if code, _, errs := runG(groupFake(), "add", "ui", "--ids", "--json"); code != 2 || !strings.Contains(errs, "--ids needs a value") {
+		t.Fatalf("--ids: code %d err %q", code, errs)
+	}
+}
+
+// show --json: waits есть у каждой задачи ([] — блокеров нет).
+func TestGroupShowJSONWaits(t *testing.T) {
+	_, out, _ := runG(groupFake(), "show", "rel", "--json")
+	var got struct{ Tickets []map[string]any }
+	if err := json.Unmarshal([]byte(out), &got); err != nil || len(got.Tickets) == 0 {
+		t.Fatalf("json %v: %s", err, out)
+	}
+	for _, tk := range got.Tickets {
+		if _, ok := tk["waits"]; !ok {
+			t.Errorf("%v: нет waits", tk["id"])
+		}
 	}
 }

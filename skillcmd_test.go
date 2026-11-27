@@ -78,3 +78,12 @@ func TestSkillDirsOnlyExisting(t *testing.T) {
 		t.Fatalf("с ~/.claude: %v", got)
 	}
 }
+
+// --dir без значения — «--dir needs a value», код 2.
+func TestSkillDirNeedsValue(t *testing.T) {
+	for _, args := range [][]string{{"install", "--dir"}, {"install", "--dir="}} {
+		if code, _, errs := runS(nil, args...); code != 2 || !strings.Contains(errs, "--dir needs a value") {
+			t.Errorf("%v: code %d err %q", args, code, errs)
+		}
+	}
+}

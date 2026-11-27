@@ -368,7 +368,7 @@ e.g.:  bdv list --group release-1 --ready
 	GroupUsage: `usage: bdv [--db <path>] group <command>
   list                      groups: progress and next task
   show <group|epic>         tasks in execution order
-  next <group|epic>         ID of the first task ready to take (exit 1 — none)
+  next <group|epic>         ID of the first task ready to take (exit 1 — none, 2 — no such group)
   add <group> <id>...       add tasks: ids separated by spaces or commas, or --ids a,b
   remove <group> <id>...    remove tasks from the group
   delete <group>            dissolve the group
@@ -389,13 +389,13 @@ Examples:
   --ready                   open with no open blockers — ready to take
   --type t,…                by type: task, bug, feature, epic…
   -q, --query <text>        the ID or title contains the text
-  --json                    machine-readable: with groups, ready and waits (blockers)
+  --json                    machine-readable: with groups, ready, waits (blockers), parent
 Examples:
   bdv list --group release-1 --all
   bdv list --no-group --ready --json`,
 	ListNoTasks:      "no tasks",
 	ListConflict:     "--group and --no-group don't go together",
-	ListBadStatusFmt: "unknown status %s: open, in_progress, blocked, deferred, closed",
+	ListBadStatusFmt: "unknown status %s (bd has open, in_progress, blocked, deferred, closed; no task has it)",
 	ListNotEpicFmt:   "%s is not an epic",
 	SkillUsage: `usage: bdv skill [show | install [--dir <folder>]]
   show (default)            print the skill for Claude Code agents

@@ -369,7 +369,7 @@ var ru = &Catalog{
 	GroupUsage: `использование: bdv [--db <path>] group <команда>
   list                      группы: прогресс и следующая задача
   show <группа|эпик>        задачи по порядку выполнения
-  next <группа|эпик>        ID первой задачи, которую можно брать (код 1 — таких нет)
+  next <группа|эпик>        ID первой задачи, которую можно брать (код 1 — таких нет, 2 — нет группы)
   add <группа> <id>...      добавить задачи: id через пробел или запятую, или --ids a,b
   remove <группа> <id>...   убрать задачи из группы
   delete <группа>           распустить группу
@@ -390,13 +390,13 @@ ID можно писать коротко: 12 вместо bdv-12.
   --ready                   открытые без открытых блокеров — их можно брать
   --type t,…                по типу: task, bug, feature, epic…
   -q, --query <текст>       ID или заголовок содержит текст
-  --json                    вывод для программ: с группами, ready и waits (блокеры)
+  --json                    вывод для программ: с groups, ready, waits (блокеры), parent
 Примеры:
   bdv list --group релиз-1 --all
   bdv list --no-group --ready --json`,
 	ListNoTasks:      "задач нет",
 	ListConflict:     "--group и --no-group вместе не работают",
-	ListBadStatusFmt: "неизвестный статус %s: open, in_progress, blocked, deferred, closed",
+	ListBadStatusFmt: "неизвестный статус %s (в bd есть open, in_progress, blocked, deferred, closed; у задач такого нет)",
 	ListNotEpicFmt:   "%s — не эпик",
 	SkillUsage: `использование: bdv skill [show | install [--dir <папка>]]
   show (по умолчанию)       напечатать скилл для агентов Claude Code

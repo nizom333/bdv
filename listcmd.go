@@ -17,7 +17,7 @@ import (
 
 // bdv list — все задачи проекта с фильтрами, для себя и для агентов:
 //
-//	bdv list                          незакрытые задачи в порядке дерева
+//	bdv list                          незакрытые задачи: статус, приоритет, дата
 //	bdv list --group rel,ui           задачи этих групп (любой из них)
 //	bdv list --no-group               задачи вне групп
 //	bdv list --epic <id>              тикеты эпика
@@ -25,7 +25,7 @@ import (
 //	bdv list --ready                  открытые без открытых блокеров
 //	bdv list --type t, -q текст       по типу | ID или заголовок содержит текст
 //
-// --json — вывод для программ: с группами, готовностью и блокерами каждой задачи.
+// --json — вывод для программ: с группами, готовностью, блокерами и родителем каждой задачи.
 
 // listSource — то, что нужно bdv list от bd.
 type listSource interface {
@@ -146,9 +146,11 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 		fmt.Fprintf(stderr, "bdv list: %s\n", msg)
 		return 2
 	}
+	// Неизвестный статус — предупреждение, не ошибка: свой статус проекта может пока
+	// не стоять ни у одной задачи, и пустой список тогда — честный ответ.
 	for _, st := range l.statuses {
 		if !knownStatus(issues, st) {
-			return argFail(t.ListBadStatus(st))
+			fmt.Fprintf(stderr, "bdv list: %s\n", t.ListBadStatus(st))
 		}
 	}
 	var inEpic map[string]bool

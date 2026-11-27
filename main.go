@@ -127,10 +127,13 @@ func runSubcommand(c config, getenv func(string) string, lookPath func(string) (
 		}
 	}
 	src := bd.NewClient("bd", c.DB)
-	if c.Cmd == "list" {
+	switch c.Cmd {
+	case "list":
 		return runList(c.CmdArgs, src, stdout, stderr, t)
+	case "group":
+		return runGroup(c.CmdArgs, src, stdout, stderr, t)
 	}
-	return runGroup(c.CmdArgs, src, stdout, stderr, t)
+	panic("bdv: подкоманда без обработчика: " + c.Cmd) // subcommands и этот switch разошлись
 }
 
 // findBeads ищет каталог .beads от start вверх до корня; файл с таким именем не считается.
