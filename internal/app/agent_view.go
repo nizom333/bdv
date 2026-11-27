@@ -182,8 +182,8 @@ func (m *Model) agentScroll() {
 // agentOrigin — левый верхний угол окна на экране и его строки.
 func (m Model) agentOrigin() (x0, y0 int, box []string) {
 	box = m.agentLines()
-	bw := ansi.StringWidth(box[0])
-	return max(0, (m.width-bw)/2), max(0, (m.height-len(box))/2), box
+	x0, y0 = m.boxOrigin(box)
+	return x0, y0, box
 }
 
 // agentMouse — колесо двигает выбор; клик выбирает строку, клик по выбранной —
@@ -238,18 +238,8 @@ func (m *Model) secondClick(key string) bool {
 
 // agentView — главный экран с окном поверх, по центру.
 func (m Model) agentView() string {
-	lines := strings.Split(m.mainView(), "\n")
 	x0, y0, box := m.agentOrigin()
-	bw := ansi.StringWidth(box[0])
-	for i, bl := range box {
-		y := y0 + i
-		if y >= len(lines) {
-			break
-		}
-		l := lines[y]
-		lines[y] = pad(ansi.Cut(l, 0, x0), x0) + bl + ansi.Cut(l, x0+bw, m.width)
-	}
-	return strings.Join(lines, "\n")
+	return m.overMain(x0, y0, box)
 }
 
 // agentLines — окно в рамке.

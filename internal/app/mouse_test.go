@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/i18n"
 )
 
@@ -117,4 +118,22 @@ func TestMouseOffRU(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
 	h.pressS()
 	h.wantStatus("мышь выкл")
+}
+
+// Окно поверх экрана забирает мышь: колесо под окном очереди или под строкой имени
+// группы дерево не двигает.
+func TestOverlaysTakeTheWheel(t *testing.T) {
+	f := &fakeAgents{accs: []agent.Account{accMain}}
+	h := newFlatHarness(t, fixtureMain, func(o *Options) { o.Agents = f; o.ProjectDir = "/p/proj" })
+	h.wantSelected("ep")
+	h.keys("a", "k", "enter")
+	h.wantView("Queue", "Enter start")
+	h.send(wheelDown(5))
+	h.keys("esc")
+	h.wantSelected("ep")
+	h.keys("t")
+	h.wantStatus("group")
+	h.send(wheelDown(5))
+	h.keys("esc")
+	h.wantSelected("ep")
 }

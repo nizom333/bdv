@@ -554,17 +554,7 @@ func (m Model) queueTicket(r tree.TicketRow, current bool) string {
 
 // queueView — окно очереди поверх главного экрана.
 func (m Model) queueView() string {
-	lines := strings.Split(m.mainView(), "\n")
 	box := m.queueLines()
-	bw := ansi.StringWidth(box[0])
-	x0, y0 := max(0, (m.width-bw)/2), max(0, (m.height-len(box))/2)
-	for i, bl := range box {
-		y := y0 + i
-		if y >= len(lines) {
-			break
-		}
-		l := lines[y]
-		lines[y] = pad(ansi.Cut(l, 0, x0), x0) + bl + ansi.Cut(l, x0+bw, m.width)
-	}
-	return strings.Join(lines, "\n")
+	x0, y0 := m.boxOrigin(box)
+	return m.overMain(x0, y0, box)
 }

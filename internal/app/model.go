@@ -365,7 +365,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.width, m.height = msg.Width, msg.Height
 		m.layout()
 		m.settingsScroll()
-		if m.ag.open {
+		if m.overlay() == ovAgent {
 			// Список окна агента стал ниже — выбранная строка остаётся видна.
 			if m.ag.conf.open {
 				m.agentSettingsScroll()

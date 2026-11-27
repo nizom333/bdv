@@ -11,47 +11,31 @@ import (
 )
 
 // handleKey — обработка клавиш по состоянию экрана.
-// Порядок: справка, режим ввода, глобальные клавиши, затем клавиши панели в фокусе.
+// Порядок: открытое поверх экрана (overlay), справка, режим ввода, глобальные клавиши,
+// затем клавиши панели в фокусе.
 func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
-	if m.commenting {
-		// Поле комментария забирает всё, кроме Ctrl+C; склеенные руны — тоже текст.
+	// Открытое поверх экрана (overlay.go) забирает все клавиши, кроме Ctrl+C; клавиши
+	// дерева не действуют. Поверх окон очереди и агента бывает справка.
+	if o := m.overlay(); o != noOverlay {
 		if msg.String() == "ctrl+c" {
 			return m.quit()
 		}
-		return m.commentKey(msg)
-	}
-	if m.gp.open {
-		// Строка имени группы (t/T) забирает всё, кроме Ctrl+C.
-		if msg.String() == "ctrl+c" {
-			return m.quit()
-		}
-		return m.groupPromptKey(msg)
-	}
-	if m.set.open {
-		// Экран настроек забирает все клавиши: клавиши дерева не действуют.
-		return m.settingsKey(msg)
-	}
-	if m.qw.open {
-		// Окно очереди забирает все клавиши, кроме Ctrl+C; поверх него — справка.
-		if msg.String() == "ctrl+c" {
-			return m.quit()
-		}
-		if m.help {
+		if m.help && (o == ovQueue || o == ovAgent) {
 			m.helpKey(layoutKey(msg.String()))
 			return nil
 		}
-		return m.queueKey(msg)
-	}
-	if m.ag.open {
-		// Окно отправки агенту забирает все клавиши, кроме Ctrl+C; поверх него — справка.
-		if msg.String() == "ctrl+c" {
-			return m.quit()
+		switch o {
+		case ovComment:
+			return m.commentKey(msg) // склеенные руны — тоже текст
+		case ovGroup:
+			return m.groupPromptKey(msg)
+		case ovSettings:
+			return m.settingsKey(msg)
+		case ovQueue:
+			return m.queueKey(msg)
+		case ovAgent:
+			return m.agentKey(msg)
 		}
-		if m.help {
-			m.helpKey(layoutKey(msg.String()))
-			return nil
-		}
-		return m.agentKey(msg)
 	}
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !m.typing {
 		if msg.Paste {
@@ -385,14 +369,22 @@ func (m *Model) detailKey(k string) {
 // handleMouse — колесо: над деревом двигает курсор, над карточкой прокручивает её.
 // В узком режиме колесо действует на показанную панель. Фокус не меняется.
 // Открытое окно агента забирает мышь целиком (agentMouse: колесо и клики по строкам).
-// При открытом поле комментария, экране настроек и выключенном перехвате (S) мышь ничего не делает:
+// Остальное поверх экрана (overlay.go: поле комментария, строка имени группы, настройки,
+// окно очереди) и выключенный перехват (S) мышь не пускают — она ничего не делает:
 // события, пришедшие до того, как терминал выключил режим, отбрасываются.
 func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
-	if m.ag.open && !m.mouseOff && msg.Action == tea.MouseActionPress {
+	if m.mouseOff || msg.Action != tea.MouseActionPress {
+		return nil
+	}
+	switch m.overlay() {
+	case ovAgent:
 		// Окно агента забирает мышь: колесо и клики — по его строкам.
 		return m.agentMouse(msg)
+	case noOverlay:
+	default:
+		return nil // остальное поверх экрана мышью не управляется, но дерево под ним не двигает
 	}
-	if m.mouseOff || m.forest == nil || m.help || m.commenting || m.set.open || msg.Action != tea.MouseActionPress {
+	if m.forest == nil || m.help {
 		return nil
 	}
 	var d int

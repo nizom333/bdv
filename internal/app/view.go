@@ -74,18 +74,20 @@ func (m Model) View() string {
 		}
 		return m.loadingView()
 	}
-	if m.set.open {
+	o := m.overlay()
+	if o == ovSettings {
 		return m.settingsView()
 	}
 	if m.help {
 		return m.helpView()
 	}
-	if m.qw.open {
+	switch o {
+	case ovQueue:
 		return m.queueView()
-	}
-	if m.ag.open {
+	case ovAgent:
 		return m.agentView()
 	}
+	// Поле комментария и строка имени группы — внизу главного экрана.
 	return m.mainView()
 }
 
