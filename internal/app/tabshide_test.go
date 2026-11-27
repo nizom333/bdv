@@ -63,3 +63,33 @@ func TestActiveEmptyTabStays(t *testing.T) {
 }
 
 var viewDecisions = view.State{Tab: "decisions", GroupByPriority: true}
+
+// Вкладка Решений видна, только если в ней есть строки при нынешних фильтрах: одни
+// закрытые решения без c — вкладки нет, c показывает её.
+func TestDecisionsTabFollowsFilters(t *testing.T) {
+	h := newHarness(t, `[{"id":"d1","title":"Выбрали SQLite","status":"closed","priority":2,"issue_type":"decision",
+ "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"},
+ {"id":"t1","title":"Задача","status":"open","priority":2,"issue_type":"task",
+ "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"}]`)
+	if bar := h.tabBar(); strings.Contains(bar, "Decisions") {
+		t.Fatalf("закрытые решения без c: вкладка видна: %q", bar)
+	}
+	h.keys("c")
+	if bar := h.tabBar(); !strings.Contains(bar, "Decisions 1") {
+		t.Fatalf("c: нет вкладки решений: %q", bar)
+	}
+}
+
+// Память или Шаблоны не прочитались — вкладка видна, и в ней ошибка: иначе сбой
+// никто бы не заметил.
+func TestFailedExtraTabShown(t *testing.T) {
+	h := prepareHarness(t, fixtureMain)
+	h.fake.Fail("memories", "memories: boom", 1)
+	h.start()
+	if bar := h.tabBar(); !strings.Contains(bar, "Memory") {
+		t.Fatalf("упавшая Память скрыта: %q", bar)
+	}
+	h.keys("]", "]")
+	h.wantTab("memory")
+	h.wantView("memories not loaded")
+}

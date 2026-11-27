@@ -143,3 +143,16 @@ func TestKeysPageNoHome(t *testing.T) {
 	h.wantView("this run only")
 	h.wantNoView("fix the keys section")
 }
+
+// Отказ неменяемой клавише в другой раскладке называет её латиницей: проверяется
+// клавиша после перевода раскладки, и в отказе — она же.
+func TestKeysPageRejectNamesLatinKey(t *testing.T) {
+	var saved []map[string]string
+	h := keysHarness(t, &saved)
+	h.openSettings()
+	h.keys("tab")
+	h.toKeyRow(keymap.CopyCommand)
+	h.keys("enter", "о") // русская «о» на месте j
+	h.wantView("j can't be changed")
+	h.wantNoView("о can't be changed")
+}

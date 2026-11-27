@@ -53,8 +53,9 @@ func TestInitSequentialSetsConfig(t *testing.T) {
 	for _, c := range calls {
 		subs = append(subs, testbd.Subcommand(c))
 	}
-	// list (нет базы), init, config, list, затем Память и Шаблоны (видны ли их вкладки).
-	if want := []string{"list", "init", "config-set", "list", "memories", "formula-list", "list-templates"}; !slices.Equal(subs, want) {
+	// list (нет базы), init, config, list, затем фоновое чтение: Память и Шаблоны (видны
+	// ли их вкладки) и свои статусы для окна f.
+	if want := []string{"list", "init", "config-set", "list", "memories", "formula-list", "list-templates", "config-get"}; !slices.Equal(subs, want) {
 		t.Fatalf("вызовы %v, want %v (%q)", subs, want, calls)
 	}
 	if cc := h.configCalls(); len(cc) != 1 || !slices.Equal(cc[0], configSet) {

@@ -290,8 +290,8 @@ func TestMemoryTabLoad(t *testing.T) {
 }
 
 // Память опустела, пока вкладка открыта, — «No memories», вкладка остаётся; ошибка —
-// в панели. После ухода пустая вкладка скрыта, а r в другой вкладке перечитывает
-// память: появились записи — вкладка снова видна.
+// в панели, и после ухода вкладка с ошибкой видна (иначе сбой не заметить). r в другой
+// вкладке перечитывает память: появились записи — ошибки нет.
 func TestMemoryTabEmptyAndError(t *testing.T) {
 	h := filledSpecs(t)
 	h.keys("[", "[")
@@ -308,8 +308,8 @@ func TestMemoryTabEmptyAndError(t *testing.T) {
 	h.keys("[")
 	h.wantTab("decisions")
 	h.wantIDs("dc")
-	if strings.Contains(h.tabBar(), "Memory") {
-		t.Fatalf("пустая память видна после ухода: %q", h.tabBar())
+	if !strings.Contains(h.tabBar(), "Memory") {
+		t.Fatalf("память с ошибкой скрыта после ухода: %q", h.tabBar())
 	}
 	h.fake.Fail("memories", "", 0)
 	h.fake.SetMemories(fixtureMemories)

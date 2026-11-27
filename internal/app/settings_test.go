@@ -156,6 +156,8 @@ func TestSettingsCatalogCoversTable(t *testing.T) {
 // Чтение: config list, config get каждого YAML-ключа, types — все с --readonly.
 func TestSettingsOpenLoadEsc(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
+	// До экрана config get уже был: status.custom для окна f читается после первой загрузки.
+	gets := len(h.callsOf("config-get"))
 	h.holdSet = true
 	h.keys("s")
 	h.wantView("Settings · demo-app", "loading settings…")
@@ -171,7 +173,7 @@ func TestSettingsOpenLoadEsc(t *testing.T) {
 	if n := len(h.callsOf("config-list")); n != 1 {
 		t.Fatalf("config list: %d", n)
 	}
-	if n := len(h.callsOf("config-get")); n != len(settings.GetKeys()) {
+	if n := len(h.callsOf("config-get")) - gets; n != len(settings.GetKeys()) {
 		t.Fatalf("config get: %d, want %d", n, len(settings.GetKeys()))
 	}
 	if n := len(h.callsOf("types")); n != 1 {
@@ -258,7 +260,7 @@ func TestSettingsKeyBlockedInOtherModes(t *testing.T) {
 	// Без базы s открывает только страницу клавиш bdv: настройки bd не читаются.
 	n := newNoDB(t)
 	n.keys("s")
-	if !n.m.set.keys.on || !n.m.set.keys.noDB {
+	if !n.m.set.keys.shown || !n.m.set.keys.noDB {
 		t.Fatal("без базы: нет страницы клавиш")
 	}
 	n.wantCount("config-list", 0)

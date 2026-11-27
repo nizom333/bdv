@@ -286,6 +286,8 @@ type Model struct {
 	// statusWin — окно статусов f (statuswin.go).
 	statusWin statusWin
 
+	// customStatuses — свои статусы проекта из status.custom для окна f (statuswin.go).
+	customStatuses []string
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State
 
@@ -459,6 +461,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onMemories(msg)
 	case templatesMsg:
 		return m.onTemplates(msg)
+	case customStatusesMsg:
+		return m.onCustomStatuses(msg)
 	case pollMsg:
 		// Опрос не накладывается на идущую загрузку, но таймер планируется всегда.
 		// Без базы опроса нет: он только повторял бы ту же ошибку.
@@ -740,10 +744,7 @@ func (m *Model) reveal(id string) bool {
 		return false
 	}
 	m.expandTo(id)
-	if iss.Status == "closed" {
-		m.opts.ShowClosed = true
-	}
-	delete(m.opts.Hidden, iss.Status) // скрытый окном f статус
+	m.opts.SetStatusShown(iss.Status, true) // closed — как c, прочие — снять скрытие окна f
 	if iss.IssueType == "event" {
 		m.opts.ShowEvents = true
 	}

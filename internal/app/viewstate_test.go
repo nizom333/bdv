@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -71,5 +72,29 @@ func TestViewNotSavedWithInitialID(t *testing.T) {
 	h.keys("e")
 	if len(saved) != 0 {
 		t.Fatalf("bdv <id> сохранил вид: %+v", saved)
+	}
+}
+
+// Запись вида не удалась — она повторяется на следующем сообщении, а не теряется до
+// следующей смены вида.
+func TestViewSaveRetried(t *testing.T) {
+	var saved []view.State
+	fail := true
+	h := newHarness(t, fixtureMain, func(o *Options) {
+		o.ProjectDir = "/work/app"
+		o.SaveView = func(s view.State) error {
+			if fail {
+				return errors.New("disk full")
+			}
+			saved = append(saved, s)
+			return nil
+		}
+	})
+	h.keys("c")
+	fail = false
+	h.keys("j") // вид тот же, но прошлая запись не удалась
+	want := []view.State{{Project: "/work/app", Tab: "tasks", ShowClosed: true, GroupByPriority: true}}
+	if !reflect.DeepEqual(saved, want) {
+		t.Fatalf("saved\n%+v\nwant\n%+v", saved, want)
 	}
 }

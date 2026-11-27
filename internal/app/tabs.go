@@ -145,18 +145,19 @@ func (m Model) tabShown(t tab) bool {
 	return true
 }
 
-// tabHasItems — во вкладке есть строки при любых фильтрах: решения (и закрытые) или
-// загруженные записи.
+// tabHasItems — во вкладке есть строки при нынешних фильтрах (решения — те, что в её
+// счётчике) или ленивая вкладка не прочиталась: ошибку чтения должно быть видно.
 func (m Model) tabHasItems(t tab) bool {
 	if l := m.lazyOf(t); l != nil {
-		return len(l.items) > 0
+		return len(l.items) > 0 || l.err != ""
 	}
-	return m.forest != nil && m.forest.Count(t.member) > 0
+	return m.forest != nil && m.tabCountOf(t) > 0
 }
 
-// loadMemoryAndTemplates читает Память и Шаблоны в фоне: по ним видно, показывать ли вкладки.
-func (m *Model) loadMemoryAndTemplates() tea.Cmd {
-	return tea.Batch(m.loadTab(tabMemory), m.loadTab(tabTemplates))
+// loadExtras — фоновое чтение после первой загрузки и по r: Память и Шаблоны (по ним
+// видно, показывать ли вкладки) и свои статусы для окна f.
+func (m *Model) loadExtras() tea.Cmd {
+	return tea.Batch(m.loadTab(tabMemory), m.loadTab(tabTemplates), m.loadCustomStatuses())
 }
 
 // lazyOf — данные ленивой вкладки t; nil для вкладок из леса.
@@ -503,7 +504,7 @@ func (m Model) tabEmpty() string {
 	if q := strings.TrimSpace(m.opts.Query); q != "" {
 		return m.t.NoMatches(card.CleanLine(q))
 	}
-	if m.hidingSome(m.tab.member) {
+	if m.statusFilterHides(m.tab.member) {
 		return m.t.NoShownStatuses
 	}
 	none, noOpen := m.t.NoSpecs, m.t.NoOpenSpecs

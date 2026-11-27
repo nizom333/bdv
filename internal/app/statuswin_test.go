@@ -53,6 +53,39 @@ func TestStatusWinCustom(t *testing.T) {
 	h.wantNoView("На ревью")
 }
 
+// Свои статусы из status.custom (читаются в фоне после первой загрузки) — в окне, даже
+// если задач с ними нет; r перечитывает их, как Память и Шаблоны.
+func TestStatusWinReadsStatusCustom(t *testing.T) {
+	h := prepareHarness(t, fixtureMain)
+	h.fake.SetConfigGet("status.custom", `{"key":"status.custom","location":"database","value":"review,qa"}`)
+	h.start()
+	h.keys("f")
+	h.wantView("[x] ○ open", "[x] ? qa", "[x] ? review")
+	h.keys("esc")
+	h.fake.SetConfigGet("status.custom", `{"key":"status.custom","location":"database","value":"review,qa,docs"}`)
+	h.keys("r", "f")
+	h.wantView("[x] ? docs", "[x] ? qa", "[x] ? review")
+}
+
+// Сохранённый в настройках status.custom сразу попадает в окно f.
+func TestStatusWinAfterStatusCustomSaved(t *testing.T) {
+	h := settingsHarness(t, fixtureSettings)
+	h.fake.SetConfigList(`{"issue_prefix":"p","status.custom":"qa"}`)
+	h.openSettings()
+	h.gotoSetting("status.custom")
+	h.keys("enter", "a")
+	h.typeText("needs_docs")
+	h.keys("enter")
+	h.fake.SetConfigGet("status.custom", `{"key":"status.custom","location":"database","value":"qa,needs_docs"}`)
+	h.keys("enter")
+	if h.m.set.mode != setMain {
+		h.keys("y") // подтверждение, если bd спросил
+	}
+	h.wantWrites("config-set", []string{"config", "set", "status.custom", "qa,needs_docs"})
+	h.keys("esc", "f")
+	h.wantView("[x] ? needs_docs", "[x] ? qa")
+}
+
 // Окно статусов — во вкладках из леса; в «Памяти» f ничего не делает.
 func TestStatusWinOnlyIssueTabs(t *testing.T) {
 	h := specsHarness(t)
@@ -146,4 +179,15 @@ func TestStatusHintIgnoresEvents(t *testing.T) {
 		o.View = &view.State{Hidden: []string{"deferred"}, GroupByPriority: true}
 	})
 	h.wantNoView("press f")
+}
+
+// Окно статусов закрывается той же клавишей, что открывает: переназначенной, а не f.
+func TestStatusWinClosesWithReboundKey(t *testing.T) {
+	h := newHarness(t, fixtureMain, func(o *Options) { o.Keys = map[string]string{"statuses": "F"} })
+	h.keys("F")
+	h.wantView("Statuses")
+	h.keys("f") // f теперь ни при чём
+	h.wantView("Statuses")
+	h.keys("F")
+	h.wantNoView("Statuses")
 }

@@ -19,15 +19,15 @@ import (
 // это локально и обратимо, подтверждение y не нужно. u — вернуть умолчание. Страница
 // не зависит от чтения настроек bd: работает и без базы, и когда bd config не прочитался.
 
-// keysPage — состояние страницы: открыта ли, строка курсора, ждёт ли новую клавишу,
-// сдвиг прокрутки и сообщение под списком (отказ, ошибка записи).
+// keysPage — состояние страницы «Клавиши bdv». cur и off — как у страницы настроек bd
+// (settingsState): строка курсора и первая видимая строка.
 type keysPage struct {
-	on      bool
-	noDB    bool // без базы: страницы настроек bd нет, Tab никуда не ведёт
-	cur     int
-	capture bool
-	off     int
-	note    string
+	shown   bool   // на экране настроек открыта эта страница, а не настройки bd
+	noDB    bool   // без базы: страницы настроек bd нет, Tab никуда не ведёт
+	cur     int    // строка курсора: индекс в keymap.Defs
+	capture bool   // ждём новую клавишу для действия строки cur
+	off     int    // первая видимая строка списка
+	note    string // сообщение под списком: отказ, ошибка записи
 }
 
 // keysPageKey — клавиши страницы. Пока ждём клавишу, любое нажатие, кроме Esc, — новая
@@ -42,7 +42,9 @@ func (m *Model) keysPageKey(msg tea.KeyMsg) tea.Cmd {
 			p.note = ""
 			return nil
 		}
-		next, err := m.keys.Set(a, layoutKey(k))
+		// Клавиша — в латинской раскладке: так её проверяет Set, так её и называет отказ.
+		k = layoutKey(k)
+		next, err := m.keys.Set(a, k)
 		var taken keymap.TakenError
 		var pin keymap.PinnedError
 		switch {
@@ -72,7 +74,7 @@ func (m *Model) keysPageKey(msg tea.KeyMsg) tea.Cmd {
 	case "u":
 		m.applyKeys(m.keys.Reset(a))
 	case "tab":
-		p.on = p.noDB
+		p.shown = p.noDB
 	case "esc":
 		m.closeSettings()
 	}
@@ -158,7 +160,7 @@ func (m Model) keysPageView() string {
 
 // keysScroll запоминает прокрутку страницы так, чтобы выбранная строка была видна.
 func (m *Model) keysScroll() {
-	if !m.set.keys.on || m.height <= 0 {
+	if !m.set.keys.shown || m.height <= 0 {
 		return
 	}
 	_, bodyH := m.settingsBox()

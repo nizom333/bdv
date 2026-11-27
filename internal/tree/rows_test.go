@@ -118,3 +118,21 @@ func TestHiddenStatuses(t *testing.T) {
 		t.Fatalf("flat %v", got)
 	}
 }
+
+// Показан ли статус: closed — по ShowClosed (клавиша c), прочие — пока не скрыты окном f.
+// SetStatusShown меняет то же, что видит StatusShown, и не оставляет пустых записей.
+func TestStatusShown(t *testing.T) {
+	var o Options
+	if o.StatusShown("closed") || !o.StatusShown("open") || !o.StatusShown("review") {
+		t.Fatalf("defaults: closed=%v open=%v review=%v", o.StatusShown("closed"), o.StatusShown("open"), o.StatusShown("review"))
+	}
+	o.SetStatusShown("closed", true)
+	o.SetStatusShown("blocked", false)
+	if !o.ShowClosed || !o.StatusShown("closed") || o.StatusShown("blocked") || o.Hidden["closed"] {
+		t.Fatalf("after set: %+v", o)
+	}
+	o.SetStatusShown("blocked", true)
+	if _, ok := o.Hidden["blocked"]; ok || !o.StatusShown("blocked") {
+		t.Fatalf("shown again: %+v", o.Hidden)
+	}
+}

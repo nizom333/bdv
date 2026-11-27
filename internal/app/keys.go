@@ -122,7 +122,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		m.forgetDetailErrors()
 		// Заодно Память и Шаблоны: появившиеся записи открывают их вкладки.
-		return tea.Batch(m.reload(), m.ensureDetail(), m.ensureSessionLive(m.selected), m.loadMemoryAndTemplates())
+		return tea.Batch(m.reload(), m.ensureDetail(), m.ensureSessionLive(m.selected), m.loadExtras())
 	case "y", "Y", "D", "M", "C":
 		return m.copySelected(rune(k[0]))
 	case "S":

@@ -45,7 +45,7 @@ bdv is careful with your data. The only writes are: adding a comment (`m`), sent
 
 - **Task tree** from parent-child links: open tasks on top, closed tasks and events hidden until you ask (`c`, `e`), IDs shown without the shared project prefix.
 - **Priority groups**: root tasks under `P0`…`P4` headers (`p` toggles); a group card lists its tasks.
-- **Tabs**: Tasks, Specs (epics with `███░░░░░ 3/8` progress), Decisions, Memory (`bd memories`) and Templates (`bd formula list` and templates); empty Decisions, Memory and Templates are hidden.
+- **Tabs**: Tasks, Specs (epics with `███░░░░░ 3/8` progress), Decisions, Memory (`bd memories`) and Templates (`bd formula list` and templates); empty Decisions, Memory and Templates are hidden (Decisions counts with the current filters; a tab whose read failed stays, with the error).
 - **Status filter** (`f`) and a **remembered view**: filters and the tab are kept per project.
 - **Task card**: markdown description, notes, spec fields (Spec, Design, Acceptance), parent, children, blockers, related tasks and comments; `1`–`9` follow links.
 - **Search** that filters as you type, Cyrillic included.
@@ -240,7 +240,7 @@ Memory and Templates are read with `bd --readonly memories --json`, `bd --readon
 
 ### Filters and view
 
-`f` opens the status window: bd's built-in statuses and the project's own statuses, with checkboxes. `Space` shows or hides the tasks of a status (the tree under the window changes at once), `a` shows all, `Esc` closes. The `closed` line is the same as `c`. Hidden statuses are listed in the status line (`hiding blocked, deferred`); a task of a hidden status with open children stays in the tree as context, like a closed one with `c`.
+`f` opens the status window: bd's built-in statuses and the project's own statuses (`status.custom` and any status a task has), with checkboxes. `Space` shows or hides the tasks of a status (the tree under the window changes at once), `a` shows all, `Esc` (or `f` again) closes. The `closed` line is the same as `c`. Hidden statuses are listed in the status line (`hiding blocked, deferred`); a task of a hidden status with open children stays in the tree as context, like a closed one with `c`.
 
 ```text
 ╭─ ◆ Statuses ───────────────────────────────────╮

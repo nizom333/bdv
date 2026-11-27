@@ -62,7 +62,7 @@ func (m Model) View() string {
 		return ansi.Truncate(m.t.TooSmall, m.width, "")
 	}
 	if m.forest == nil {
-		if m.set.open && m.set.keys.on {
+		if m.set.open && m.set.keys.shown {
 			// Страница клавиш с экрана без базы (init.go).
 			return m.keysPageView()
 		}
@@ -246,7 +246,7 @@ func (m Model) emptyText() string {
 	if m.forest == nil || m.forest.Len() == 0 {
 		return m.t.NoIssues
 	}
-	if m.hidingSome(nil) {
+	if m.statusFilterHides(nil) {
 		return m.t.NoShownStatuses
 	}
 	if m.opts.ShowClosed {

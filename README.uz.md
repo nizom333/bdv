@@ -45,7 +45,7 @@ bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallar
 
 - **Vazifalar daraxti** ota–bola bogʻlanishlari boʻyicha: ochiqlari yuqorida, yopilganlar va hodisalar soʻramaguningizcha yashirin (`c`, `e`), ID loyihaning umumiy prefiksisiz koʻrsatiladi.
 - **Ustuvorlik guruhlari**: ildiz vazifalar `P0`…`P4` sarlavhalari ostida (`p` yoqadi va oʻchiradi); guruh kartochkasi uning vazifalarini sanab beradi.
-- **Varaqlar**: Tasks, Specs (`███░░░░░ 3/8` progressli epiklar), Decisions, Memory (`bd memories`) va Templates (`bd formula list` va shablonlar); boʻsh Decisions, Memory va Templates yashiriladi.
+- **Varaqlar**: Tasks, Specs (`███░░░░░ 3/8` progressli epiklar), Decisions, Memory (`bd memories`) va Templates (`bd formula list` va shablonlar); boʻsh Decisions, Memory va Templates yashiriladi (Decisions joriy filtrlar bilan sanaladi; oʻqilmagan varaq xatosi bilan qoladi).
 - **Statuslar boʻyicha filtr** (`f`) va **koʻrinishni eslab qolish**: filtrlar va varaq har bir loyiha uchun saqlanadi.
 - **Vazifa kartochkasi**: markdown tavsif, eslatmalar, spetsifikatsiya maydonlari (Spec, Design, Acceptance), ota, bolalar, blokerlar, bogʻliq vazifalar va izohlar; `1`–`9` havolalar boʻyicha oʻtadi.
 - **Qidiruv** yozish jarayonida darhol filtrlaydi, kirill yozuvi ham.
@@ -240,7 +240,7 @@ Memory va Templates `bd --readonly memories --json`, `bd --readonly formula list
 
 ### Filtrlar va koʻrinish
 
-`f` statuslar oynasini ochadi: bd ning oʻrnatilgan statuslari va loyihaning oʻz statuslari, belgilash katakchalari bilan. `Space` status vazifalarini koʻrsatadi yoki yashiradi (oyna ostidagi daraxt darhol oʻzgaradi), `a` hammasini koʻrsatadi, `Esc` yopadi. `closed` qatori `c` bilan bir xil. Yashirilgan statuslar holat qatorida sanaladi (`hiding blocked, deferred`); ochiq bolalari bor yashirin statusli vazifa daraxtda kontekst sifatida qoladi, `c` dagi yopilgan vazifa kabi.
+`f` statuslar oynasini ochadi: bd ning oʻrnatilgan statuslari va loyihaning oʻz statuslari (`status.custom` va vazifalardagi har qanday status), belgilash katakchalari bilan. `Space` status vazifalarini koʻrsatadi yoki yashiradi (oyna ostidagi daraxt darhol oʻzgaradi), `a` hammasini koʻrsatadi, `Esc` (yoki yana `f`) yopadi. `closed` qatori `c` bilan bir xil. Yashirilgan statuslar holat qatorida sanaladi (`hiding blocked, deferred`); ochiq bolalari bor yashirin statusli vazifa daraxtda kontekst sifatida qoladi, `c` dagi yopilgan vazifa kabi.
 
 ```text
 ╭─ ◆ Statuses ───────────────────────────────────╮

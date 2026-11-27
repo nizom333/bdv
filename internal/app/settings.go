@@ -231,14 +231,14 @@ func (m *Model) settingsKey(msg tea.KeyMsg) tea.Cmd {
 	if m.set.saving {
 		return nil
 	}
-	if m.set.keys.on {
+	if m.set.keys.shown {
 		cmd := m.keysPageKey(msg)
 		m.keysScroll()
 		return cmd
 	}
 	if k == "tab" && m.set.mode == setMain && !m.set.inputActive() {
 		// Вторая страница экрана — клавиши bdv; ей не нужно чтение настроек bd.
-		m.set.keys = keysPage{on: true}
+		m.set.keys = keysPage{shown: true}
 		return nil
 	}
 	if !m.set.inputActive() {
@@ -609,6 +609,9 @@ func (m *Model) onSettingSaved(msg settingSavedMsg) tea.Cmd {
 	cmds := []tea.Cmd{m.loadSettings(false)}
 	if msg.err == nil && slices.Contains(reloadKeys, msg.key) {
 		cmds = append(cmds, m.reloadFresh())
+	}
+	if msg.err == nil && msg.key == "status.custom" {
+		cmds = append(cmds, m.loadCustomStatuses())
 	}
 	return tea.Batch(cmds...)
 }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"slices"
 	"sort"
 	"strings"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
+	"github.com/nizom333/bdv/internal/keymap"
+	"github.com/nizom333/bdv/internal/settings"
 	"github.com/nizom333/bdv/internal/tree"
 )
 
@@ -29,33 +32,61 @@ type statusWin struct {
 	items  []string
 }
 
-// statusItems — строки окна: встроенные статусы, затем свои статусы проекта (есть
-// у задач или уже скрыты) по алфавиту.
+// customStatusesMsg — ответ bd config get status.custom: свои статусы проекта.
+type customStatusesMsg struct {
+	items []string
+	err   error
+}
+
+// loadCustomStatuses читает status.custom в фоне: свои статусы видны в окне f, даже
+// если задач с ними нет. config get, а не config list: он видит и базу, и config.yaml.
+func (m *Model) loadCustomStatuses() tea.Cmd {
+	src, d, parent := m.o.Source, m.o.DetailTimeout, m.ctx
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(parent, d)
+		defer cancel()
+		v, _, err := src.ConfigGet(ctx, "status.custom")
+		return customStatusesMsg{items: settings.ParseList(v), err: err}
+	}
+}
+
+// onCustomStatuses запоминает свои статусы; ошибка чтения оставляет прежние: окно
+// всё равно покажет статусы задач.
+func (m *Model) onCustomStatuses(msg customStatusesMsg) tea.Cmd {
+	if msg.err == nil {
+		m.customStatuses = msg.items
+	}
+	return nil
+}
+
+// statusItems — строки окна: встроенные статусы, затем свои статусы проекта
+// (status.custom, есть у задач или уже скрыты) по алфавиту.
 func (m Model) statusItems() []string {
-	custom := map[string]bool{}
+	set := map[string]bool{}
+	for _, st := range m.customStatuses {
+		set[st] = true
+	}
 	m.forest.Count(func(is *bd.Issue) bool {
-		custom[is.Status] = true
+		set[is.Status] = true
 		return false
 	})
 	for st, on := range m.opts.Hidden {
-		custom[st] = custom[st] || on
+		set[st] = set[st] || on
 	}
+	return windowStatusOrder(set)
+}
+
+// windowStatusOrder — встроенные статусы, затем статусы set не из встроенных по алфавиту:
+// порядок окна и пометки скрытых в статус-строке.
+func windowStatusOrder(set map[string]bool) []string {
 	var extra []string
-	for st := range custom {
-		if st != "" && !slices.Contains(builtinStatuses, st) {
+	for st, on := range set {
+		if on && st != "" && !slices.Contains(builtinStatuses, st) {
 			extra = append(extra, st)
 		}
 	}
 	sort.Strings(extra)
 	return append(slices.Clone(builtinStatuses), extra...)
-}
-
-// statusShown — статус st виден: closed — по c, остальные — пока не скрыты.
-func (m Model) statusShown(st string) bool {
-	if st == "closed" {
-		return m.opts.ShowClosed
-	}
-	return !m.opts.Hidden[st]
 }
 
 // openStatusWin — клавиша f во вкладках из леса.
@@ -65,32 +96,37 @@ func (m *Model) openStatusWin() tea.Cmd {
 }
 
 // statusWinKey — клавиши окна статусов: j/k движение, Space/Enter переключить, a показать
-// все, Esc и f закрыть. Прочие клавиши ничего не делают.
+// все, Esc и клавиша окна (f или своя, internal/keymap) закрыть. Прочие ничего не делают.
 func (m *Model) statusWinKey(msg tea.KeyMsg) tea.Cmd {
-	switch layoutKey(msg.String()) {
+	k := layoutKey(msg.String())
+	switch k {
 	case "j", "down":
 		m.statusWin.cursor = min(m.statusWin.cursor+1, len(m.statusWin.items)-1)
 	case "k", "up":
 		m.statusWin.cursor = max(m.statusWin.cursor-1, 0)
 	case " ", "space", "enter":
 		st := m.statusWin.items[m.statusWin.cursor]
-		m.setStatusShown(st, !m.statusShown(st))
+		m.opts.SetStatusShown(st, !m.opts.StatusShown(st))
 		return m.rebuild()
 	case "a":
 		for _, st := range m.statusWin.items {
-			m.setStatusShown(st, true)
+			m.opts.SetStatusShown(st, true)
 		}
 		return m.rebuild()
-	case "esc", "f":
+	case "esc":
 		m.statusWin.open = false
+	default:
+		if k == m.keys.Key(keymap.Statuses) {
+			m.statusWin.open = false
+		}
 	}
 	return nil
 }
 
-// hidingSome — скрытые статусы прячут в активной вкладке хотя бы одну строку, которую
+// statusFilterHides — скрытые статусы прячут в активной вкладке хотя бы одну строку, которую
 // без них показали бы прочие фильтры (c, e): задачу, для которой keep истинно (nil —
 // любую), а в «Спеках» и свою группу. Только тогда пустая панель подсказывает f.
-func (m Model) hidingSome(keep func(*bd.Issue) bool) bool {
+func (m Model) statusFilterHides(keep func(*bd.Issue) bool) bool {
 	if len(m.opts.Hidden) == 0 || m.forest == nil {
 		return false
 	}
@@ -110,33 +146,11 @@ func (m Model) hidingSome(keep func(*bd.Issue) bool) bool {
 	return false
 }
 
-// setStatusShown показывает или скрывает статус st.
-func (m *Model) setStatusShown(st string, on bool) {
-	if st == "closed" {
-		m.opts.ShowClosed = on
-		return
-	}
-	if on {
-		delete(m.opts.Hidden, st)
-		return
-	}
-	if m.opts.Hidden == nil {
-		m.opts.Hidden = map[string]bool{}
-	}
-	m.opts.Hidden[st] = true
-}
-
-// hiddenStatuses — скрытые статусы по порядку окна (встроенные, затем свои по
-// алфавиту), для статус-строки. Лес не обходит: строка статуса рисуется на каждый кадр.
+// hiddenStatuses — скрытые статусы по порядку окна, для статус-строки. Лес не обходит:
+// строка статуса рисуется на каждый кадр.
 func (m Model) hiddenStatuses() []string {
-	var out, extra []string
-	for st, on := range m.opts.Hidden {
-		if on && !slices.Contains(builtinStatuses, st) {
-			extra = append(extra, st)
-		}
-	}
-	sort.Strings(extra)
-	for _, st := range append(slices.Clone(builtinStatuses), extra...) {
+	var out []string
+	for _, st := range windowStatusOrder(m.opts.Hidden) {
 		if m.opts.Hidden[st] {
 			out = append(out, card.CleanLine(st))
 		}
@@ -152,7 +166,7 @@ func (m Model) statusWinLines() []string {
 	body := []string{""}
 	for i, st := range m.statusWin.items {
 		box := "[ ]"
-		if m.statusShown(st) {
+		if m.opts.StatusShown(st) {
 			box = "[x]"
 		}
 		line := box + " " + card.StatusStyle(st).Render(card.StatusIcon(st)) + " " + card.CleanLine(st)

@@ -12,13 +12,38 @@ import (
 // GroupByPriority собирает корни под заголовки групп по приоритету. ReadyOnly оставляет
 // только задачи, которые не ждут (Forest.Waiting); предки таких задач видны как
 // контекст, как при поиске. Hidden — скрытые статусы (окно f); closed скрывает не он,
-// а ShowClosed (клавиша c).
+// а ShowClosed (клавиша c). Читать и менять фильтр статусов — через StatusShown и
+// SetStatusShown: особый случай closed — только там.
 type Options struct {
 	ShowClosed, ShowEvents bool
 	Hidden                 map[string]bool
 	Query                  string
 	GroupByPriority        bool
 	ReadyOnly              bool
+}
+
+// StatusShown — задачи статуса st видны: closed — по ShowClosed, прочие — пока не скрыты.
+func (o Options) StatusShown(st string) bool {
+	if st == "closed" {
+		return o.ShowClosed
+	}
+	return !o.Hidden[st]
+}
+
+// SetStatusShown показывает или скрывает статус st: closed — через ShowClosed, прочие —
+// через Hidden (показанный статус из Hidden удаляется).
+func (o *Options) SetStatusShown(st string, on bool) {
+	switch {
+	case st == "closed":
+		o.ShowClosed = on
+	case on:
+		delete(o.Hidden, st)
+	default:
+		if o.Hidden == nil {
+			o.Hidden = map[string]bool{}
+		}
+		o.Hidden[st] = true
+	}
 }
 
 // Expansion — ручные действия пользователя: id → раскрыт. Группы хранятся по GroupKey.
@@ -90,7 +115,7 @@ func (r Row) Key() string {
 
 // Passes — фильтры статуса и типа (без Query).
 func Passes(iss *bd.Issue, o Options) bool {
-	if (iss.Status == "closed" && !o.ShowClosed) || o.Hidden[iss.Status] {
+	if !o.StatusShown(iss.Status) {
 		return false
 	}
 	if iss.IssueType == "event" && !o.ShowEvents {
