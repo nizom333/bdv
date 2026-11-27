@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/nizom333/bdv/internal/files"
 	"github.com/nizom333/bdv/internal/tree"
 )
 
@@ -69,7 +69,7 @@ type Queue struct {
 
 // QueueFile — файл очереди проекта: рядом с файлом записей отправок.
 func QueueFile(dir, project string) string {
-	return ProjectFile(dir, project, ".queue.json")
+	return files.ProjectFile(dir, project, ".queue.json")
 }
 
 // LoadQueue читает очередь; нет файла — nil без ошибки.
@@ -88,20 +88,13 @@ func LoadQueue(path string) (*Queue, error) {
 	return &q, nil
 }
 
-// SaveQueue записывает очередь через временный файл.
+// SaveQueue записывает очередь через свой временный файл.
 func SaveQueue(path string, q *Queue) error {
 	b, err := json.MarshalIndent(q, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return files.WriteAtomic(path, append(b, '\n'), ".queue-*.json")
 }
 
 // RemoveQueue удаляет файл очереди; нет файла — не ошибка.

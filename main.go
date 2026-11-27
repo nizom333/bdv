@@ -23,6 +23,7 @@ import (
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/app"
 	"github.com/nizom333/bdv/internal/bd"
+	"github.com/nizom333/bdv/internal/files"
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/keymap"
 	"github.com/nizom333/bdv/internal/view"
@@ -116,7 +117,7 @@ func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 func runSubcommand(c config, getenv func(string) string, lookPath func(string) (string, error),
 	stdout, stderr io.Writer, t *i18n.Catalog) int {
 	if c.Cmd == "skill" {
-		home, _ := os.UserHomeDir()
+		home := homeDir(getenv)
 		var dirs []string
 		if home != "" {
 			dirs = skillDirs(getenv, home)
@@ -370,17 +371,23 @@ func appOptions(c config, src app.Source, style string) app.Options {
 	}
 }
 
+// homeDir — домашняя папка: HOME, на Windows USERPROFILE (как os.UserHomeDir, но
+// через getenv — тестам свои переменные); "" — не известна.
+func homeDir(getenv func(string) string) string {
+	if h := getenv("HOME"); h != "" {
+		return h
+	}
+	return getenv("USERPROFILE")
+}
+
 // userKeys — свои клавиши из раздела keys ~/.config/bdv/config.json; ошибка чтения —
 // умолчания (о битом файле скажет окно агента).
 func userKeys(getenv func(string) string) map[string]string {
-	home := getenv("HOME")
-	if home == "" {
-		home = getenv("USERPROFILE") // Windows
-	}
+	home := homeDir(getenv)
 	if home == "" && getenv("XDG_CONFIG_HOME") == "" {
 		return nil
 	}
-	over, _ := keymap.Load(agent.ConfigPath(getenv, home))
+	over, _ := keymap.Load(files.ConfigPath(getenv, home))
 	return over
 }
 
@@ -391,7 +398,7 @@ func withView(o *app.Options, getenv func(string) string, home string) {
 	if o.ProjectDir == "" {
 		return
 	}
-	dir := agent.DispatchDir(getenv, home)
+	dir := files.StateDir(getenv, home)
 	view.Prune(dir)
 	p := view.File(dir, o.ProjectDir)
 	// Хеш в имени короткий: файл чужого проекта с тем же именем не берётся.
@@ -419,13 +426,13 @@ func startTUI(c config) error {
 	style := markdownStyle(tty, tty && lipgloss.HasDarkBackground())
 	src := bd.NewClient("bd", c.DB)
 	o := appOptions(c, src, style)
-	if home, err := os.UserHomeDir(); err == nil {
+	if home := homeDir(os.Getenv); home != "" {
 		if agent.Available() {
 			o.Agents = agent.NewHub(os.Getenv, home)
 			o.Home = home
 		}
 		withView(&o, os.Getenv, home)
-		path := agent.ConfigPath(os.Getenv, home)
+		path := files.ConfigPath(os.Getenv, home)
 		if over, err := keymap.Load(path); err != nil {
 			o.KeysErr = err // без SaveKeys: раздел не затирается, пока его не исправят
 		} else {

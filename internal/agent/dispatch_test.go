@@ -8,14 +8,7 @@ import (
 )
 
 func TestDispatchFile(t *testing.T) {
-	env := map[string]string{"XDG_STATE_HOME": "/x/state"}
-	dir := DispatchDir(func(k string) string { return env[k] }, "/h")
-	if dir != "/x/state/bdv/projects" {
-		t.Fatalf("xdg: %s", dir)
-	}
-	if got := DispatchDir(func(string) string { return "" }, "/h"); got != "/h/.local/state/bdv/projects" {
-		t.Fatalf("default: %s", got)
-	}
+	dir := "/x/state/bdv/projects" // files.StateDir; пути проверяет internal/files
 	// Файл на проект: имя папки и хеш пути — у «a-b» и «a/b» разные файлы.
 	a, b := DispatchFile(dir, "/p/a-b"), DispatchFile(dir, "/p/a/b")
 	if a == b || filepath.Dir(a) != dir || !strings.HasPrefix(filepath.Base(a), "a-b-") || !strings.HasSuffix(a, ".json") {

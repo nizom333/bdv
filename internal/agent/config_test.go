@@ -7,18 +7,6 @@ import (
 	"testing"
 )
 
-func TestConfigPath(t *testing.T) {
-	env := map[string]string{}
-	getenv := func(k string) string { return env[k] }
-	if got := ConfigPath(getenv, "/h"); got != "/h/.config/bdv/config.json" {
-		t.Fatalf("path = %q", got)
-	}
-	env["XDG_CONFIG_HOME"] = "/x"
-	if got := ConfigPath(getenv, "/h"); got != "/x/bdv/config.json" {
-		t.Fatalf("xdg path = %q", got)
-	}
-}
-
 func TestConfigMissingFileIsDefault(t *testing.T) {
 	cfg, err := LoadConfig(filepath.Join(t.TempDir(), "nope", "config.json"))
 	if err != nil {

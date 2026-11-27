@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/nizom333/bdv/internal/agent"
+	"github.com/nizom333/bdv/internal/files"
 	"github.com/nizom333/bdv/internal/i18n"
 )
 
@@ -25,7 +26,7 @@ var skillText string
 // skillDirs — существующие папки видимых аккаунтов Claude Code (как в окне агента):
 // без ~/.claude на диске скилл туда не пишется.
 func skillDirs(getenv func(string) string, home string) []string {
-	cfg, _ := agent.LoadConfig(agent.ConfigPath(getenv, home))
+	cfg, _ := agent.LoadConfig(files.ConfigPath(getenv, home))
 	var dirs []string
 	for _, a := range agent.Accounts(cfg, home) {
 		if st, err := os.Stat(a.Dir); err == nil && st.IsDir() {

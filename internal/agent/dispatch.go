@@ -1,16 +1,14 @@
 package agent
 
 import (
-	"crypto/sha1"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
+
+	"github.com/nizom333/bdv/internal/files"
 )
 
 // Dispatch — куда bdv отправил задачу (или где запустил для неё сессию). bdv задачу
@@ -30,32 +28,9 @@ type Dispatch struct {
 // dispatchKeep — сколько записей хранится: старые уходят.
 const dispatchKeep = 300
 
-// DispatchDir — папка записей: $XDG_STATE_HOME/bdv/projects, иначе
-// ~/.local/state/bdv/projects. Это состояние, а не настройка, и не часть репозитория:
-// в .beads (её коммитят) id сессий и пути этой машины не нужны.
-func DispatchDir(getenv func(string) string, home string) string {
-	base := getenv("XDG_STATE_HOME")
-	if base == "" {
-		base = filepath.Join(home, ".local", "state")
-	}
-	return filepath.Join(base, "bdv", "projects")
-}
-
-// ProjectFile — файл состояния проекта в dir: свой у каждого проекта, поэтому bdv в
-// разных проектах не пишут один файл. Имя — папка проекта и хеш пути (у «a-b» и «a/b»
-// разные), затем ext — своё у каждого вида файла: ".json" — записи отправок,
-// ".queue.json" — очередь, ".view.json" — вид (internal/view).
-func ProjectFile(dir, project, ext string) string {
-	sum := sha1.Sum([]byte(filepath.Clean(project)))
-	name := strings.Trim(unsafeName.ReplaceAllString(filepath.Base(project), "-"), "-")
-	if name == "" {
-		name = "project"
-	}
-	return filepath.Join(dir, name+"-"+hex.EncodeToString(sum[:4])+ext)
-}
-
 // DispatchFile — файл записей отправок проекта.
-func DispatchFile(dir, project string) string { return ProjectFile(dir, project, ".json") }
+// Папка — files.StateDir.
+func DispatchFile(dir, project string) string { return files.ProjectFile(dir, project, ".json") }
 
 // LoadDispatches читает записи; нет файла — пусто без ошибки.
 func LoadDispatches(path string) ([]Dispatch, error) {
@@ -96,27 +71,7 @@ func writeDispatches(path string, ds []Dispatch) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	// Свой временный файл: два bdv не пишут в один и тот же.
-	f, err := os.CreateTemp(filepath.Dir(path), ".dispatch-*.json")
-	if err != nil {
-		return err
-	}
-	_, werr := f.Write(append(b, '\n'))
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr != nil {
-		os.Remove(f.Name())
-		return werr
-	}
-	if err := os.Rename(f.Name(), path); err != nil {
-		os.Remove(f.Name())
-		return err
-	}
-	return nil
+	return files.WriteAtomic(path, append(b, '\n'), ".dispatch-*.json")
 }
 
 // FindDispatch — запись задачи issue (записи одного проекта).

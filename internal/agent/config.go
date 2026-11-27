@@ -1,14 +1,11 @@
 package agent
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/nizom333/bdv/internal/files"
 )
 
 // DefaultCommand — шаблон команды по умолчанию.
@@ -36,16 +33,6 @@ type AccountConf struct {
 	Name   string `json:"name,omitempty"`
 	Dir    string `json:"dir"`
 	Hidden bool   `json:"hidden,omitempty"`
-}
-
-// ConfigPath — файл настроек bdv: $XDG_CONFIG_HOME/bdv/config.json, иначе
-// ~/.config/bdv/config.json (и на macOS: так привычнее для консольных программ).
-func ConfigPath(getenv func(string) string, home string) string {
-	base := getenv("XDG_CONFIG_HOME")
-	if base == "" {
-		base = filepath.Join(home, ".config")
-	}
-	return filepath.Join(base, "bdv", "config.json")
 }
 
 // Template — шаблон команды с умолчанием.
@@ -77,75 +64,18 @@ func (c Config) Expand(id, short, title string) string {
 	return strings.NewReplacer("{id}", id, "{short}", short, "{title}", title).Replace(c.Template())
 }
 
-// LoadConfig читает раздел "agent"; нет файла — пустые настройки без ошибки.
+// LoadConfig читает раздел "agent" файла настроек bdv (files.ConfigPath); нет файла —
+// пустые настройки без ошибки.
 func LoadConfig(path string) (Config, error) {
 	var c Config
-	if err := LoadSection(path, "agent", &c); err != nil {
+	if err := files.LoadSection(path, "agent", &c); err != nil {
 		return Config{}, err
 	}
 	return c, nil
 }
 
 // SaveConfig записывает раздел "agent", сохраняя остальные разделы файла.
-func SaveConfig(path string, c Config) error { return SaveSection(path, "agent", c) }
-
-// LoadSection читает раздел name файла настроек bdv (config.json: "agent", "keys") в v;
-// нет файла или раздела — v не меняется, без ошибки.
-func LoadSection(path, name string, v any) error {
-	top, err := readTop(path)
-	if err != nil {
-		return err
-	}
-	if raw, ok := top[name]; ok {
-		if err := json.Unmarshal(raw, v); err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
-	}
-	return nil
-}
-
-// SaveSection записывает раздел name, сохраняя остальные разделы файла. Битый файл
-// не перезаписывается: ошибка чтения возвращается как есть.
-func SaveSection(path, name string, v any) error {
-	top, err := readTop(path)
-	if err != nil {
-		return err
-	}
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	top[name] = raw
-	b, err := json.MarshalIndent(top, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	// Через временный файл: прерванная запись не оставит полфайла.
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
-// readTop читает файл как объект разделов; нет файла — пустой объект.
-func readTop(path string) (map[string]json.RawMessage, error) {
-	top := map[string]json.RawMessage{}
-	b, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return top, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(b, &top); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return top, nil
-}
+func SaveConfig(path string, c Config) error { return files.SaveSection(path, "agent", c) }
 
 // SetAccount — настройки с именем и скрытием аккаунта папки dir. Запись этой папки
 // (в том числе через ~) обновляется, иначе добавляется. Пустое имя — имя по папке.

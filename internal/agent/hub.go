@@ -1,6 +1,10 @@
 package agent
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/nizom333/bdv/internal/files"
+)
 
 // Hub — всё, что нужно bdv: настройки из файла, аккаунты и Service.
 type Hub struct {
@@ -20,7 +24,7 @@ type Hub struct {
 
 // NewHub читает настройки bdv (битый файл — умолчания и LoadErr).
 func NewHub(getenv func(string) string, home string) *Hub {
-	h := &Hub{Service: &Service{}, path: ConfigPath(getenv, home), home: home, dispDir: DispatchDir(getenv, home)}
+	h := &Hub{Service: &Service{}, path: files.ConfigPath(getenv, home), home: home, dispDir: files.StateDir(getenv, home)}
 	h.DesktopDir = DesktopDir(getenv, home)
 	h.Reload()
 	return h

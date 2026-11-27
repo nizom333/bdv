@@ -1,7 +1,7 @@
 // Package view — вид bdv в проекте между запусками: фильтры и активная вкладка.
 //
 // Это состояние, а не настройка: файл свой у каждого проекта и лежит рядом с записями
-// отправок (agent.DispatchDir), вне репозитория. bdv разных проектов не пишут один файл,
+// отправок (files.StateDir), вне репозитория. bdv разных проектов не пишут один файл,
 // а файлы проектов, которых больше нет на диске, убирает Prune.
 package view
 
@@ -14,7 +14,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/nizom333/bdv/internal/agent"
+	"github.com/nizom333/bdv/internal/files"
 )
 
 // State — вид проекта Project. Поиск не хранится: он на один раз.
@@ -33,9 +33,9 @@ type State struct {
 // ext — окончание имени файла вида: по нему Prune отличает свои файлы от чужих.
 const ext = ".view.json"
 
-// File — файл вида проекта project в папке dir (agent.ProjectFile).
+// File — файл вида проекта project в папке dir (files.ProjectFile).
 func File(dir, project string) string {
-	return agent.ProjectFile(dir, project, ext)
+	return files.ProjectFile(dir, project, ext)
 }
 
 // ErrBroken — файл вида прочитан, но это не вид: его можно заменить.
@@ -56,32 +56,19 @@ func Load(path string) (State, error) {
 	return s, nil
 }
 
-// Save записывает вид через свой временный файл: два bdv одного проекта не пишут
-// в один временный файл, а файл не бывает записан наполовину.
+// Save записывает вид через свой временный файл (files.WriteAtomic): два bdv одного
+// проекта не пишут в один временный файл, а файл не бывает записан наполовину. Шаблон
+// имени временного файла знает Prune.
 func Save(path string, s State) error {
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".view-*.json")
-	if err != nil {
-		return err
-	}
-	_, werr := f.Write(append(b, '\n'))
-	if cerr := f.Close(); werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Rename(f.Name(), path)
-	}
-	if werr != nil {
-		os.Remove(f.Name())
-	}
-	return werr
+	return files.WriteAtomic(path, append(b, '\n'), tmpPattern)
 }
+
+// tmpPattern — имена временных файлов Save.
+const tmpPattern = ".view-*.json"
 
 // staleAfter — сколько ждёт вид проекта, чья папка пропала так, что это может быть
 // отключённый диск, и вид, который не читается: дольше их уже не ждут. Отсчёт — от
@@ -113,7 +100,7 @@ func pruneWith(dir string, m mounts) {
 	}
 	// Временные файлы Save, оставшиеся после падения bdv посреди записи: свежий может
 	// писать другой bdv прямо сейчас.
-	tmps, _ := filepath.Glob(filepath.Join(dir, ".view-*.json"))
+	tmps, _ := filepath.Glob(filepath.Join(dir, tmpPattern))
 	for _, p := range tmps {
 		if st, err := os.Stat(p); err == nil && time.Since(st.ModTime()) > time.Hour {
 			os.Remove(p)

@@ -12,7 +12,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"github.com/nizom333/bdv/internal/agent"
+	"github.com/nizom333/bdv/internal/files"
 )
 
 // Action — действие главного экрана; строка — имя в разделе "keys" config.json.
@@ -314,7 +314,7 @@ func singleKey(k string) bool {
 // Load читает раздел "keys" файла настроек bdv; нет файла или раздела — пусто.
 func Load(path string) (map[string]string, error) {
 	over := map[string]string{}
-	if err := agent.LoadSection(path, "keys", &over); err != nil {
+	if err := files.LoadSection(path, "keys", &over); err != nil {
 		return nil, err
 	}
 	return over, nil
@@ -322,5 +322,5 @@ func Load(path string) (map[string]string, error) {
 
 // Save записывает раздел "keys", сохраняя остальные разделы файла.
 func Save(path string, over map[string]string) error {
-	return agent.SaveSection(path, "keys", over)
+	return files.SaveSection(path, "keys", over)
 }
