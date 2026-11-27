@@ -284,7 +284,10 @@ func (m *Model) applyLazy(t tab, items []entry, err error) tea.Cmd {
 // плоские списки леса, Memory и Formulas — записи).
 func (m *Model) tabRows(t tab) []tree.Row {
 	switch t {
-	case tabSpecs, tabDecisions:
+	case tabSpecs:
+		// Свои группы — перед эпиками (groups.go).
+		return append(tree.LabelGroupRows(m.forest, m.opts), tree.Flat(m.forest, m.opts, t.member)...)
+	case tabDecisions:
 		return tree.Flat(m.forest, m.opts, t.member)
 	case tabMemory, tabFormulas, tabSessions:
 		l := m.lazyOf(t)
@@ -325,7 +328,13 @@ func (m Model) flatTarget() int {
 func (m Model) tabCountOf(t tab) int {
 	switch t {
 	case tabSpecs, tabDecisions:
-		return m.forest.Count(func(is *bd.Issue) bool { return t.member(is) && tree.Passes(is, m.opts) })
+		n := m.forest.Count(func(is *bd.Issue) bool { return t.member(is) && tree.Passes(is, m.opts) })
+		if t == tabSpecs {
+			o := m.opts
+			o.Query = ""
+			n += len(tree.LabelGroupRows(m.forest, o))
+		}
+		return n
 	case tabMemory, tabFormulas, tabSessions:
 		l := m.lazyOf(t)
 		if !l.loaded || l.err != "" {
@@ -391,7 +400,7 @@ func (m Model) flatLine(r tree.Row, selected, focused bool, w int, withPrio bool
 	if selected {
 		idSt = plain
 	}
-	segs := []seg{{" ", plain}, {card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)}, {" ", plain}}
+	segs := []seg{m.markedLead(r.Issue.ID), {card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)}, {" ", plain}}
 	if withPrio {
 		segs = append(segs, seg{fmt.Sprintf("P%d", r.Issue.Priority), card.PrioStyle(r.Issue.Priority)}, seg{" ", plain})
 	}
@@ -427,6 +436,9 @@ func withRight(base lipgloss.Style, w int, segs []seg, right string) string {
 func (m Model) tabLine(r tree.Row, selected, focused bool, w int) string {
 	switch m.tab {
 	case tabSpecs:
+		if name, ok := tree.ParseLabelGroupKey(r.Issue.ID); ok {
+			return m.labelGroupLine(r, name, selected, focused, w)
+		}
 		return m.flatLine(r, selected, focused, w, false, card.ProgressBar(m.forest.Progress(r.Issue.ID)))
 	case tabDecisions:
 		return m.flatLine(r, selected, focused, w, true, "")
@@ -515,6 +527,9 @@ func (m Model) cardTitleOf() string {
 	if p, ok := tree.ParseGroupKey(m.selected); ok && m.tab == tabTasks {
 		return fmt.Sprintf("P%d", p)
 	}
+	if name, ok := tree.ParseLabelGroupKey(m.selected); ok && m.tab == tabSpecs {
+		return "# " + card.CleanLine(name)
+	}
 	if m.tab.lazy() {
 		if e, ok := m.entryOf(m.selected); ok {
 			return card.CleanLine(e.name)
@@ -560,6 +575,10 @@ func (m Model) hints() []string {
 		return []string{tabs + m.t.ReloadHint + " · " + m.t.HelpHint, m.t.HelpHint}
 	}
 	right := m.t.SearchHint + " · " + m.t.HelpHint
+	if len(m.marked) > 0 {
+		// Отмечены задачи: подсказки — что с ними делать.
+		return []string{m.t.MarkHint + " · " + m.t.HelpHint, m.t.HelpHint}
+	}
 	if m.selectedIssue() != nil {
 		right = m.t.SearchHint + " · " + m.t.CommentHint + " · " + m.t.HelpHint
 		if m.o.Agents != nil {

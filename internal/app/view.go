@@ -312,7 +312,8 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 	// Общий префикс проекта в дереве не показывается; карточка, ссылки и y — с полным ID.
 	id, title := card.CleanLine(strings.TrimPrefix(r.Issue.ID, m.prefix)), card.CleanLine(r.Issue.Title)
 	segs := []seg{
-		{" " + strings.Repeat("  ", r.Depth) + marker + " ", plain},
+		m.markedLead(r.Issue.ID),
+		{strings.Repeat("  ", r.Depth) + marker + " ", plain},
 		{card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)},
 		{" ", plain},
 	}
@@ -367,6 +368,13 @@ func (m Model) statusLine() string {
 	if m.typing {
 		// Строка ввода первой, чтобы её не обрезало.
 		parts = append(parts, m.input.View())
+	}
+	if m.gp.open {
+		// Строка имени группы (t/T) — одна, без подсказок справа: клавиши идут в неё.
+		return fit(m.groupPromptView(), m.width)
+	}
+	if n := len(m.marks()); n > 0 && m.forest != nil {
+		parts = append(parts, accentSt.Render(markGlyph+" "+m.t.Marked(n)))
 	}
 	if m.toast != "" {
 		parts = append(parts, m.toast)

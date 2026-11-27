@@ -216,10 +216,10 @@ func TestGroupVanishesSelectsNeighbour(t *testing.T) {
 func TestHelpMentionsGroups(t *testing.T) {
 	h := newHarness(t, fixtureMain)
 	h.keys("?")
-	h.wantView("groups")
+	h.wantView("priority groups")
 	ru := newHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
 	ru.keys("?")
-	ru.wantView("группы")
+	ru.wantView("по приоритету")
 }
 
 // Ruling V3: Esc после поиска оставляет найденную задачу выбранной, даже если без

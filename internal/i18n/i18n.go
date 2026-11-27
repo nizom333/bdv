@@ -327,12 +327,21 @@ type Catalog struct {
 	GroupUnknownIDFmt   string
 	GroupAmbiguousIDFmt string // короткий ID подходит к нескольким: id, кандидаты
 	GroupUnknownCmdFmt  string
-	HelpKeys            string // текст --help после строки использования
-	ErrDBValue          string
-	ErrUnknownFlagFmt   string
-	ErrExtraArgFmt      string
-	ErrNoBD             string
-	ErrNoBeadsFmt       string
+	// Группы в TUI (groups.go).
+	GroupPickTask     string
+	GroupNoGroups     string
+	GroupAddPrompt    string // «В группу (%d) ▸»: число задач
+	GroupRemovePrompt string
+	GroupKind         string // чип карточки группы
+	GroupCardHint     string
+	MarkedFmt         string // отмечено N задач
+	MarkHint          string // подсказки при отметках
+	HelpKeys          string // текст --help после строки использования
+	ErrDBValue        string
+	ErrUnknownFlagFmt string
+	ErrExtraArgFmt    string
+	ErrNoBD           string
+	ErrNoBeadsFmt     string
 }
 
 // InitConfirm — вопрос перед bd init в папке dir.
@@ -670,3 +679,6 @@ func (c *Catalog) GroupAmbiguousID(id, hits string) string {
 
 // GroupUnknownCmd — неизвестная подкоманда bdv group.
 func (c *Catalog) GroupUnknownCmd(cmd string) string { return fmt.Sprintf(c.GroupUnknownCmdFmt, cmd) }
+
+// Marked — сколько задач отмечено (v).
+func (c *Catalog) Marked(n int) string { return fmt.Sprintf(c.MarkedFmt, n) }

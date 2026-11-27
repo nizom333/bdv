@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 The top line shows the project name and a status summary, the line under it the tabs. Below them, the task tree built from parent-child links is on the left and the full card of the selected task is on the right; a status line is at the bottom. Data refreshes on its own every 10 seconds, so you can keep bdv open while an agent creates, updates and closes tasks.
 
-bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; and `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`. Every other `bd` call runs with `--readonly`. The agent window (`a`) does not touch bd: it types into your Claude Code sessions, starts `claude --bg`, and writes only `~/.config/bdv/config.json` and its own record of where it sent tasks, one file per project in `~/.local/state/bdv/projects/`.
+bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) does not touch bd: it types into your Claude Code sessions, starts `claude --bg`, and writes only `~/.config/bdv/config.json` and its own record of where it sent tasks, one file per project in `~/.local/state/bdv/projects/`.
 
 ## Features
 
@@ -52,6 +52,7 @@ bdv is careful with your data. The only writes are: adding a comment (`m`), sent
 - **Comments**: write one with `m`, send with `Ctrl+S`.
 - **bd settings** screen (`s`): read and change the project's `bd config` with a confirmation for every change.
 - **`bd init`** offer in a directory without a database, with hash or sequential IDs.
+- **Your own groups** on top of specs: `v` marks tasks, `t` puts them in a group (the bd label `group:<name>`), the group shows in Specs with progress and execution order; `bdv group` does the same from the command line, with `--json` for agents.
 - **Send a task to Claude Code**: `a` lists your Claude Code sessions (every account) and types `/implement <id>` into the one you pick, or starts a new background session with it (`A`).
 - **Copy** ID, title, description or the whole card as markdown (`y`, `Y`, `D`, `M`).
 - **Languages**: English and Russian interface (`BDV_LANG`).
@@ -176,6 +177,25 @@ After a send or a launch the task card shows a **Session** line: the session nam
 
 `s` in the window opens the agent settings: the default and epic commands, and the accounts — `Enter` edits right in the line, `Space` hides or shows an account. They are saved at once to `~/.config/bdv/config.json` (`$XDG_CONFIG_HOME/bdv/config.json`), where `agent.accounts` can also add an account folder by hand (`{"name": "work", "dir": "~/claude-work"}`).
 
+### Your own groups
+
+A group is a set of tasks on top of specs: a release, a sprint, "done by Friday". bdv stores it as the bd label `group:<name>`, so `bd` (`bd list --label group:release-1`), agents and teammates see it too, and a task can be in several groups.
+
+`v` marks a task (`▌` in the first column) and moves to the next one, `Shift+↑`/`Shift+↓` mark a range, `Esc` clears the marks. `t` adds the marked tasks (or the selected one) to a group: the line at the bottom lists existing groups, `Tab` completes the name, `Enter` writes it in one `bd label add` call. `T` removes from a group; if the task is in one group, its name is already filled in. A name is letters, digits and `- _ . /`.
+
+In the Specs tab groups come before epics: `○ # release-1  ███░░░░░ 3/8`. A group's card is like a spec's: progress, a status summary and the tasks in execution order with arrows, `⊘ waits` and `▶ ready`; a task waiting on a blocker outside the group is not ready.
+
+From the command line (for you and for agents; `--json` gives parseable output):
+
+```text
+bdv group                          groups: progress and the next task
+bdv group show <group|epic>        tasks in execution order
+bdv group next <group|epic>        ID of the first task ready to take (exit 1 — none)
+bdv group add <group> <id>...      add: ids separated by spaces, commas or --ids a,b; a short id without the prefix works too
+bdv group remove <group> <id>...   remove from the group
+bdv group delete <group>           dissolve the group
+```
+
 ### Tabs
 
 `[` and `]` switch tabs in a cycle: `Tasks  Specs N  Decisions N  Memory N  Formulas N  Sessions N`. The active tab is highlighted, empty ones are dimmed; Sessions is there when `claude` is installed. Each tab remembers its own selection, scroll position and search; the tree's expanded branches and groups stay as they were. `Tab`, card scrolling, copying, comments and `1`–`9` work the same everywhere; `R`, `p` and `e` only act in Tasks, and `c` and `/` act in Tasks, Specs and Decisions. The status line shows the keys of the current tab.
@@ -187,7 +207,7 @@ After a send or a launch the task card shows a **Session** line: the session nam
 ```
 
 - **Tasks** is the tree described above.
-- **Specs** lists epics, except templates (epics labelled `template`): this is how the to-spec skill publishes a spec, with the spec in the epic's description and its tickets as children. Each line has the status icon, ID, title and progress over the direct children, `███░░░░░ 3/8` (closed of all; event records are not counted). The card shows the whole description, the progress among the chips and a `Tickets` section with every ticket in the order they can be done: a ticket sits under the blocker that finishes last, with an arrow (`├→`, `└→`); its other open blockers are listed on the right (`⊘ waits e.3`), and a ticket that is not started and has nothing open blocking it is marked `▶ ready`. `1`–`9` switch to Tasks and select that ticket. Priority groups do not apply here.
+- **Specs** lists epics, except templates (epics labelled `template`): this is how the to-spec skill publishes a spec, with the spec in the epic's description and its tickets as children. Each line has the status icon, ID, title and progress over the direct children, `███░░░░░ 3/8` (closed of all; event records are not counted). The card shows the whole description, the progress among the chips and a `Tickets` section with every ticket in the order they can be done: a ticket sits under the blocker that finishes last, with an arrow (`├→`, `└→`); its other open blockers are listed on the right (`⊘ waits e.3`), and a ticket that is not started and has nothing open blocking it is marked `▶ ready`. `1`–`9` switch to Tasks and select that ticket. Priority groups do not apply here. Your own groups (`#`, see "Your own groups") come before the epics.
 - **Decisions** lists tasks of type `decision` as a flat list with the usual card.
 - **Memory** shows `bd memories` (key on the left, text as markdown on the right), `No memories` if there are none.
 - **Sessions** lists the Claude Code sessions of this project, like the agent window (Desktop's child sessions as a tree), and closed sessions bdv sent tasks to. A line shows the state icon, the name, the task bdv last sent there and where the session runs. The card shows the state, account, folder, session ID, start time, the tasks bdv sent there (`1`–`9` open them) and the command to open the session in another terminal (`cd … && claude --resume <id>`). `o` opens it here (background: `claude attach`, Herdr: `hc attach`) or copies that command, `c` copies it, `x` stops the session after `y` (background: `claude stop` and `claude rm`, in a terminal: SIGTERM to its process — the conversation is kept and `--resume` brings it back; Claude Desktop sessions are stopped in Desktop) or forgets a closed one, `r` reloads.
@@ -204,6 +224,7 @@ Memory and Formulas are read with `bd --readonly memories --json`, `bd --readonl
 | Search | `/` open · typing filters at once · `Enter` pin · `Esc` clear |
 | Comment | `m` write a comment on the selected task · `Ctrl+S` send · `Esc` close, the draft is kept |
 | Agent | `a` send the task to a Claude Code session · `A` new session at once · in the window: `Enter` send · `c` copy · `n` new session · `←` `→` account of the new session · `o` open · `e` command · `s` settings · `r` refresh · `Esc` close |
+| Groups | `v` mark a task · `Shift+↑↓` mark a range · `t` add to a group · `T` remove from a group · `Tab` complete the name · `Esc` clear the marks |
 | Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Formulas: reload the tab) · `c` closed · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
 | Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Esc` back to the tree |
 | Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) |

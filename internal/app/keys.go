@@ -20,6 +20,13 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return m.commentKey(msg)
 	}
+	if m.gp.open {
+		// Строка имени группы (t/T) забирает всё, кроме Ctrl+C.
+		if msg.String() == "ctrl+c" {
+			return m.quit()
+		}
+		return m.groupPromptKey(msg)
+	}
 	if m.set.open {
 		// Экран настроек забирает все клавиши: клавиши дерева не действуют.
 		return m.settingsKey(msg)
@@ -67,6 +74,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return cmd
 		}
 	}
+	if cmd, ok := m.markKey(k); ok {
+		// v и Shift+↑↓ — отметка задач во вкладках из леса (groups.go).
+		return cmd
+	}
 	if !m.tabKeyAllowed(k) {
 		// R, p, e — только в Tasks; c и / — во вкладках из леса (tabs.go).
 		return nil
@@ -111,6 +122,11 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case "m":
 		return m.openComment()
+	case "t", "T":
+		if !m.tab.issues() {
+			return nil
+		}
+		return m.openGroupPrompt(k == "T")
 	case "a":
 		return m.openAgent()
 	case "A":
@@ -281,6 +297,11 @@ func (m *Model) helpKey(k string) {
 func (m *Model) escape() tea.Cmd {
 	if m.narrow() && m.focus == focusDetail {
 		m.focus = focusTree
+		return nil
+	}
+	if len(m.marked) > 0 {
+		// Сначала снимаются отметки, следующий Esc — запрос.
+		clear(m.marked)
 		return nil
 	}
 	if m.opts.Query != "" {

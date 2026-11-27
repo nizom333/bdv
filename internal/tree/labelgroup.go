@@ -46,11 +46,13 @@ func CheckGroupName(name string) error {
 	return nil
 }
 
-// LabelGroupsOf — имена групп задачи, по алфавиту.
+// LabelGroupsOf — имена групп задачи, по алфавиту. Метка с недопустимым именем
+// (CheckGroupName: пробелы, управляющие символы) группой не считается: имя выводится
+// в терминал как есть.
 func LabelGroupsOf(is *bd.Issue) []string {
 	var out []string
 	for _, l := range is.Labels {
-		if name, ok := ParseLabelGroupKey(l); ok && !slices.Contains(out, name) {
+		if name, ok := ParseLabelGroupKey(l); ok && CheckGroupName(name) == nil && !slices.Contains(out, name) {
 			out = append(out, name)
 		}
 	}

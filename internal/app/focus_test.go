@@ -222,7 +222,7 @@ func TestHelpNarrow(t *testing.T) {
 	h := newHarness(t, fixtureMain)
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 30})
 	h.keys("?")
-	for i := 0; i < 40 && !strings.Contains(h.view(), "back to tree"); i++ {
+	for i := 0; i < 80 && !strings.Contains(h.view(), "back to tree"); i++ {
 		h.keys("j")
 	}
 	h.wantView("back to tree")

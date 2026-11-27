@@ -770,6 +770,20 @@ func TaskList(title string, items []*bd.Issue, waiting func(id string) bool, wid
 	return strings.Trim(b.sb.String(), "\n"), b.links
 }
 
+// TicketList — секция title с задачами деревом по порядку выполнения (карточка своей
+// группы). Ведущей пустой строки нет, как у TaskList.
+func TicketList(title string, items []TicketLine, t *i18n.Catalog, width int) (string, []string) {
+	if t == nil {
+		t = i18n.For(i18n.EN)
+	}
+	b := &builder{width: width}
+	b.section(title)
+	for _, tl := range items {
+		b.ticketLine(tl, t)
+	}
+	return strings.Trim(b.sb.String(), "\n"), b.links
+}
+
 // Render рендерит карточку; links[i] — ID для клавиши i+1, len ≤ 9.
 // Полного ID в карточке нет: он в заголовке рамки панели. Ни одна строка не шире Width.
 func Render(in Input) (string, []string) {

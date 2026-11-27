@@ -136,6 +136,13 @@ func (m *Model) refreshCard() {
 		m.entryCard()
 		return
 	}
+	if name, ok := tree.ParseLabelGroupKey(m.selected); ok && m.tab == tabSpecs && m.forest != nil {
+		text, links := m.labelGroupCard(name)
+		m.links = links
+		m.vp.SetContent(text)
+		m.vp.SetYOffset(m.vp.YOffset)
+		return
+	}
 	if p, ok := tree.ParseGroupKey(m.selected); ok && m.forest != nil {
 		text, links := m.groupCard(p)
 		m.links = links

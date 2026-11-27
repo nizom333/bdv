@@ -26,10 +26,12 @@ func (ctxSource) ConfigList(context.Context) (map[string]string, error)  { retur
 func (ctxSource) ConfigGet(context.Context, string) (string, string, error) {
 	return "", "", nil
 }
-func (ctxSource) Types(context.Context) ([]bd.TypeInfo, error)   { return nil, nil }
-func (ctxSource) Memories(context.Context) ([]bd.Memory, error)  { return nil, nil }
-func (ctxSource) Formulas(context.Context) ([]bd.Formula, error) { return nil, nil }
-func (ctxSource) Templates(context.Context) ([]bd.Issue, error)  { return nil, nil }
+func (ctxSource) Types(context.Context) ([]bd.TypeInfo, error)        { return nil, nil }
+func (ctxSource) Memories(context.Context) ([]bd.Memory, error)       { return nil, nil }
+func (ctxSource) Formulas(context.Context) ([]bd.Formula, error)      { return nil, nil }
+func (ctxSource) Templates(context.Context) ([]bd.Issue, error)       { return nil, nil }
+func (ctxSource) AddLabel(context.Context, []string, string) error    { return nil }
+func (ctxSource) RemoveLabel(context.Context, []string, string) error { return nil }
 
 // Close отменяет корневой контекст: идущий вызов bd видит ctx.Done. Так main завершает
 // вызовы и после выхода Bubble Tea по сигналу, когда quit не вызывался.

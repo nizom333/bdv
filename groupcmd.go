@@ -288,7 +288,7 @@ func groupList(f *tree.Forest, asJSON bool, w io.Writer, t *i18n.Catalog) int {
 		done, total := f.LabelGroupProgress(n)
 		next := ""
 		if is := tree.NextReady(f.LabelGroupTree(n)); is != nil {
-			next = "▶ " + is.ID
+			next = "▶ " + card.CleanLine(is.ID)
 		}
 		fmt.Fprintf(tw, "%s\t%d/%d\t%s\n", n, done, total, next)
 	}
@@ -333,17 +333,17 @@ func groupShow(f *tree.Forest, name, kind string, rows []tree.TicketRow, asJSON 
 		}
 		return writeJSON(w, out)
 	}
-	title := name
+	title := card.CleanLine(name)
 	if is, ok := f.Issue(name); ok && kind == "epic" {
-		title = name + "  " + card.CleanLine(is.Title)
+		title += "  " + card.CleanLine(is.Title)
 	}
 	fmt.Fprintf(w, "%s  %d/%d\n", title, done, len(rows))
 	for _, r := range rows {
 		line := fmt.Sprintf("%s%s P%d %s  %s", r.Prefix, card.StatusIcon(r.Issue.Status), r.Issue.Priority,
-			r.Issue.ID, card.CleanLine(r.Issue.Title))
+			card.CleanLine(r.Issue.ID), card.CleanLine(r.Issue.Title))
 		switch {
 		case len(r.Waits) > 0:
-			line += "  " + card.BlockedMark + " " + t.TicketWaits(strings.Join(r.Waits, ", "))
+			line += "  " + card.BlockedMark + " " + card.CleanLine(t.TicketWaits(strings.Join(r.Waits, ", ")))
 		case r.Ready:
 			line += "  ▶ " + t.TicketReady
 		}
@@ -360,7 +360,7 @@ func groupNext(rows []tree.TicketRow, name string, asJSON bool, w, errw io.Write
 		if asJSON {
 			return writeJSON(w, ticketOf(r))
 		}
-		fmt.Fprintln(w, r.Issue.ID)
+		fmt.Fprintln(w, card.CleanLine(r.Issue.ID))
 		return 0
 	}
 	if asJSON {

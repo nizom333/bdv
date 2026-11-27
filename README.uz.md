@@ -39,7 +39,7 @@ updated 02:11:12                                                [ ] tabs · / se
 
 Yuqori qatorda loyiha nomi va statuslar boʻyicha xulosa, uning ostida — varaqlar (tabs). Pastda chapda ota–bola bogʻlanishlari asosidagi vazifalar daraxti, oʻngda tanlangan vazifaning toʻliq kartochkasi, eng pastda holat qatori. Maʼlumotlar har 10 soniyada oʻzi yangilanadi, shuning uchun agent vazifalarni yaratib, oʻzgartirib va yopib turganda bdv’ni ochiq qoldirish mumkin. bdv interfeysi ingliz va rus tillarida; oʻzbek tilidagi interfeys hozircha yoʻq.
 
-bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) bd ga tegmaydi: u Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani haqidagi oʻz yozuviga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi.
+bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallari faqat bir nechta: izoh qoʻshish (`m`), u `bd comments add <id> -f <vaqtinchalik fayl>` sifatida yuboriladi; bazasi yoʻq loyihada `bd init`; agar ketma-ket ID tanlangan boʻlsa, oʻsha `bd init` dan keyin darhol `bd config set issue_id_mode counter`; sozlamalar ekranidan (`s`) `bd config set` / `bd config unset` — har biri `y` bilan tasdiqlangandan keyin; oʻz guruhlaringiz yorliqlari, `bd label add|remove <id>… group:<nom>` — guruh nomini kiritib `Enter` bosganingizdan keyin (`t`/`T`) yoki `bdv group` dan. `bd` ning qolgan barcha chaqiruvlari `--readonly` bilan ishlaydi. Agent oynasi (`a`) bd ga tegmaydi: u Claude Code sessiyalaringizga yozadi, `claude --bg` ni ishga tushiradi va faqat `~/.config/bdv/config.json` ga hamda vazifalar qayerga yuborilgani haqidagi oʻz yozuviga, `~/.local/state/bdv/projects/` dagi har loyiha uchun alohida faylga yozadi.
 
 ## Imkoniyatlar
 
@@ -52,6 +52,7 @@ bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallar
 - **Izohlar**: `m` — yozish, `Ctrl+S` — yuborish.
 - **bd sozlamalari ekrani** (`s`): loyihaning `bd config` qiymatlarini oʻqish va har bir oʻzgarishni tasdiqlab oʻzgartirish.
 - Bazasiz papkada **`bd init`** taklifi, xesh yoki ketma-ket ID bilan.
+- **Oʻz guruhlaringiz** spekalar ustida: `v` vazifalarni belgilaydi, `t` ularni guruhga qoʻyadi (bd yorligʻi `group:<nom>`), guruh Specs da progress va bajarilish tartibi bilan koʻrinadi; `bdv group` — xuddi shu buyruqlar qatoridan, agentlar uchun `--json` bilan.
 - **Vazifani Claude Code ga yuborish**: `a` Claude Code sessiyalarini (barcha akkauntlar) koʻrsatadi va tanlanganiga `/implement <id>` ni yozadi yoki shu buyruq bilan yangi fon sessiyasini ishga tushiradi (`A`).
 - ID, sarlavha, tavsif yoki butun kartochkani markdown koʻrinishida **nusxalash** (`y`, `Y`, `D`, `M`).
 - **Tillar**: ingliz va rus interfeysi (`BDV_LANG`).
@@ -176,6 +177,25 @@ Yuborish yoki ishga tushirishdan keyin vazifa kartochkasida **Session** / **Се
 
 Oynada `s` agent sozlamalarini ochadi: standart va epiklar uchun buyruqlar hamda akkauntlar — `Enter` toʻgʻridan-toʻgʻri qatorda tahrirlaydi, `Space` akkauntni yashiradi yoki koʻrsatadi. Hammasi darhol `~/.config/bdv/config.json` ga (`$XDG_CONFIG_HOME/bdv/config.json`) saqlanadi; u yerda `agent.accounts` ga akkaunt papkasini qoʻlda qoʻshish ham mumkin (`{"name": "work", "dir": "~/claude-work"}`). Interfeys inglizcha yoki ruscha, shuning uchun ekrandagi soʻzlar shu tillarda.
 
+### Oʻz guruhlaringiz
+
+Guruh — spekalar ustidagi vazifalar toʻplami: reliz, sprint, «jumagacha qilish». bdv uni bd yorligʻi `group:<nom>` sifatida saqlaydi, shuning uchun guruhni `bd` (`bd list --label group:reliz-1`), agentlar va hamkasblar ham koʻradi, vazifa esa bir nechta guruhda boʻlishi mumkin.
+
+`v` vazifani belgilaydi (birinchi ustunda `▌`) va keyingisiga oʻtadi, `Shift+↑`/`Shift+↓` ketma-ket belgilaydi, `Esc` belgilarni olib tashlaydi. `t` belgilanganlarni (yoki tanlanganini) guruhga qoʻshadi: pastdagi qator mavjud guruhlarni koʻrsatadi, `Tab` nomni toʻldiradi, `Enter` yozadi — bitta `bd label add` chaqiruvi. `T` guruhdan olib tashlaydi; vazifa bitta guruhda boʻlsa, uning nomi oldindan qoʻyilgan. Nom — harflar, raqamlar va `- _ . /`.
+
+Specs varagʻida guruhlar epiklardan oldin turadi: `○ # reliz-1  ███░░░░░ 3/8`. Guruh kartochkasi spekanikidek: progress, holatlar xulosasi va bajarilish tartibidagi vazifalar strelkalar, `⊘ kutadi` va `▶ tayyor` bilan; guruhdan tashqaridagi blokerni kutayotgan vazifa tayyor emas.
+
+Buyruqlar qatoridan (oʻzingiz va agentlar uchun; `--json` — tahlil qilinadigan chiqish):
+
+```text
+bdv group                          guruhlar: progress va keyingi vazifa
+bdv group show <guruh|epik>        bajarilish tartibidagi vazifalar
+bdv group next <guruh|epik>        olish mumkin boʻlgan birinchi vazifa ID si (kod 1 — yoʻq)
+bdv group add <guruh> <id>...      qoʻshish: id lar boʻsh joy, vergul yoki --ids a,b bilan; prefikssiz qisqa id ham boʻladi
+bdv group remove <guruh> <id>...   guruhdan olib tashlash
+bdv group delete <guruh>           guruhni tarqatish
+```
+
 ### Varaqlar
 
 `[` va `]` varaqlarni aylana boʻylab almashtiradi: `Tasks  Specs N  Decisions N  Memory N  Formulas N  Sessions N`. Faol varaq ajratib koʻrsatiladi, boʻshlari xira; Sessions `claude` oʻrnatilgan boʻlsa bor. Har bir varaq oʻz tanlovi, aylantirish holati va qidiruvini eslab qoladi; daraxtning ochilgan shoxlari va guruhlari oʻz holicha qoladi. `Tab`, kartochkani aylantirish, nusxalash, izohlar va `1`–`9` hamma joyda bir xil ishlaydi; `R`, `p` va `e` faqat Tasks da, `c` va `/` esa Tasks, Specs va Decisions da ishlaydi. Holat qatorida joriy varaqning tugmalari koʻrsatiladi.
@@ -204,6 +224,7 @@ Memory va Formulas varaq birinchi marta ochilganda va unda `r` bosilganda `bd --
 | Qidiruv | `/` ochish · yozish darhol filtrlaydi · `Enter` qadash · `Esc` tozalash |
 | Izoh | `m` tanlangan vazifaga izoh yozish · `Ctrl+S` yuborish · `Esc` yopish, qoralama saqlanadi |
 | Agent | `a` vazifani Claude Code sessiyasiga yuborish · `A` darhol yangi sessiya · oynada: `Enter` yuborish · `c` nusxalash · `n` yangi sessiya · `←` `→` yangi sessiya akkaunti · `o` ochish · `e` buyruq · `s` sozlamalar · `r` yangilash · `Esc` yopish |
+| Guruhlar | `v` vazifani belgilash · `Shift+↑↓` ketma-ket belgilash · `t` guruhga · `T` guruhdan olib tashlash · `Tab` nomni toʻldirish · `Esc` belgilarni olib tashlash |
 | Hamma joyda | `Tab` fokus · `[`/`]` varaqlar · `r` yangilash (Memory va Formulas da — varaqni qayta oʻqish) · `c` yopilganlar · `e` hodisalar · `p` ustuvorlik guruhlari · `R` faqat tayyorlar · `s` bd sozlamalari · `?` yordam · `q`/`Ctrl+C` chiqish |
 | Sozlamalar | `s` ochish · `j k` harakat · `Enter`/`Space` oʻzgartirish · `u` standartga qaytarish · `y` tasdiqlash · `Esc` daraxtga qaytish |
 | Nusxalash | `y` ID · `Y` sarlavha · `D` tavsif (xom markdown) · `M` kartochka markdown koʻrinishida (sarlavha, ID, status, ustuvorlik, tur, tavsif, eslatmalar) |

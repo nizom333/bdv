@@ -88,3 +88,11 @@ func issueRows(is []*bd.Issue) []Row {
 	}
 	return rows
 }
+
+// Метка с управляющими символами или пробелом — не группа: имя ушло бы в терминал как есть.
+func TestLabelGroupSkipsBadNames(t *testing.T) {
+	f := Build([]bd.Issue{labeled(iss("a", "", "open", "task", 1, "01"), "group:\x1b[2Jx", "group:a b", "group:ok")})
+	if got := f.LabelGroups(); !reflect.DeepEqual(got, []string{"ok"}) {
+		t.Fatalf("groups = %q", got)
+	}
+}

@@ -222,7 +222,7 @@ func (f *Fake) Count(cmd string) int {
 
 // Subcommand — подкоманда вызова: list, list-templates (list --include-templates), show,
 // comments, comments-add, init, config-set, config-unset, config-list, config-get, types,
-// memories или formula-list; "" — другое.
+// memories, formula-list, label-add или label-remove; "" — другое.
 func Subcommand(call []string) string {
 	for i, a := range call {
 		switch a {
@@ -241,6 +241,11 @@ func Subcommand(call []string) string {
 			}
 			return a
 		case "show", "init", "types":
+			return a
+		case "label":
+			if i+1 < len(call) {
+				return "label-" + call[i+1]
+			}
 			return a
 		case "config":
 			if i+1 < len(call) {

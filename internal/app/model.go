@@ -48,6 +48,9 @@ type Source interface {
 	Formulas(ctx context.Context) ([]bd.Formula, error)
 	// Templates — шаблоны: bd list --include-templates (чтение, вкладка Formulas).
 	Templates(ctx context.Context) ([]bd.Issue, error)
+	// AddLabel и RemoveLabel — пятая запись: bd label add|remove, свои группы (groups.go).
+	AddLabel(ctx context.Context, ids []string, label string) error
+	RemoveLabel(ctx context.Context, ids []string, label string) error
 }
 
 // Options — зависимости и настройки модели; нулевые поля получают значения по умолчанию.
@@ -256,6 +259,10 @@ type Model struct {
 	// которой ждёт y после x.
 	sess        map[string]sessItem
 	sessConfirm string
+
+	// Свои группы (groups.go): отмеченные v задачи и строка ввода имени группы t/T.
+	marked map[string]bool
+	gp     groupPrompt
 }
 
 // New создаёт модель; первая загрузка стартует в Init.
@@ -322,6 +329,7 @@ func New(o Options) Model {
 		ta:              newTextarea(),
 		drafts:          map[string]string{},
 		forceComments:   map[string]bool{},
+		marked:          map[string]bool{},
 	}
 }
 
@@ -368,6 +376,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onComments(msg)
 	case addCommentMsg:
 		return m.onAddComment(msg)
+	case groupDoneMsg:
+		return m.onGroupDone(msg)
 	case agentListMsg:
 		return m.onAgentList(msg)
 	case agentSentMsg:
@@ -579,6 +589,7 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 	} else {
 		m.dropStale(old)
 	}
+	m.pruneMarks()
 	// Expansion, запрос и переключатели живут в m.exp и m.opts и не меняются.
 	m.computeRows()
 	// Замену исчезнувшей задаче ищем по старому лесу: в новом её может не быть.

@@ -1,4 +1,5 @@
-// bdv — TUI поверх CLI bd (beads): чтение с --readonly; записи — комментарий, bd init и bd config set после него.
+// bdv — TUI поверх CLI bd (beads): чтение с --readonly; записи — комментарий, bd init, bd config set/unset
+// и метки своих групп (bd label add/remove group:<имя>, в TUI и в bdv group).
 package main
 
 import (
