@@ -916,12 +916,12 @@ func (m *Model) selectIndex(i int, force bool) tea.Cmd {
 
 // chromeRows — строки главного экрана вне тела панелей: верхняя строка, строка вкладок,
 // пустая под ней (tabGap), две горизонтальные границы рамки и статус-строка.
-func (m Model) chromeRows() int { return 5 + m.tabGap() }
+func (m Model) chromeRows() int { return 4 + m.tabGap() }
 
 // tabGap — пустая строка под вкладками: на экране от 24 строк, пока поле комментария
 // не заняло всё тело.
 func (m Model) tabGap() int {
-	if m.height >= 24 && (!m.commenting || m.height-5-1-commentBoxH >= minPanelBody) {
+	if m.height >= 24 && (!m.commenting || m.height-4-1-commentBoxH >= minPanelBody) {
 		return 1
 	}
 	return 0

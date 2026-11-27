@@ -17,7 +17,7 @@ func (h *harness) wantFrame(c [2]int) {
 	ls := h.viewLines()
 	top := h.frameTop() // под верхней строкой, строкой вкладок и пустой (от 24 строк)
 	cell := func(l string, x int) string { return ansi.Cut(l, x, x+1) }
-	if top != 2+h.m.tabGap() || cell(ls[top], c[0]) != "╭" || cell(ls[top], c[1]-1) != "╮" {
+	if top != 1+h.m.tabGap() || cell(ls[top], c[0]) != "╭" || cell(ls[top], c[1]-1) != "╮" {
 		h.t.Fatalf("верхняя граница [%d,%d) в строке %d: %q", c[0], c[1], top, ls[top])
 	}
 	last := ls[len(ls)-2]
@@ -42,7 +42,7 @@ func TestFramesAndTitles(t *testing.T) {
 	}
 	h.wantFrame(tr)
 	h.wantFrame(cd)
-	if got := h.treeTitle(); got != activeMark+" Tasks (2)" {
+	if got := h.treeTitle(); !strings.HasPrefix(got, activeMark+" Tasks (2) ─ ") {
 		t.Errorf("заголовок дерева = %q", got)
 	}
 	if got := h.cardTitle(); got != "acme-shop-fjpw" {
@@ -104,7 +104,7 @@ func TestActiveFrameFollowsFocus(t *testing.T) {
 	}
 	// В узком режиме единственная панель всегда активна.
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 30})
-	if got := h.treeTitle(); got != activeMark+" Tasks (6)" {
+	if got := h.treeTitle(); !strings.HasPrefix(got, activeMark+" Tasks (6) ─ ") {
 		t.Fatalf("узкое дерево: %q", got)
 	}
 	h.keys("enter")
@@ -113,24 +113,28 @@ func TestActiveFrameFollowsFocus(t *testing.T) {
 	}
 }
 
-// Верхняя строка: имя проекта и сводка по статусам видимых при текущих c/e задач;
-// нулевые счётчики скрыты, пункты — через воздух. Запрос сводку не меняет.
+// Числа задач по статусам — в заголовке списка: видимые при текущих c/e, нулевые
+// скрыты, через « · ». Запрос их не меняет. Верхняя строка — проект и вкладки.
 func TestTopBarSummary(t *testing.T) {
 	h := newHarness(t, fixtureMain, func(o *Options) { o.Project = "demo-app" })
-	const open = "◐ 1 in progress   ○ 4 open"
-	if got := h.topBar(); !strings.HasPrefix(got, "demo-app") || !strings.Contains(got, open) || strings.Contains(got, "closed") {
+	const open = "◐ 1 in progress · ○ 4 open"
+	if got := h.counts(); !strings.Contains(got, open) || strings.Contains(got, "closed") {
+		t.Fatalf("заголовок = %q", got)
+	}
+	if got := h.topBar(); !strings.HasPrefix(got, "demo-app") || !strings.Contains(got, "Tasks") {
 		t.Fatalf("верхняя строка = %q", got)
 	}
+	// Не влезают словами — значки и числа.
 	h.keys("c")
-	if got := h.topBar(); !strings.Contains(got, open+"   ✓ 2 closed") {
+	if got := h.counts(); !strings.Contains(got, "◐ 1 ○ 4 ✓ 2") {
 		t.Fatalf("с закрытыми = %q", got)
 	}
 	h.keys("e")
-	if got := h.topBar(); !strings.Contains(got, open+"   ✓ 3 closed") {
+	if got := h.counts(); !strings.Contains(got, "◐ 1 ○ 4 ✓ 3") {
 		t.Fatalf("с событиями = %q", got)
 	}
 	h.keys("/", "з", "а", "п")
-	if got := h.topBar(); !strings.Contains(got, open+"   ✓ 3 closed") {
+	if got := h.counts(); !strings.Contains(got, "◐ 1 ○ 4 ✓ 3") {
 		t.Fatalf("при поиске = %q", got)
 	}
 	// Ширина: строка обрезается по окну.
@@ -138,9 +142,9 @@ func TestTopBarSummary(t *testing.T) {
 	if w := ansi.StringWidth(h.topBar()); w > 40 {
 		t.Fatalf("ширина верхней строки %d > 40: %q", w, h.topBar())
 	}
-	// Без имени проекта — только сводка; имя чистится от управляющих символов.
+	// Без имени проекта — только вкладки; имя чистится от управляющих символов.
 	n := newHarness(t, fixtureMain)
-	if got := n.topBar(); !strings.HasPrefix(got, "◐ 1 in progress") {
+	if got := n.topBar(); !strings.HasPrefix(strings.TrimSpace(got), "Tasks") {
 		t.Fatalf("без проекта = %q", got)
 	}
 	e := newHarness(t, fixtureMain, func(o *Options) { o.Project = "x\x1b]0;t\x07y" })
@@ -148,7 +152,7 @@ func TestTopBarSummary(t *testing.T) {
 		t.Fatalf("имя не очищено: %q", got)
 	}
 	ru := newHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
-	if got := ru.topBar(); !strings.Contains(got, "◐ 1 в работе   ○ 4 открыто") {
+	if got := ru.counts(); !strings.Contains(got, "◐ 1 в работе · ○ 4 открыто") {
 		t.Fatalf("RU = %q", got)
 	}
 }
@@ -270,7 +274,7 @@ func TestNarrowFramed(t *testing.T) {
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 30})
 	h.wantFrame([2]int{0, 70})
 	h.wantFits(70, 30, "дерево")
-	if got := h.treeTitle(); got != activeMark+" Tasks (6)" {
+	if got := h.treeTitle(); !strings.HasPrefix(got, activeMark+" Tasks (6) ─ ") {
 		t.Fatalf("заголовок = %q", got)
 	}
 	h.keys("enter")

@@ -379,7 +379,8 @@ func (m Model) tabCountOf(t tab) int {
 
 // tabBar — строка вкладок «  Tasks 86   Specs 2   Decisions 1   Memory 2   Templates 3»:
 // активная — жирная на фоне выделения с полями, у прочих число бледное, пустые (0)
-// бледные целиком. Без разделителей: вкладки отделяет воздух.
+// бледные целиком. Без разделителей: вкладки отделяет воздух. Без отступа и подгонки
+// по ширине: их делает верхняя строка (topBar).
 func (m Model) tabBar() string {
 	names := []string{m.t.TabTasks, m.t.TabSpecs, m.t.TabDecisions, m.t.TabMemory, m.t.TabTemplates, m.t.TabSessions}
 	var parts []string
@@ -402,7 +403,45 @@ func (m Model) tabBar() string {
 			parts = append(parts, " "+name+faintSt.Render(num)+" ")
 		}
 	}
-	return fit(" "+strings.Join(parts, " "), m.width)
+	return strings.Join(parts, " ")
+}
+
+// treeTitle — заголовок рамки списка шириной w (вместе с рамкой): у «Задач» — с
+// числами по статусам, словами, если влезают (◐ 2 в работе · ○ 85 открыто · ⊘ 29 ждут),
+// иначе значками и числами (◐ 2 ○ 85 ⊘ 29). Числа — видимые при текущих c и e.
+func (m Model) treeTitle(w int) string {
+	title := m.tabTitle()
+	if m.tab != tabTasks || m.forest == nil {
+		return title
+	}
+	room := w - 2 - 4 - ansi.StringWidth(activeMark+" ")
+	for _, full := range []bool{true, false} {
+		c := m.countsText(full)
+		if c == "" {
+			return title
+		}
+		if t := title + " ─ " + c; ansi.StringWidth(t) <= room || !full {
+			return t
+		}
+	}
+	return title
+}
+
+// countsText — числа задач по статусам и ждущих: full — со словами через « · »,
+// иначе значками и числами через пробел.
+func (m Model) countsText(full bool) string {
+	parts := m.statusParts(tree.StatusCounts(m.forest, m.opts), false, full)
+	if n := tree.WaitingCount(m.forest, m.opts); n > 0 {
+		w := card.StatusStyle("blocked").Render(blockedMark) + fmt.Sprintf(" %d", n)
+		if full {
+			w = card.StatusStyle("blocked").Render(blockedMark) + " " + m.t.Waiting(n)
+		}
+		parts = append(parts, w)
+	}
+	if full {
+		return strings.Join(parts, " · ")
+	}
+	return strings.Join(parts, " ")
 }
 
 // tabTitle — заголовок рамки левой панели: «Tasks (N)», «Specs (N)» …

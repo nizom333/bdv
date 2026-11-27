@@ -222,6 +222,13 @@ func (m Model) summary(counts map[string]int, keepBlocked bool) string {
 
 // summarySep — summary с разделителем sep между пунктами.
 func (m Model) summarySep(counts map[string]int, keepBlocked bool, sep string) string {
+	return strings.Join(m.statusParts(counts, keepBlocked, true), sep)
+}
+
+// statusParts — «◐ 2 in progress» по статусам в порядке statusOrder, затем свои по
+// алфавиту; withLabel=false — только значок и число. Нулевые пропускаются, кроме
+// blocked при keepBlocked.
+func (m Model) statusParts(counts map[string]int, keepBlocked, withLabel bool) []string {
 	var unknown []string
 	for st := range counts {
 		if !slices.Contains(statusOrder, st) {
@@ -236,9 +243,13 @@ func (m Model) summarySep(counts map[string]int, keepBlocked bool, sep string) s
 			continue
 		}
 		icon := card.StatusStyle(st).Render(card.StatusIcon(st))
+		if !withLabel {
+			parts = append(parts, fmt.Sprintf("%s %d", icon, n))
+			continue
+		}
 		parts = append(parts, fmt.Sprintf("%s %d %s", icon, n, card.CleanLine(m.t.StatusLabel(st))))
 	}
-	return strings.Join(parts, sep)
+	return parts
 }
 
 // groupCard — карточка группы p: жирный заголовок «3 tasks», число видимых задач по

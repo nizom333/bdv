@@ -55,26 +55,26 @@ func TestBlockedMarkerInTree(t *testing.T) {
 	}
 }
 
-// Верхняя строка: «⊘ N waiting» после сводки статусов, только при N > 0; N — задачи,
+// Заголовок списка: «⊘ N waiting» после чисел по статусам, только при N > 0; N — задачи,
 // видимые при переключателях c/e (запрос и R не влияют).
 func TestTopBarWaiting(t *testing.T) {
 	h := newHarness(t, fixtureMain)
-	if got := h.topBar(); !strings.Contains(got, "○ 4 open   ⊘ 1 waiting") || strings.Contains(got, "0 blocked") {
+	if got := h.counts(); !strings.Contains(got, "○ 4 open · ⊘ 1 waiting") || strings.Contains(got, "0 blocked") {
 		t.Fatalf("верхняя строка = %q", got)
 	}
 	h.keys("R", "/", "з", "з", "з")
-	if got := h.topBar(); !strings.Contains(got, "⊘ 1 waiting") {
+	if got := h.counts(); !strings.Contains(got, "⊘ 1 waiting") {
 		t.Fatalf("с R и поиском = %q", got)
 	}
 	h.keys("esc", "R")
 	h.fake.SetList(fixtureMainBlClosed)
 	h.keys("r")
-	if got := h.topBar(); strings.Contains(got, "⊘") || strings.Contains(got, "waiting") {
+	if got := h.counts(); strings.Contains(got, "⊘") || strings.Contains(got, "waiting") {
 		t.Fatalf("никто не ждёт, а счётчик есть: %q", got)
 	}
 
 	ru := newHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
-	if got := ru.topBar(); !strings.Contains(got, "○ 4 открыто   ⊘ 1 ждут") {
+	if got := ru.counts(); !strings.Contains(got, "○ 4 открыто · ⊘ 1 ждут") {
 		t.Fatalf("RU = %q", got)
 	}
 }
@@ -89,7 +89,7 @@ func TestClosedWithOpenBlockerNotWaiting(t *testing.T) {
 	if l := h.treeLineOf("ep.1"); strings.Contains(l, "⊘") || !strings.Contains(l, "✓") {
 		t.Fatalf("строка закрытой ep.1 = %q", l)
 	}
-	if got := h.topBar(); strings.Contains(got, "⊘") || strings.Contains(got, "waiting") {
+	if got := h.counts(); strings.Contains(got, "⊘") || strings.Contains(got, "waiting") {
 		t.Fatalf("закрытая в счётчике: %q", got)
 	}
 	h.keys("j")

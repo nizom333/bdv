@@ -14,6 +14,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/nizom333/bdv/internal/bd"
+	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/testbd"
 )
 
@@ -278,11 +279,24 @@ func (h *harness) view() string { return h.m.View() }
 // viewLines — строки View.
 func (h *harness) viewLines() []string { return strings.Split(h.view(), "\n") }
 
-// topBar — верхняя строка: имя проекта и сводка статусов.
+// topBar — верхняя строка: имя проекта, вкладки и ход очереди.
 func (h *harness) topBar() string { return strings.TrimPrefix(h.viewLines()[0], " ") }
 
-// tabBar — строка вкладок под верхней строкой.
-func (h *harness) tabBar() string { return h.viewLines()[1] }
+// tabBar — вкладки: верхняя строка без имени проекта.
+func (h *harness) tabBar() string {
+	l := strings.TrimSpace(h.viewLines()[0])
+	if p := card.CleanLine(h.m.o.Project); p != "" {
+		l = strings.TrimSpace(strings.TrimPrefix(l, p))
+	}
+	return l
+}
+
+// counts — числа задач по статусам из заголовка списка «Задачи»: окно расширяется до
+// 200 колонок, чтобы они были словами.
+func (h *harness) counts() string {
+	h.send(tea.WindowSizeMsg{Width: 200, Height: 40})
+	return h.treeTitle()
+}
 
 // frameTop — номер строки верхней границы панелей: первая строка с «╭» после верхней.
 func (h *harness) frameTop() int {

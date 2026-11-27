@@ -142,7 +142,7 @@ func TestNoCyrillicInEnglishUI(t *testing.T) {
 	h.wantView("created 2026-11-02", "updated 2026-11-11", "Blocked by", "First comment")
 	h.noCyrillic("карточка")
 	// v1.2: знак ⊘, счётчик ждущих, строка карточки, фильтр R и его пустое дерево.
-	h.wantView("ep.1 ⊘ Record card", "⊘ 1 waiting", "⊘ waiting on 1 open blocker")
+	h.wantView("ep.1 ⊘ Record card", "⊘ 1", "⊘ waiting on 1 open blocker")
 
 	// Закрытые: дата закрытия в карточке и переключатель в статус-строке.
 	h.keys("c")
@@ -292,7 +292,7 @@ func TestNoCyrillicInEnglishUIGrouped(t *testing.T) {
 	h.fake.SetShow("ep.1", fixtureLatinShow)
 	h.fake.SetComments("ep.1", fixtureLatinComments)
 	h.start()
-	h.wantView("▾ P0 · 1", "▾ P1 · 2", "Tasks (", "in progress", "waiting", "/ search · m comment · ? help")
+	h.wantView("▾ P0 · 1", "▾ P1 · 2", "Tasks (", "/ search · m comment · ? help")
 	h.noCyrillic("главный экран")
 	h.keys("k")
 	h.wantSelected("#P0")

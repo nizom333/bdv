@@ -120,10 +120,6 @@ func (m Model) mainView() string {
 	tw, cw, h := m.treeWidth(), m.cardWidth(), m.treeHeight()
 	lines := make([]string, 0, m.height)
 	lines = append(lines, m.topBar())
-	if !m.commenting || h > 0 {
-		// Поле комментария на всё тело скрывает панели, а с ними и строку вкладок.
-		lines = append(lines, m.tabBar())
-	}
 	if m.tabGap() > 0 {
 		lines = append(lines, strings.Repeat(" ", m.width)) // вкладки не прилипают к рамкам панелей
 	}
@@ -216,7 +212,7 @@ func (m Model) treePane(w, h int, focused bool) []string {
 		}
 		body = append(body, line)
 	}
-	return frame(m.tabTitle(), body, w, focused)
+	return frame(m.treeTitle(w), body, w, focused)
 }
 
 // taskRows — число видимых строк-задач, без заголовков групп.
@@ -353,23 +349,27 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 	return row(base, w, append(segs, seg{" " + title, plain})...)
 }
 
-// topBar — верхняя строка: имя проекта, сводка статусов задач, видимых при текущих
-// переключателях c и e (запрос и R не учитываются), и «⊘ N waiting» — сколько из них
-// ждёт (tree.WaitingCount), если есть. Сводка служит и легендой иконок.
+// topBar — верхняя строка: имя проекта, вкладки и справа ход очереди. Числа задач по
+// статусам — в заголовке списка «Задачи» (treeTitle).
 func (m Model) topBar() string {
-	// Без нулевых счётчиков и без «·»: воздух между пунктами читается легче.
-	s := m.summarySep(tree.StatusCounts(m.forest, m.opts), false, barSep)
-	if n := tree.WaitingCount(m.forest, m.opts); n > 0 {
-		if s != "" {
-			s += barSep
-		}
-		s += card.StatusStyle("blocked").Render(blockedMark) + " " + m.t.Waiting(n)
-	}
+	tabs := m.tabBar()
+	right := m.queueBar()
+	tw, rw := ansi.StringWidth(tabs), ansi.StringWidth(right)
+	s := tabs
 	if p := card.CleanLine(m.o.Project); p != "" {
-		s = accentSt.Bold(true).Render(p) + barSep + s
+		// Длинное имя проекта сокращается: вкладки важнее.
+		room := m.width - 1 - tw - len(barSep)
+		if rw > 0 {
+			room -= rw + len(barSep)
+		}
+		s = accentSt.Bold(true).Render(ansi.Truncate(p, max(8, room), "…")) + barSep + tabs
 	}
-	if qb := m.queueBar(); qb != "" {
-		s += barSep + qb
+	if right != "" {
+		if gap := m.width - 1 - ansi.StringWidth(s) - rw; gap >= len(barSep) {
+			s += strings.Repeat(" ", gap) + right
+		} else {
+			s += barSep + right
+		}
 	}
 	return fit(" "+s, m.width)
 }
