@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/nizom333/bdv/internal/tree"
 )
 
 // Очередь — задачи группы или эпика по одной, каждая в новой фоновой сессии: следующая
@@ -46,14 +48,14 @@ const (
 
 // Queue — очередь проекта; одна на проект.
 type Queue struct {
-	Project string `json:"project"`
-	Kind    string `json:"kind"`    // "group" — своя группа, "epic" — тикеты эпика
-	Target  string `json:"target"`  // имя группы или ID эпика
-	Command string `json:"command"` // шаблон команды задачи ({id}, {short}, {title})
-	Account string `json:"account"` // папка аккаунта новых сессий
-	State   string `json:"state"`
-	Reason  string `json:"reason,omitempty"`
-	Detail  string `json:"detail,omitempty"`
+	Project string       `json:"project"`
+	Kind    tree.SetKind `json:"kind"`
+	Target  string       `json:"target"`  // имя группы или ID эпика
+	Command string       `json:"command"` // шаблон команды задачи ({id}, {short}, {title})
+	Account string       `json:"account"` // папка аккаунта новых сессий
+	State   string       `json:"state"`
+	Reason  string       `json:"reason,omitempty"`
+	Detail  string       `json:"detail,omitempty"`
 	// Текущая задача и её фоновая сессия; Since — когда запущена.
 	Current string    `json:"current,omitempty"`
 	ID      string    `json:"id,omitempty"`

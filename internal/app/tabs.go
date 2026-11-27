@@ -483,6 +483,19 @@ func (m Model) tabEmpty() string {
 	return none
 }
 
+// ticketLines — тикеты по порядку выполнения строками карточки: блокеры — короткими ID.
+func (m Model) ticketLines(rows []tree.TicketRow) []card.TicketLine {
+	var out []card.TicketLine
+	for _, r := range rows {
+		waits := make([]string, len(r.Waits))
+		for i, w := range r.Waits {
+			waits[i] = card.CleanLine(strings.TrimPrefix(w, m.prefix))
+		}
+		out = append(out, card.TicketLine{Issue: r.Issue, Prefix: r.Prefix, Waits: waits, Ready: r.Ready})
+	}
+	return out
+}
+
 // specInput дополняет вход карточки спеки: прогресс в чипах, дети без событий —
 // секцией Tickets.
 func (m *Model) specInput(in *card.Input) {
@@ -490,13 +503,7 @@ func (m *Model) specInput(in *card.Input) {
 	in.Children = m.forest.Tickets(id)
 	in.ChildrenTitle = "Tickets"
 	// Деревом по порядку выполнения: под блокером, со стрелкой (tree.TicketTree).
-	for _, r := range m.forest.TicketTree(id) {
-		waits := make([]string, len(r.Waits))
-		for i, w := range r.Waits {
-			waits[i] = card.CleanLine(strings.TrimPrefix(w, m.prefix))
-		}
-		in.Tickets = append(in.Tickets, card.TicketLine{Issue: r.Issue, Prefix: r.Prefix, Waits: waits, Ready: r.Ready})
-	}
+	in.Tickets = m.ticketLines(m.forest.TicketTree(id))
 	in.Progress = card.ProgressBar(m.forest.Progress(id))
 }
 

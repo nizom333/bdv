@@ -33,7 +33,7 @@ import (
 // queueWin — окно очереди.
 type queueWin struct {
 	open    bool
-	kind    string // "group" | "epic"
+	kind    tree.SetKind
 	target  string // имя группы или ID эпика
 	tpl     string // шаблон команды на этот запуск
 	newDir  string // аккаунт новых сессий (←→)
@@ -200,8 +200,8 @@ func (m Model) queueReason() string {
 }
 
 // queueName — цель очереди на экране: «# группа» или короткий ID эпика.
-func (m Model) queueName(kind, target string) string {
-	if kind == "group" {
+func (m Model) queueName(kind tree.SetKind, target string) string {
+	if kind == tree.GroupSet {
 		return "# " + card.CleanLine(target)
 	}
 	return card.CleanLine(strings.TrimPrefix(target, m.prefix))
@@ -213,7 +213,8 @@ func (m Model) queueBar() string {
 	if q == nil {
 		return ""
 	}
-	done, total := queue.Progress(m.forest, q.Kind, q.Target)
+	set, _ := m.forest.Set(q.Kind, q.Target)
+	done, total := set.Progress()
 	name := m.queueName(q.Kind, q.Target)
 	if q.State != agent.QueueRunning {
 		return card.StatusStyle("deferred").Render("⏸ " + m.t.QueueWord + " " + name)
@@ -231,7 +232,7 @@ func (m Model) queueBar() string {
 // --- Окно очереди ---
 
 // openQueue открывает окно очереди цели kind/target.
-func (m *Model) openQueue(kind, target string) tea.Cmd {
+func (m *Model) openQueue(kind tree.SetKind, target string) tea.Cmd {
 	if m.o.Agents == nil {
 		return m.showToast(warn(m.t.AgentUnavailable), toastFor)
 	}
@@ -442,13 +443,12 @@ func (m Model) queueLines() []string {
 	w := m.queueWidth()
 	iw := w - 2
 	tw := iw - len(indent) - padR
-	rows, ok := queue.Rows(m.forest, m.qw.kind, m.qw.target)
-	done, total := queue.Progress(m.forest, m.qw.kind, m.qw.target)
+	set, ok := m.forest.Set(m.qw.kind, m.qw.target)
+	rows := set.Rows
+	done, total := set.Progress()
 	head := m.queueName(m.qw.kind, m.qw.target)
-	if m.qw.kind == "epic" {
-		if is, ok := m.forest.Issue(m.qw.target); ok {
-			head += "  " + card.CleanLine(is.Title)
-		}
+	if ok && set.Kind == tree.EpicSet {
+		head += "  " + card.CleanLine(set.Title)
 	}
 	body := []string{indent + fit(boldSt.Render(head), tw), indent + fit(card.ProgressBar(done, total), tw), sep(m.t.QueueOrderSection)}
 	// Порядок выполнения: сколько влезает, остальное — «… ещё N».

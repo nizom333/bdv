@@ -141,7 +141,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	case "a":
 		if name, ok := tree.ParseLabelGroupKey(m.selected); ok && m.tab == tabSpecs {
 			// Группу некуда отправить одной командой: a — её очередь.
-			return m.openQueue("group", name)
+			return m.openQueue(tree.GroupSet, name)
 		}
 		return m.openAgent()
 	case "A":

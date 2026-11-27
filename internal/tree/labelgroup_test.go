@@ -34,9 +34,6 @@ func TestLabelGroups(t *testing.T) {
 	if got := ids(issueRows(f.LabelGroupTickets("rel"))); !reflect.DeepEqual(got, []string{"c", "b", "a"}) {
 		t.Fatalf("tickets = %v", got)
 	}
-	if done, total := f.LabelGroupProgress("rel"); done != 1 || total != 3 {
-		t.Fatalf("progress = %d/%d", done, total)
-	}
 }
 
 // Порядок выполнения группы — как у спеки; задача, ждущая блокера вне группы, не готова.

@@ -289,7 +289,8 @@ func (m Model) labelGroupLine(r tree.Row, name string, selected, focused bool, w
 	plain := lipgloss.NewStyle()
 	segs := []seg{{" ", plain}, {card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)}, {" ", plain},
 		{"#", accentSt}, {" " + card.CleanLine(name), plain.Bold(true)}}
-	return withRight(base, w, segs, card.ProgressBar(m.forest.LabelGroupProgress(name)))
+	set, _ := m.forest.Set(tree.GroupSet, name)
+	return withRight(base, w, segs, card.ProgressBar(set.Progress()))
 }
 
 // labelGroupCard — карточка группы: имя, прогресс, сводка, задачи деревом по порядку
@@ -301,20 +302,13 @@ func (m *Model) labelGroupCard(name string) (string, []string) {
 	for _, is := range tickets {
 		counts[is.Status]++
 	}
-	chips := faintSt.Render("["+m.t.GroupKind+"]") + "  " + card.ProgressBar(m.forest.LabelGroupProgress(name))
+	set, _ := m.forest.Set(tree.GroupSet, name)
+	chips := faintSt.Render("["+m.t.GroupKind+"]") + "  " + card.ProgressBar(set.Progress())
 	lines := []string{boldSt.Render(card.CleanLine(name)), chips, m.summary(counts, false)}
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, w, "…")
 	}
-	var tl []card.TicketLine
-	for _, r := range m.forest.LabelGroupTree(name) {
-		waits := make([]string, len(r.Waits))
-		for i, x := range r.Waits {
-			waits[i] = card.CleanLine(strings.TrimPrefix(x, m.prefix))
-		}
-		tl = append(tl, card.TicketLine{Issue: r.Issue, Prefix: r.Prefix, Waits: waits, Ready: r.Ready})
-	}
-	list, links := card.TicketList("Tickets", tl, m.t, w)
+	list, links := card.TicketList("Tickets", m.ticketLines(set.Rows), m.t, w)
 	lines = append(lines, "", list, "", faintSt.Render(ansi.Truncate(m.t.GroupCardHint, w, "…")))
 	return strings.Join(lines, "\n"), links
 }

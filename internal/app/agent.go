@@ -17,6 +17,7 @@ import (
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
+	"github.com/nizom333/bdv/internal/tree"
 )
 
 // --- Отправка задачи в сессию Claude Code (клавиши a и A) ---
@@ -600,7 +601,7 @@ func (m *Model) agentEnter() tea.Cmd {
 	case rowQueue:
 		issue := m.ag.issue
 		m.ag = agentState{}
-		return m.openQueue("epic", issue)
+		return m.openQueue(tree.EpicSet, issue)
 	case rowSess:
 		if r.s.Route.Kind == agent.Background {
 			// В фоновую сессию не вписать: команда — в буфер, сессия открывается.

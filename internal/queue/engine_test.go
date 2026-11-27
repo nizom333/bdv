@@ -321,7 +321,7 @@ func TestStopKeepsLaunching(t *testing.T) {
 	if e.Queue() != nil || !e.Launching() {
 		t.Fatalf("queue %+v launching %v", e.Queue(), e.Launching())
 	}
-	if err := e.CanStart(group("open", "open"), "group", "rel"); err != ErrLaunching {
+	if err := e.CanStart(group("open", "open"), tree.GroupSet, "rel"); err != ErrLaunching {
 		t.Fatalf("CanStart = %v", err)
 	}
 }
@@ -329,17 +329,17 @@ func TestStopKeepsLaunching(t *testing.T) {
 // Новая очередь: одна на проект; нужна хотя бы одна готовая задача.
 func TestCanStart(t *testing.T) {
 	e := New(self, alive)
-	if err := e.CanStart(group("open", "open"), "group", "rel"); err != nil {
+	if err := e.CanStart(group("open", "open"), tree.GroupSet, "rel"); err != nil {
 		t.Fatalf("ready group: %v", err)
 	}
-	if err := e.CanStart(group("in_progress", "open"), "group", "rel"); err != ErrNothing {
+	if err := e.CanStart(group("in_progress", "open"), tree.GroupSet, "rel"); err != ErrNothing {
 		t.Fatalf("nothing ready: %v", err)
 	}
-	if err := e.CanStart(group("open", "open"), "group", "nope"); err != ErrNothing {
+	if err := e.CanStart(group("open", "open"), tree.GroupSet, "nope"); err != ErrNothing {
 		t.Fatalf("no target: %v", err)
 	}
 	e.Sync(fileQueue(other))
-	if err := e.CanStart(group("open", "open"), "group", "rel"); err != ErrBusy {
+	if err := e.CanStart(group("open", "open"), tree.GroupSet, "rel"); err != ErrBusy {
 		t.Fatalf("another queue: %v", err)
 	}
 }
@@ -373,16 +373,6 @@ func TestWantSessions(t *testing.T) {
 func fresh() *Engine {
 	e := New(self, alive)
 	return &e
-}
-
-// Сделано и всего у цели; цели нет — 0 из 0.
-func TestProgress(t *testing.T) {
-	if d, n := Progress(group("closed", "open"), "group", "rel"); d != 1 || n != 2 {
-		t.Fatalf("progress %d/%d", d, n)
-	}
-	if d, n := Progress(group("closed", "open"), "group", "nope"); d != 0 || n != 0 {
-		t.Fatalf("no target %d/%d", d, n)
-	}
 }
 
 // force спрашивает сессии, даже если очередь уже на паузе (Space продолжил, а шаг сразу

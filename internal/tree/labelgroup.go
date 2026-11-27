@@ -90,21 +90,6 @@ func (f *Forest) LabelGroupTickets(name string) []*bd.Issue {
 	return out
 }
 
-// LabelGroupProgress — сколько задач группы закрыто и сколько всего.
-func (f *Forest) LabelGroupProgress(name string) (done, total int) {
-	return progressOf(f.LabelGroupTickets(name))
-}
-
-func progressOf(tickets []*bd.Issue) (done, total int) {
-	for _, t := range tickets {
-		total++
-		if t.Status == "closed" {
-			done++
-		}
-	}
-	return done, total
-}
-
 // groupStatus — статус группы для иконки строки: в работе, если что-то в работе;
 // закрыта, если закрыто всё; иначе открыта.
 func groupStatus(tickets []*bd.Issue) string {

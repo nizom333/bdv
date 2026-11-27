@@ -254,3 +254,17 @@ func TestQueueOwnerDiedWhileObserving(t *testing.T) {
 		t.Fatalf("top bar %q", h.topBar())
 	}
 }
+
+// Группы больше нет — пауза «цели нет», а верхняя строка по-прежнему пишет её как
+// группу: «# rel».
+func TestQueueTargetGoneKeepsGroupName(t *testing.T) {
+	clock := &queueClock{t: fixedNow}
+	f := &fakeAgents{launched: agent.Launched{ID: "q1", Name: "a"}}
+	h := queueHarness(t, f, clock)
+	h.keys("a", "enter")
+	h.fake.SetList(strings.ReplaceAll(fixtureQueue, `"group:rel"`, `"x"`))
+	wait(h, clock, func() bool { return f.queue != nil && f.queue.Reason == agent.PauseTargetGone })
+	if !strings.Contains(h.topBar(), "⏸ queue # rel") {
+		t.Fatalf("top bar %q", h.topBar())
+	}
+}

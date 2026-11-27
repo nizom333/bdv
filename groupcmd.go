@@ -132,14 +132,14 @@ func runGroup(args []string, src groupSource, stdout, stderr io.Writer, t *i18n.
 		if err != nil {
 			return fail(err)
 		}
-		kind, rows, ok := groupTree(f, g.pos[0])
+		set, ok := f.FindSet(g.pos[0])
 		if !ok {
 			return argFail(t.GroupNotFound(g.pos[0]))
 		}
 		if g.cmd == "next" {
-			return groupNext(rows, g.pos[0], g.json, stdout, stderr, t)
+			return groupNext(set.Rows, g.pos[0], g.json, stdout, stderr, t)
 		}
-		return groupShow(f, g.pos[0], kind, rows, g.json, stdout, t)
+		return groupShow(set, g.json, stdout, t)
 	case "add", "remove", "rm":
 		if len(g.pos) == 0 {
 			return usage()
@@ -237,18 +237,6 @@ func resolveIDs(f *tree.Forest, raw []string, t *i18n.Catalog) ([]string, error)
 	return out, nil
 }
 
-// groupTree — задачи по порядку выполнения: name — ID эпика (тикеты спеки) или имя
-// группы. ok=false — ни того, ни другого.
-func groupTree(f *tree.Forest, name string) (kind string, rows []tree.TicketRow, ok bool) {
-	if is, found := f.Issue(name); found && is.IssueType == "epic" {
-		return "epic", f.TicketTree(name), true
-	}
-	if slices.Contains(f.LabelGroups(), name) {
-		return "group", f.LabelGroupTree(name), true
-	}
-	return "", nil, false
-}
-
 // groupJSON — группа в выводе bdv group list --json.
 type groupJSON struct {
 	Name  string   `json:"name"`
@@ -266,7 +254,8 @@ func groupList(f *tree.Forest, asJSON bool, w io.Writer, t *i18n.Catalog) int {
 			for _, is := range f.LabelGroupTickets(n) {
 				g.IDs = append(g.IDs, is.ID)
 			}
-			g.Done, g.Total = f.LabelGroupProgress(n)
+			s, _ := f.Set(tree.GroupSet, n)
+			g.Done, g.Total = s.Progress()
 			out = append(out, g)
 		}
 		return writeJSON(w, out)
@@ -277,9 +266,10 @@ func groupList(f *tree.Forest, asJSON bool, w io.Writer, t *i18n.Catalog) int {
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	for _, n := range names {
-		done, total := f.LabelGroupProgress(n)
+		s, _ := f.Set(tree.GroupSet, n)
+		done, total := s.Progress()
 		next := ""
-		if is := tree.NextReady(f.LabelGroupTree(n)); is != nil {
+		if is := s.Next(); is != nil {
 			next = "▶ " + card.CleanLine(is.ID)
 		}
 		fmt.Fprintf(tw, "%s\t%d/%d\t%s\n", n, done, total, next)
@@ -309,13 +299,9 @@ func ticketOf(r tree.TicketRow) ticketJSON {
 		Priority: r.Issue.Priority, Ready: r.Ready, Waits: waits, Prefix: r.Prefix}
 }
 
-func groupShow(f *tree.Forest, name, kind string, rows []tree.TicketRow, asJSON bool, w io.Writer, t *i18n.Catalog) int {
-	done := 0
-	for _, r := range rows {
-		if r.Issue.Status == "closed" {
-			done++
-		}
-	}
+func groupShow(set tree.Set, asJSON bool, w io.Writer, t *i18n.Catalog) int {
+	name, rows := set.Name, set.Rows
+	done, total := set.Progress()
 	if asJSON {
 		out := struct {
 			Name    string       `json:"name"`
@@ -323,17 +309,17 @@ func groupShow(f *tree.Forest, name, kind string, rows []tree.TicketRow, asJSON 
 			Done    int          `json:"done"`
 			Total   int          `json:"total"`
 			Tickets []ticketJSON `json:"tickets"`
-		}{Name: name, Kind: kind, Done: done, Total: len(rows), Tickets: []ticketJSON{}}
+		}{Name: name, Kind: string(set.Kind), Done: done, Total: total, Tickets: []ticketJSON{}}
 		for _, r := range rows {
 			out.Tickets = append(out.Tickets, ticketOf(r))
 		}
 		return writeJSON(w, out)
 	}
 	title := card.CleanLine(name)
-	if is, ok := f.Issue(name); ok && kind == "epic" {
-		title += "  " + card.CleanLine(is.Title)
+	if set.Kind == tree.EpicSet {
+		title += "  " + card.CleanLine(set.Title)
 	}
-	fmt.Fprintf(w, "%s  %d/%d\n", title, done, len(rows))
+	fmt.Fprintf(w, "%s  %d/%d\n", title, done, total)
 	for _, r := range rows {
 		line := fmt.Sprintf("%s%s P%d %s  %s", r.Prefix, card.StatusIcon(r.Issue.Status), r.Issue.Priority,
 			card.CleanLine(r.Issue.ID), card.CleanLine(r.Issue.Title))

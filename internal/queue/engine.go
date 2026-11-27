@@ -9,7 +9,6 @@ package queue
 
 import (
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/nizom333/bdv/internal/agent"
@@ -128,14 +127,14 @@ func (e *Engine) Sync(fq *agent.Queue) (save bool) {
 func (e Engine) Launching() bool { return e.r.launching }
 
 // CanStart — можно ли начать новую очередь цели kind/target по лесу f.
-func (e Engine) CanStart(f *tree.Forest, kind, target string) error {
+func (e Engine) CanStart(f *tree.Forest, kind tree.SetKind, target string) error {
 	switch {
 	case e.r.launching:
 		return ErrLaunching
 	case e.q != nil:
 		return ErrBusy
 	}
-	if rows, ok := Rows(f, kind, target); !ok || tree.NextReady(rows) == nil {
+	if set, ok := f.Set(kind, target); !ok || set.Next() == nil {
 		return ErrNothing
 	}
 	return nil
@@ -201,7 +200,7 @@ func (e *Engine) Step(v View) Decision {
 	if q == nil || q.State != agent.QueueRunning || !e.Driver() || e.r.launching || v.Forest == nil {
 		return Decision{}
 	}
-	rows, ok := Rows(v.Forest, q.Kind, q.Target)
+	set, ok := v.Forest.Set(q.Kind, q.Target)
 	if !ok {
 		return e.pause(agent.PauseTargetGone, "")
 	}
@@ -243,9 +242,9 @@ func (e *Engine) Step(v View) Decision {
 		clearCurrent(q)
 		e.r.closedAt, e.r.endedAt = time.Time{}, time.Time{}
 	}
-	next := tree.NextReady(rows)
+	next := set.Next()
 	if next == nil {
-		for _, r := range rows {
+		for _, r := range set.Rows {
 			if r.Issue.Status != "closed" {
 				return e.pause(agent.PauseNoReady, "")
 			}
@@ -344,34 +343,4 @@ func account(accs []agent.Account, dir string) (acc agent.Account, ok bool) {
 		}
 	}
 	return acc, ok
-}
-
-// Rows — задачи цели очереди по порядку выполнения: тикеты эпика (kind "epic") или
-// своя группа ("group"); ok=false — цели нет.
-func Rows(f *tree.Forest, kind, target string) ([]tree.TicketRow, bool) {
-	if f == nil {
-		return nil, false
-	}
-	if kind == "epic" {
-		if _, ok := f.Issue(target); !ok {
-			return nil, false
-		}
-		return f.TicketTree(target), true
-	}
-	if !slices.Contains(f.LabelGroups(), target) {
-		return nil, false
-	}
-	return f.LabelGroupTree(target), true
-}
-
-// Progress — сделано и всего у цели очереди; цели нет — 0 и 0.
-func Progress(f *tree.Forest, kind, target string) (done, total int) {
-	rows, _ := Rows(f, kind, target)
-	for _, r := range rows {
-		total++
-		if r.Issue.Status == "closed" {
-			done++
-		}
-	}
-	return done, total
 }
