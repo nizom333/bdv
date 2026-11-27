@@ -115,6 +115,7 @@ type Catalog struct {
 	KeyPinnedFmt      string            // клавиша %s — только для действия %s
 	KeyDefaultFmt     string            // пометка изменённой: умолчание %s
 	KeysSaveFailedFmt string            // config.json не записан
+	ConfigBusy        string            // config.json занят другим bdv (files.ErrLocked)
 	KeysBrokenFmt     string            // раздел keys не прочитался
 	KeysNoSaveBroken  string            // клавиши не сохраняются: раздел keys битый
 	KeysNoSaveNoHome  string            // клавиши не сохраняются: некуда (нет домашней папки)

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -117,7 +118,7 @@ func parseArgs(args []string, t *i18n.Catalog) (config, error) {
 func runSubcommand(c config, getenv func(string) string, lookPath func(string) (string, error),
 	stdout, stderr io.Writer, t *i18n.Catalog) int {
 	if c.Cmd == "skill" {
-		home := homeDir(getenv)
+		home := homeDir(getenv, runtime.GOOS)
 		var dirs []string
 		if home != "" {
 			dirs = skillDirs(getenv, home)
@@ -371,19 +372,20 @@ func appOptions(c config, src app.Source, style string) app.Options {
 	}
 }
 
-// homeDir — домашняя папка: HOME, на Windows USERPROFILE (как os.UserHomeDir, но
-// через getenv — тестам свои переменные); "" — не известна.
-func homeDir(getenv func(string) string) string {
-	if h := getenv("HOME"); h != "" {
-		return h
+// homeDir — домашняя папка, как у os.UserHomeDir для goos: на Windows USERPROFILE (HOME
+// там бывает от MSYS и Git Bash), иначе HOME; через getenv — тестам свои переменные.
+// "" — не известна.
+func homeDir(getenv func(string) string, goos string) string {
+	if goos == "windows" {
+		return getenv("USERPROFILE")
 	}
-	return getenv("USERPROFILE")
+	return getenv("HOME")
 }
 
 // userKeys — свои клавиши из раздела keys ~/.config/bdv/config.json; ошибка чтения —
 // умолчания (о битом файле скажет окно агента).
 func userKeys(getenv func(string) string) map[string]string {
-	home := homeDir(getenv)
+	home := homeDir(getenv, runtime.GOOS)
 	if home == "" && getenv("XDG_CONFIG_HOME") == "" {
 		return nil
 	}
@@ -426,7 +428,7 @@ func startTUI(c config) error {
 	style := markdownStyle(tty, tty && lipgloss.HasDarkBackground())
 	src := bd.NewClient("bd", c.DB)
 	o := appOptions(c, src, style)
-	if home := homeDir(os.Getenv); home != "" {
+	if home := homeDir(os.Getenv, runtime.GOOS); home != "" {
 		if agent.Available() {
 			o.Agents = agent.NewHub(os.Getenv, home)
 			o.Home = home

@@ -90,7 +90,7 @@ func (m *Model) applyKeys(km keymap.Map) {
 		return
 	}
 	if err := m.o.SaveKeys(km.Overrides()); err != nil {
-		m.set.keys.note = m.t.KeysSaveFailed(card.CleanLine(firstLine(err)))
+		m.set.keys.note = m.t.KeysSaveFailed(m.configErr(err))
 	}
 }
 

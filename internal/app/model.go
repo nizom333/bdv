@@ -286,8 +286,10 @@ type Model struct {
 	// statusWin — окно статусов f (statuswin.go).
 	statusWin statusWin
 
-	// customStatuses — свои статусы проекта из status.custom для окна f (statuswin.go).
+	// customStatuses — свои статусы проекта из status.custom для окна f (statuswin.go);
+	// customSeq — номер последнего их запроса.
 	customStatuses []string
+	customSeq      int
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State
 

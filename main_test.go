@@ -632,3 +632,16 @@ func TestHelpKeysRendered(t *testing.T) {
 		t.Fatalf("свои клавиши: %q", s)
 	}
 }
+
+// Домашняя папка — как у os.UserHomeDir: на Windows USERPROFILE (HOME там бывает
+// от MSYS/Git Bash и указывает не туда), иначе HOME.
+func TestHomeDir(t *testing.T) {
+	env := map[string]string{"HOME": "/msys/home", "USERPROFILE": `C:\Users\u`}
+	getenv := func(k string) string { return env[k] }
+	if got := homeDir(getenv, "windows"); got != `C:\Users\u` {
+		t.Fatalf("windows: %q", got)
+	}
+	if got := homeDir(getenv, "linux"); got != "/msys/home" {
+		t.Fatalf("linux: %q", got)
+	}
+}

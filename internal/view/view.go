@@ -57,18 +57,14 @@ func Load(path string) (State, error) {
 }
 
 // Save записывает вид через свой временный файл (files.WriteAtomic): два bdv одного
-// проекта не пишут в один временный файл, а файл не бывает записан наполовину. Шаблон
-// имени временного файла знает Prune.
+// проекта не пишут в один временный файл, а файл не бывает записан наполовину.
 func Save(path string, s State) error {
 	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}
-	return files.WriteAtomic(path, append(b, '\n'), tmpPattern)
+	return files.WriteAtomic(path, append(b, '\n'))
 }
-
-// tmpPattern — имена временных файлов Save.
-const tmpPattern = ".view-*.json"
 
 // staleAfter — сколько ждёт вид проекта, чья папка пропала так, что это может быть
 // отключённый диск, и вид, который не читается: дольше их уже не ждут. Отсчёт — от
@@ -76,7 +72,7 @@ const tmpPattern = ".view-*.json"
 const staleAfter = 90 * 24 * time.Hour
 
 // Prune удаляет в dir битые файлы вида и файлы проектов, которых больше нет. Остальные
-// файлы папки не трогает, кроме забытых временных файлов Save. Ошибки не важны:
+// файлы папки не трогает, кроме забытых временных файлов записи (files.RemoveStaleTemps). Ошибки не важны:
 // в худшем случае файл удалится в другой раз.
 func Prune(dir string) { pruneWith(dir, defaultMounts) }
 
@@ -98,14 +94,9 @@ func pruneWith(dir string, m mounts) {
 			os.Remove(p)
 		}
 	}
-	// Временные файлы Save, оставшиеся после падения bdv посреди записи: свежий может
-	// писать другой bdv прямо сейчас.
-	tmps, _ := filepath.Glob(filepath.Join(dir, tmpPattern))
-	for _, p := range tmps {
-		if st, err := os.Stat(p); err == nil && time.Since(st.ModTime()) > time.Hour {
-			os.Remove(p)
-		}
-	}
+	// Временные файлы записей bdv (вида, отправок, очереди), оставшиеся после падения
+	// посреди записи.
+	files.RemoveStaleTemps(dir)
 }
 
 // stale — файл p не менялся и не открывался (Touch) дольше staleAfter.

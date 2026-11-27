@@ -191,3 +191,18 @@ func TestStatusWinClosesWithReboundKey(t *testing.T) {
 	h.keys("F")
 	h.wantNoView("Statuses")
 }
+
+// Элемент status.custom с категорией (qa:wip) — в окне статус qa, без категории и
+// один раз, даже если qa есть и у задач.
+func TestStatusWinStatusCustomCategory(t *testing.T) {
+	h := prepareHarness(t, `[{"id":"r","title":"На проверке","status":"qa","priority":2,"issue_type":"task",
+ "created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"}]`)
+	h.fake.SetConfigGet("status.custom", `{"key":"status.custom","location":"database","value":"qa:wip"}`)
+	h.start()
+	h.keys("f")
+	h.wantView("[x] ? qa")
+	h.wantNoView("qa:wip")
+	if n := strings.Count(h.view(), "? qa"); n != 1 {
+		t.Fatalf("qa в окне %d раз", n)
+	}
+}

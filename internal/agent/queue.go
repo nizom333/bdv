@@ -94,7 +94,7 @@ func SaveQueue(path string, q *Queue) error {
 	if err != nil {
 		return err
 	}
-	return files.WriteAtomic(path, append(b, '\n'), ".queue-*.json")
+	return files.WriteAtomic(path, append(b, '\n'))
 }
 
 // RemoveQueue удаляет файл очереди; нет файла — не ошибка.

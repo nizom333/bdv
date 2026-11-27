@@ -17,6 +17,7 @@ import (
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
+	"github.com/nizom333/bdv/internal/files"
 	"github.com/nizom333/bdv/internal/tree"
 )
 
@@ -814,6 +815,15 @@ func (m *Model) openLaunched() (tea.Cmd, bool) {
 	l := *m.last
 	m.toast = ""
 	return m.agentOpen(l.s, false), true
+}
+
+// configErr — причина ошибки записи config.json для экрана: занят другим bdv — своими
+// словами каталога, иначе первая строка ошибки.
+func (m Model) configErr(err error) string {
+	if errors.Is(err, files.ErrLocked) {
+		return m.t.ConfigBusy
+	}
+	return oneLine(err)
 }
 
 // oneLine — первая непустая строка ошибки без управляющих символов: firstLine режет

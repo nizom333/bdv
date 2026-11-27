@@ -50,6 +50,7 @@ var ru = &Catalog{
 	KeyPinnedFmt:      "%s — только для «%s»: во вкладке «Сессии» %s копирует команду сессии",
 	KeyDefaultFmt:     "по умолчанию %s",
 	KeysSaveFailedFmt: "⚠ клавиши не сохранены: %s",
+	ConfigBusy:        "config.json занят другим bdv, попробуйте ещё раз",
 	KeysBrokenFmt:     "⚠ клавиши из config.json не прочитаны, действуют умолчания: %s",
 	KeysNoSaveBroken:  "⚠ клавиши не сохраняются: сначала исправьте раздел keys в ~/.config/bdv/config.json",
 	KeysNoSaveNoHome:  "⚠ клавиши действуют только в этом запуске: нет домашней папки, чтобы их сохранить",

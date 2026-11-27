@@ -71,7 +71,7 @@ func writeDispatches(path string, ds []Dispatch) error {
 	if err != nil {
 		return err
 	}
-	return files.WriteAtomic(path, append(b, '\n'), ".dispatch-*.json")
+	return files.WriteAtomic(path, append(b, '\n'))
 }
 
 // FindDispatch — запись задачи issue (записи одного проекта).

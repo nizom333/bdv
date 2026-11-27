@@ -78,18 +78,30 @@ func TestPrune(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	oldTmp, newTmp := filepath.Join(dir, ".view-1.json"), filepath.Join(dir, ".view-2.json")
+	// Временные файлы записи (files.WriteAtomic): свежий может писать другой bdv.
+	oldTmp, newTmp := filepath.Join(dir, ".a-1.view.json-1.tmp"), filepath.Join(dir, ".a-1.json-2.tmp")
 	for _, p := range []string{oldTmp, newTmp} {
 		if err := os.WriteFile(p, []byte("{"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	hourAgo := time.Now().Add(-2 * time.Hour)
-	if err := os.Chtimes(oldTmp, hourAgo, hourAgo); err != nil {
+	// Проект в папке «.view»: его файл вида — не временный, хоть имя и с точки.
+	dot := filepath.Join(live, ".view")
+	if err := os.Mkdir(dot, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	dotView := File(dir, dot)
+	if err := Save(dotView, State{Project: dot}); err != nil {
+		t.Fatal(err)
+	}
+	hourAgo := time.Now().Add(-2 * time.Hour)
+	for _, p := range []string{oldTmp, dotView} {
+		if err := os.Chtimes(p, hourAgo, hourAgo); err != nil {
+			t.Fatal(err)
+		}
+	}
 	Prune(dir)
-	for p, want := range map[string]bool{keep: true, gone: false, broken: false, other: true, oldTmp: false, newTmp: true} {
+	for p, want := range map[string]bool{keep: true, gone: false, broken: false, other: true, oldTmp: false, newTmp: true, dotView: true} {
 		if _, err := os.Stat(p); (err == nil) != want {
 			t.Errorf("%s: есть=%v, нужно %v", filepath.Base(p), err == nil, want)
 		}

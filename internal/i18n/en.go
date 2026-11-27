@@ -50,6 +50,7 @@ var en = &Catalog{
 	KeyPinnedFmt:      "%s is only for %s: in the Sessions tab %s copies the session command",
 	KeyDefaultFmt:     "default %s",
 	KeysSaveFailedFmt: "⚠ keys not saved: %s",
+	ConfigBusy:        "config.json is busy in another bdv, try again",
 	KeysBrokenFmt:     "⚠ keys not read from config.json, defaults in use: %s",
 	KeysNoSaveBroken:  "⚠ keys are not saved: fix the keys section of ~/.config/bdv/config.json first",
 	KeysNoSaveNoHome:  "⚠ keys work in this run only: there is no home folder to save them in",

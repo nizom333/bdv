@@ -32,28 +32,37 @@ type statusWin struct {
 	items  []string
 }
 
-// customStatusesMsg — ответ bd config get status.custom: свои статусы проекта.
+// customStatusesMsg — ответ bd config get status.custom: свои статусы проекта; seq —
+// номер запроса (Model.customSeq).
 type customStatusesMsg struct {
+	seq   int
 	items []string
 	err   error
 }
 
 // loadCustomStatuses читает status.custom в фоне: свои статусы видны в окне f, даже
 // если задач с ними нет. config get, а не config list: он видит и базу, и config.yaml.
+// Элемент списка бывает с категорией (qa:wip): статус — имя до двоеточия.
 func (m *Model) loadCustomStatuses() tea.Cmd {
-	src, d, parent := m.o.Source, m.o.DetailTimeout, m.ctx
+	m.customSeq++
+	seq, src, d, parent := m.customSeq, m.o.Source, m.o.DetailTimeout, m.ctx
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, d)
 		defer cancel()
 		v, _, err := src.ConfigGet(ctx, "status.custom")
-		return customStatusesMsg{items: settings.ParseList(v), err: err}
+		var items []string
+		for _, it := range settings.ParseList(v) {
+			items = append(items, settings.ItemName(it))
+		}
+		return customStatusesMsg{seq: seq, items: items, err: err}
 	}
 }
 
 // onCustomStatuses запоминает свои статусы; ошибка чтения оставляет прежние: окно
-// всё равно покажет статусы задач.
+// всё равно покажет статусы задач. Ответ старого запроса (r, а за ним сохранение
+// в настройках) не затирает ответ нового.
 func (m *Model) onCustomStatuses(msg customStatusesMsg) tea.Cmd {
-	if msg.err == nil {
+	if msg.err == nil && msg.seq == m.customSeq {
 		m.customStatuses = msg.items
 	}
 	return nil

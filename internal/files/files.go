@@ -59,15 +59,16 @@ func ProjectFile(dir, project, ext string) string {
 	return filepath.Join(dir, name+"-"+hex.EncodeToString(sum[:4])+ext)
 }
 
-// WriteAtomic записывает data в path через свой временный файл в той же папке (имя по
-// шаблону os.CreateTemp tmpPattern) и rename; папки создаются. При ошибке временный
-// файл удаляется.
-func WriteAtomic(path string, data []byte, tmpPattern string) error {
+// WriteAtomic записывает data в path через свой временный файл в той же папке
+// (.<имя>-<случайное>.tmp) и rename; папки создаются. При ошибке временный файл
+// удаляется; забытые упавшим bdv убирает RemoveStaleTemps. Файл — только владельцу
+// (0600, как у os.CreateTemp): в записях отправок id сессий и пути проектов.
+func WriteAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, tmpPattern)
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*"+tmpExt)
 	if err != nil {
 		return err
 	}
@@ -76,16 +77,30 @@ func WriteAtomic(path string, data []byte, tmpPattern string) error {
 		err = cerr
 	}
 	if err == nil {
-		// CreateTemp создаёт файл 0600, а прежние файлы bdv были 0644.
-		err = os.Chmod(f.Name(), 0o644)
-	}
-	if err == nil {
 		err = os.Rename(f.Name(), path)
 	}
 	if err != nil {
 		os.Remove(f.Name())
 	}
 	return err
+}
+
+// tmpExt — окончание временных файлов WriteAtomic: у настоящих файлов bdv его нет,
+// поэтому RemoveStaleTemps не спутает с временным файл проекта с точкой в имени.
+const tmpExt = ".tmp"
+
+// staleTemp — временный файл старше этого забыт упавшим bdv: запись длится миллисекунды.
+const staleTemp = time.Hour
+
+// RemoveStaleTemps удаляет в dir временные файлы WriteAtomic старше staleTemp; свежие
+// может писать другой bdv прямо сейчас. Ошибки не важны: удалится в другой раз.
+func RemoveStaleTemps(dir string) {
+	paths, _ := filepath.Glob(filepath.Join(dir, ".*-*"+tmpExt))
+	for _, p := range paths {
+		if st, err := os.Lstat(p); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > staleTemp {
+			os.Remove(p)
+		}
+	}
 }
 
 // LoadSection читает раздел name файла настроек path (config.json: "agent", "keys") в v;
@@ -125,7 +140,7 @@ func SaveSection(path, name string, v any) error {
 	if err != nil {
 		return err
 	}
-	return WriteAtomic(path, append(b, '\n'), ".config-*.json")
+	return WriteAtomic(path, append(b, '\n'))
 }
 
 // readTop читает файл как объект разделов; нет файла — пустой объект.
@@ -147,10 +162,11 @@ func readTop(path string) (map[string]json.RawMessage, error) {
 // ErrLocked — файл настроек занят другим bdv дольше lockWait.
 var ErrLocked = errors.New("files: config is locked by another bdv")
 
-// lockWait — сколько ждать чужую блокировку; lockStale — блокировка старше этого
-// осталась от упавшего bdv (запись раздела длится миллисекунды) и снимается.
+// lockWait — сколько ждать чужую блокировку: запись идёт из обработки клавиши, и
+// дольше экран ждать не должен. lockStale — блокировка старше этого осталась от
+// упавшего bdv (запись раздела длится миллисекунды) и снимается.
 var (
-	lockWait  = 2 * time.Second
+	lockWait  = time.Second
 	lockStale = 10 * time.Second
 )
 
@@ -175,8 +191,10 @@ func lock(path string) (unlock func(), err error) {
 			// Два bdv, снимающих одну зависшую блокировку, могут разминуться (второй
 			// удалит уже новую блокировку первого): для этого нужны и упавший bdv,
 			// и два сохранения в одни миллисекунды — терпимо для файла настроек.
-			os.Remove(lp)
-			continue
+			// Не удалилась (нет прав, держит другая программа) — ждём, как занятую.
+			if os.Remove(lp) == nil {
+				continue
+			}
 		}
 		if time.Now().After(deadline) {
 			return nil, ErrLocked

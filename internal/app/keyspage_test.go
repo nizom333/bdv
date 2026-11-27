@@ -2,12 +2,14 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nizom333/bdv/internal/bd"
+	"github.com/nizom333/bdv/internal/files"
 	"github.com/nizom333/bdv/internal/keymap"
 )
 
@@ -155,4 +157,18 @@ func TestKeysPageRejectNamesLatinKey(t *testing.T) {
 	h.keys("enter", "о") // русская «о» на месте j
 	h.wantView("j can't be changed")
 	h.wantNoView("о can't be changed")
+}
+
+// config.json занят другим bdv — отказ своими словами, а не текстом ошибки пакета.
+func TestKeysPageConfigLocked(t *testing.T) {
+	h := settingsHarness(t, fixtureMain, func(o *Options) {
+		o.InitialID = "ep.1"
+		o.SaveKeys = func(map[string]string) error { return fmt.Errorf("save: %w", files.ErrLocked) }
+	})
+	h.openSettings()
+	h.keys("tab")
+	h.toKeyRow(keymap.CopyCommand)
+	h.keys("enter", "K")
+	h.wantView("config.json is busy in another bdv")
+	h.wantNoView("files:")
 }

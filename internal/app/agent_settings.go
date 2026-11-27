@@ -251,7 +251,7 @@ func (m *Model) applyEdit(v string) bool {
 
 // configFailed — предупреждение о файле настроек bdv.
 func (m Model) configFailed(err error) string {
-	return warn(m.t.AgentConfigFailed(oneLine(err)))
+	return warn(m.t.AgentConfigFailed(m.configErr(err)))
 }
 
 // warn — предупреждение красным с ⚠.
