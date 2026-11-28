@@ -112,6 +112,7 @@ type Catalog struct {
 	LangAutoFmt                     string // «по системе (%s)»
 	CardRightLabel, CardBottomLabel string
 	PickHint                        string // клавиши списка вариантов
+	LangLocked                      string // BDV_LANG задан: он главнее настройки
 	PrefsSaveFailedFmt              string
 	KeysHint                        string            // клавиши страницы
 	KeysHintNoDB                    string            // клавиши страницы без базы: без Tab
@@ -280,13 +281,10 @@ type Catalog struct {
 	// Карточка.
 	LinksFailedFmt    string
 	CommentsFailedFmt string
-	CardCreated       string
 	// Подписи полей шапки карточки.
 	FieldStatus, FieldPriority, FieldType, FieldAssignee, FieldLabels string
 	FieldProgress, FieldCreated, FieldUpdated, FieldClosed            string
-	CardUpdated                                                       string
-	CardClosed                                                        string
-	// Строка заблокированной задачи под чипами: число и форма «открытый блокер»; знак ⊘ — снаружи.
+	// Строка заблокированной задачи под полями карточки: число и форма «открытый блокер»; знак ⊘ — снаружи.
 	WaitingOnFmt   string
 	TicketWaitsFmt string // тикет спеки ждёт открытых блокеров: их id
 	TicketReady    string // тикет спеки можно брать
@@ -340,11 +338,12 @@ type Catalog struct {
 	SettingsEnvNote string
 
 	// Справка.
-	HelpTitle  string
-	HelpScroll string
-	HelpLeft   []HelpSection
-	HelpRight  []HelpSection
-	HelpNote   string // строка во всю ширину под колонками: как выделять текст мышью
+	HelpTitle     string
+	HelpScroll    string
+	HelpLeft      []HelpSection
+	HelpRight     []HelpSection
+	LegendWaiting string // слово к значку ⊘ в легенде справки
+	HelpNote      string // строка во всю ширину под колонками: как выделять текст мышью
 
 	// Командная строка: --help, аргументы, preflight.
 	Usage string

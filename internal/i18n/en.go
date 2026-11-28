@@ -51,6 +51,7 @@ var en = &Catalog{
 	CardBottomLabel:    "below the list",
 	PickHint:           "j k choose · Enter set · Esc cancel",
 	PrefsSaveFailedFmt: "⚠ settings not saved: %s",
+	LangLocked:         "BDV_LANG is set — it wins",
 	KeysHint:           "j k move · Enter change · u default · Tab bd settings · Esc back",
 	KeysHintNoDB:       "j k move · Enter change · u default · Esc back",
 	KeysCapture:        "press the new key · Esc cancel",
@@ -216,7 +217,6 @@ var en = &Catalog{
 
 	LinksFailedFmt:    "failed to load links: %s",
 	CommentsFailedFmt: "failed to load comments: %s",
-	CardCreated:       "created",
 	FieldStatus:       "Status",
 	FieldPriority:     "Priority",
 	FieldType:         "Type",
@@ -226,8 +226,6 @@ var en = &Catalog{
 	FieldCreated:      "Created",
 	FieldUpdated:      "Updated",
 	FieldClosed:       "Closed",
-	CardUpdated:       "updated",
-	CardClosed:        "closed",
 	WaitingOnFmt:      "waiting on %d %s",
 	TicketWaitsFmt:    "waits %s",
 	TicketReady:       "ready",
@@ -408,7 +406,8 @@ var en = &Catalog{
 			{"Esc", "back to tree"},
 		}},
 	},
-	HelpNote: "Select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)",
+	LegendWaiting: "waiting",
+	HelpNote:      "Select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)",
 
 	Usage: `usage: bdv [--db <path>] [id]        TUI (id — open that task right away)
        bdv [--db <path>] list …        all tasks with filters        (bdv list --help)

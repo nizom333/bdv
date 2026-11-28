@@ -35,7 +35,9 @@ var (
 	selOn, selOff lipgloss.Style
 )
 
-func init() { setTheme(theme.Lookup("")) }
+// Стили экрана пусты до setTheme: его вызывает каждая новая модель (New) с темой из
+// настроек. Тема — общая для программы палитра (как и у card): две модели в одной
+// программе не живут, поэтому тесты не идут параллельно.
 
 // setTheme ставит цвета темы th: стили экрана и палитру карточек (card.SetTheme).
 func setTheme(th theme.Theme) {
@@ -144,7 +146,9 @@ func (m Model) mainView() string {
 		lines = append(lines, m.treePane(tw, h, on)...)
 	case m.bottom():
 		lines = append(lines, m.treePane(m.width, m.treeRows(), on && m.focus == focusTree)...)
-		lines = append(lines, m.cardPane(m.width, m.cardRows(), on && m.focus == focusDetail)...)
+		if cr := m.cardRows(); cr > 0 {
+			lines = append(lines, m.cardPane(m.width, cr, on && m.focus == focusDetail)...)
+		}
 	default:
 		left := m.treePane(tw, h, on && m.focus == focusTree)
 		right := m.cardPane(cw, h, on && m.focus == focusDetail)
@@ -370,12 +374,15 @@ func (m Model) topBar() string {
 	tw, rw := ansi.StringWidth(tabs), ansi.StringWidth(right)
 	s := tabs
 	if p := card.CleanLine(m.o.Project); p != "" {
-		// Длинное имя проекта сокращается: вкладки важнее.
+		// Вкладки и очередь важнее имени проекта: оно сокращается, а совсем без места —
+		// уходит.
 		room := m.width - 1 - tw - len(barSep)
 		if rw > 0 {
 			room -= rw + len(barSep)
 		}
-		s = accentSt.Bold(true).Render(ansi.Truncate(p, max(8, room), "…")) + barSep + tabs
+		if room >= minProjectRoom {
+			s = accentSt.Bold(true).Render(ansi.Truncate(p, room, "…")) + barSep + tabs
+		}
 	}
 	if right != "" {
 		if gap := m.width - 1 - ansi.StringWidth(s) - rw; gap >= len(barSep) {
@@ -386,6 +393,9 @@ func (m Model) topBar() string {
 	}
 	return fit(" "+s, m.width)
 }
+
+// minProjectRoom — меньше места под имя проекта — его в верхней строке нет.
+const minProjectRoom = 4
 
 // barSep — между пунктами верхней строки и вкладками.
 const barSep = "   "
@@ -551,6 +561,20 @@ func maxWidth(lines []string) int {
 	return w
 }
 
+// statusLegend — значки статусов со словами, одной строкой шириной до w (0 — любой).
+func statusLegend(t *i18n.Catalog, w int) string {
+	var parts []string
+	for _, st := range statusOrder {
+		parts = append(parts, card.StatusStyle(st).Render(card.StatusIcon(st))+" "+card.CleanLine(t.StatusLabel(st)))
+	}
+	parts = append(parts, card.StatusStyle("blocked").Render(blockedMark)+" "+t.LegendWaiting)
+	s := strings.Join(parts, "  ")
+	if w > 0 {
+		s = ansi.Truncate(s, w, "…")
+	}
+	return s
+}
+
 // helpBody — тело справки каталога t под ширину w и высоту h (0 — неизвестны): две
 // колонки, если влезают по ширине, иначе одна плотная; под ними HelpNote. Варианты от
 // просторного к плотному: пустые строки между секциями, сверху и перед заметкой; затем
@@ -562,6 +586,8 @@ func helpBody(t *i18n.Catalog, w, h int, mark string) []string {
 	if w > 0 && ansi.StringWidth(t.HelpNote) > w {
 		note = strings.Split(faintSt.Render(ansi.Wrap(t.HelpNote, w, "")), "\n")
 	}
+	// Над заметкой — легенда значков статусов: в заголовке списка они часто без слов.
+	note = append([]string{statusLegend(t, w)}, note...)
 	left, right := helpColumn(t.HelpLeft, true, mark), helpColumn(t.HelpRight, true, mark)
 	if w > 0 && w < maxWidth(left)+helpGap+maxWidth(right) {
 		lines := append(helpColumn(t.HelpLeft, true, mark), append([]string{""}, helpColumn(t.HelpRight, true, mark)...)...)

@@ -461,6 +461,7 @@ func startTUI(c config) error {
 		}
 	}
 	o.AutoLang = i18n.Detect(os.Getenv) // «по системе» на странице bdv
+	o.LangLocked = os.Getenv("BDV_LANG") != ""
 	m := app.New(o)
 	// 30 кадров в секунду, а не 60 по умолчанию: в простое вдвое меньше пробуждений
 	// (около 0.4% ядра вместо 1%), а задержка ввода не больше 33 мс — незаметна.

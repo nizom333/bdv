@@ -270,3 +270,25 @@ func TestHelpScrollsWhenShort(t *testing.T) {
 	h.wantNoView("move")
 	h.wantView("Tasks (6)")
 }
+
+// Прокрутка колесом держится до первой клавиши: обновление списка и новый размер окна
+// не возвращают его к выбору.
+func TestWheelOffsetSurvivesRefresh(t *testing.T) {
+	h := newFlatHarness(t, fixtureMany(40))
+	h.send(tea.WindowSizeMsg{Width: 120, Height: 20})
+	h.send(wheel(5, tea.MouseButtonWheelDown))
+	h.send(wheel(5, tea.MouseButtonWheelDown))
+	h.fake.SetList(fixtureMany(41)) // список изменился
+	h.tick()
+	if h.m.offset != 6 {
+		t.Fatalf("после обновления offset %d, want 6", h.m.offset)
+	}
+	h.send(tea.WindowSizeMsg{Width: 121, Height: 20})
+	if h.m.offset != 6 {
+		t.Fatalf("после resize offset %d, want 6", h.m.offset)
+	}
+	h.keys("j")
+	if h.m.offset == 6 {
+		t.Fatal("клавиша не вернула список к выбору")
+	}
+}

@@ -802,3 +802,23 @@ func TestBadgeContrast(t *testing.T) {
 		}
 	}
 }
+
+// « | » — список только в строке обычного текста: inline-код, пункт списка, заголовок,
+// цитата и код с отступом остаются как были.
+func TestPipesToListOnlyPlainText(t *testing.T) {
+	for _, in := range []string{
+		"запусти `bd list | head` и смотри",
+		"- a | b",
+		"1. a | b",
+		"## A | B",
+		"> a | b",
+		"    code | x",
+	} {
+		if got := pipesToList(in); got != in {
+			t.Errorf("%q → %q", in, got)
+		}
+	}
+	if got := pipesToList("а. | б."); got != "\n- а.\n- б.\n" {
+		t.Errorf("обычная строка → %q", got)
+	}
+}

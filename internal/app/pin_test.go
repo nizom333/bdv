@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/nizom333/bdv/internal/view"
@@ -49,5 +50,21 @@ func TestInitialIDKeepsFilters(t *testing.T) {
 	h.wantSelected("ep.2")
 	if h.m.opts.ShowClosed {
 		t.Fatal("bdv <id> включил закрытые")
+	}
+}
+
+// Закреплённая ссылкой задача видна, пока на ней выбор: ушёл выбор — она снова под
+// фильтрами. В числа заголовка закрепление не входит.
+func TestPinReleasedOnMove(t *testing.T) {
+	h := newFlatHarness(t, fixtureMain)
+	// Children карточки ep: [1] ep.1, [2] ep.2 (закрыта).
+	h.keys("2")
+	h.wantSelected("ep.2")
+	if tt := h.counts(); strings.Contains(tt, "✓") {
+		t.Fatalf("закреплённая закрытая в числах: %q", tt)
+	}
+	h.keys("k")
+	if slices.Contains(h.m.VisibleIDs(), "ep.2") {
+		t.Fatalf("закрытая осталась после ухода выбора: %v", h.m.VisibleIDs())
 	}
 }

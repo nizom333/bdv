@@ -74,3 +74,22 @@ func TestBdvPageLanguage(t *testing.T) {
 		t.Fatalf("Esc записал: %+v", saved)
 	}
 }
+
+// BDV_LANG главнее настройки и на лету: выбор сохраняется, но интерфейс остаётся на
+// языке BDV_LANG, и строка «Язык» говорит почему. Смена цветов язык не трогает.
+func TestBdvPageLanguageLocked(t *testing.T) {
+	var saved []prefs.Prefs
+	h := settingsHarness(t, fixtureMain, func(o *Options) {
+		o.LangLocked = true
+		o.Prefs = prefs.Prefs{Lang: "ru"}
+		o.SavePrefs = func(p prefs.Prefs) error { saved = append(saved, p); return nil }
+	})
+	h.openSettings()
+	h.keys("tab")
+	h.wantView("Language", "BDV_LANG")
+	h.keys("j", "j", "enter", "j", "enter") // цвета → Nord
+	h.wantView("Interface", "Language")
+	if len(saved) != 1 || saved[0].Lang != "ru" {
+		t.Fatalf("saved %+v", saved)
+	}
+}

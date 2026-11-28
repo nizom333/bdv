@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	tea "github.com/charmbracelet/bubbletea"
 	"os"
 	"strings"
 	"testing"
@@ -266,5 +267,21 @@ func TestQueueTargetGoneKeepsGroupName(t *testing.T) {
 	wait(h, clock, func() bool { return f.queue != nil && f.queue.Reason == agent.PauseTargetGone })
 	if !strings.Contains(h.topBar(), "⏸ queue # rel") {
 		t.Fatalf("top bar %q", h.topBar())
+	}
+}
+
+// Узкое окно: ход очереди в верхней строке важнее имени проекта — имя сокращается или
+// уходит, очередь видна целиком.
+func TestQueueBarBeatsProjectName(t *testing.T) {
+	clock := &queueClock{t: fixedNow}
+	f := &fakeAgents{launched: agent.Launched{ID: "q1", Name: "a"}}
+	h := queueHarness(t, f, clock)
+	h.m.o.Project = "very-long-project-name-for-the-top-bar"
+	h.keys("a", "enter")
+	for _, w := range []int{60, 80} {
+		h.send(tea.WindowSizeMsg{Width: w, Height: 24})
+		if top := h.topBar(); !strings.Contains(top, "▶ queue # rel 0/2") {
+			t.Fatalf("очередь не видна в %d колонках: %q", w, top)
+		}
 	}
 }

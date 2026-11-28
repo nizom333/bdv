@@ -1073,9 +1073,23 @@ func padRight(s string, n int) string {
 // tableDelim — строка-разделитель таблицы markdown (`|---|:--|`, `--- | ---`).
 var tableDelim = regexp.MustCompile(`^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$`)
 
+// markdownLine — начало строки со своей разметкой: пункт списка, нумерация, заголовок,
+// цитата, строка таблицы.
+var markdownLine = regexp.MustCompile(`^([-*+]\s|\d+[.)]\s|#|>|\|)`)
+
+// plainPipes — строка l — обычный текст с « | »: не код с отступом, не разметка
+// (markdownLine) и без inline-кода (` внутри строки мог бы содержать « | » команды).
+func plainPipes(l string) bool {
+	if strings.HasPrefix(l, "    ") || strings.HasPrefix(l, "\t") {
+		return false
+	}
+	t := strings.TrimSpace(l)
+	return strings.Contains(t, " | ") && !strings.Contains(t, "`") && !markdownLine.MatchString(t)
+}
+
 // pipesToList — строки вида «а. | б. | в.» (так агенты пишут заметки одной строкой)
 // становятся пунктами списка markdown. Таблицы (блок со строкой-разделителем, в том
-// числе без крайних «|») и код не трогаются.
+// числе без крайних «|»), код и строки с разметкой не трогаются (plainPipes).
 func pipesToList(text string) string {
 	lines := strings.Split(text, "\n")
 	// table[i] — строка i в блоке таблицы: блок — строки между пустыми.
@@ -1109,7 +1123,7 @@ func pipesToList(text string) string {
 			continue
 		}
 		t := strings.TrimSpace(l)
-		if fence != "" || table[i] || strings.HasPrefix(t, "|") || !strings.Contains(t, " | ") {
+		if fence != "" || table[i] || !plainPipes(l) {
 			out = append(out, l)
 			continue
 		}

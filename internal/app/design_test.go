@@ -124,17 +124,17 @@ func TestTopBarSummary(t *testing.T) {
 	if got := h.topBar(); !strings.HasPrefix(got, "demo-app") || !strings.Contains(got, "Tasks") {
 		t.Fatalf("верхняя строка = %q", got)
 	}
-	// Не влезают словами — значки и числа.
+	// Не влезают все словами — первые словами, остальные значками и числами.
 	h.keys("c")
-	if got := h.counts(); !strings.Contains(got, "◐ 1 ○ 4 ✓ 2") {
+	if got := h.counts(); !strings.Contains(got, open+" · ✓ 2") {
 		t.Fatalf("с закрытыми = %q", got)
 	}
 	h.keys("e")
-	if got := h.counts(); !strings.Contains(got, "◐ 1 ○ 4 ✓ 3") {
+	if got := h.counts(); !strings.Contains(got, open+" · ✓ 3") {
 		t.Fatalf("с событиями = %q", got)
 	}
 	h.keys("/", "з", "а", "п")
-	if got := h.counts(); !strings.Contains(got, "◐ 1 ○ 4 ✓ 3") {
+	if got := h.counts(); !strings.Contains(got, open+" · ✓ 3") {
 		t.Fatalf("при поиске = %q", got)
 	}
 	// Ширина: строка обрезается по окну.

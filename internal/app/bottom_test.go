@@ -60,3 +60,22 @@ func TestCardBottomWheel(t *testing.T) {
 		t.Fatalf("колесо над карточкой сдвинуло список: offset %d", h.m.offset)
 	}
 }
+
+// Поле комментария не перекидывает карточку снизу вправо: раскладка та же, экран ровно
+// в окно; если карточке не хватает места, она прячется, список остаётся.
+func TestCardBottomWithComment(t *testing.T) {
+	for _, ht := range []int{18, 22, 25, 30} {
+		h := bottomHarness(t, fixtureMain)
+		h.send(tea.WindowSizeMsg{Width: 120, Height: ht})
+		if !h.m.bottom() {
+			t.Fatalf("%d строк: карточка не снизу", ht)
+		}
+		h.keys("m")
+		if !h.m.bottom() {
+			t.Fatalf("%d строк: поле комментария перекинуло карточку вправо", ht)
+		}
+		h.wantFits(120, ht, "снизу с комментарием")
+		h.keys("esc")
+		h.wantFits(120, ht, "снизу после комментария")
+	}
+}

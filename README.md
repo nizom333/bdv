@@ -37,7 +37,7 @@ demo-app  ◐ 2 in progress · ○ 8 open · ● 0 blocked · ⊘ 2 waiting
 updated 02:11:12                                                [ ] tabs · / search · m comment · ? help
 ```
 
-The top line shows the project name and a status summary, the line under it the tabs. Below them, the task tree built from parent-child links is on the left and the full card of the selected task is on the right; a status line is at the bottom. Data refreshes on its own every 10 seconds, so you can keep bdv open while an agent creates, updates and closes tasks.
+The top line shows the project name and the tabs (and the queue, if one runs); the task counts by status are in the title of the task list (`◐ 2 in progress · ○ 85 open · ⊘ 29`; what does not fit in words is shown as icons, and `?` explains the icons). Below them, the task tree built from parent-child links is on the left and the full card of the selected task is on the right; a status line is at the bottom. Data refreshes on its own every 10 seconds, so you can keep bdv open while an agent creates, updates and closes tasks.
 
 bdv is careful with your data. The only writes are: adding a comment (`m`), sent as `bd comments add <id> -f <temp file>`; `bd init` in a project without a database; `bd config set issue_id_mode counter` right after that `bd init` if you chose sequential IDs; `bd config set` / `bd config unset` from the settings screen (`s`), each confirmed with `y`; and your group labels, `bd label add|remove <id>… group:<name>`, written after you type the group name and press `Enter` (`t`/`T`) or from `bdv group`. Every other `bd` call runs with `--readonly`. The agent window (`a`) and the queue do not touch bd: they type into your Claude Code sessions, start `claude --bg`, and write only `~/.config/bdv/config.json` (your own keys live there too; while a section is written, `config.json.lock` next to it keeps two bdv from overwriting each other) and their own records of where tasks were sent and how the queue is going, one file per project in `~/.local/state/bdv/projects/`. The project view lives there too (`<dir>-<hash>.view.json`, see "Filters and view"). `bdv skill install` writes only `skills/bdv/SKILL.md` into your Claude Code folders, and only when you run it.
 
@@ -49,7 +49,7 @@ bdv is careful with your data. The only writes are: adding a comment (`m`), sent
 - **Status filter** (`f`) and a **remembered view**: filters and the tab are kept per project.
 - **Task card**: markdown description, notes, spec fields (Spec, Design, Acceptance), parent, children, blockers, related tasks and comments; `1`–`9` follow links.
 - **Search** that filters as you type, Cyrillic included.
-- **Blocked tasks** marked with a red `⊘` and counted in the top line; `R` shows only tasks that are ready to work on.
+- **Blocked tasks** marked with a red `⊘` and counted in the title of the task list; `R` shows only tasks that are ready to work on.
 - **Comments**: write one with `m`, send with `Ctrl+S`.
 - **bd settings** screen (`s`): read and change the project's `bd config` with a confirmation for every change.
 - **`bd init`** offer in a directory without a database, with hash or sequential IDs.
@@ -269,7 +269,7 @@ The view is remembered per project: hidden statuses, `c`, `e`, `p`, `R` and the 
 | Queue | `a` on a group (in Specs) or **Queue of tickets** in an epic's agent window · `Enter` start · `←` `→` account · `e` command · `Space` pause or resume · `o` session · `x` then `y` stop · `Esc` close |
 | Groups | `v` mark a task · `Shift+↑↓` mark a range · `t` add to a group · `T` remove from a group · `Tab` complete the name · `Esc` clear the marks |
 | Global | `Tab` focus · `[`/`]` tabs · `r` refresh (in Memory and Templates: reload the tab) · `c` closed · `f` statuses · `e` events · `p` priority groups · `R` ready only · `s` bd settings · `?` help · `q`/`Ctrl+C` quit |
-| Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Tab` bdv keys · `Esc` back to the tree |
+| Settings | `s` open · `j k` move · `Enter`/`Space` change · `u` reset to default · `y` confirm · `Tab` bdv settings · `Esc` back to the tree |
 | Copy | `y` ID · `Y` title · `D` description (raw markdown) · `M` the card as markdown (title, ID, status, priority, type, description, notes) · `C` the agent command (`/implement <id>`, `/implement-spec <id>` for an epic) |
 | Mouse | the wheel scrolls the pane under it (the selection stays) · `S` turns mouse capture off and on |
 | Card hidden, narrow mode | `z` hide or show the card (the tree takes the whole screen; below 80 columns it is always so) · `Enter` open card · `Esc` back to tree |
@@ -293,7 +293,7 @@ An unknown action, or a key that is taken or not allowed, is skipped and named i
 
 The mouse wheel scrolls the pane under the cursor; over the tree it scrolls the list and leaves the selection and the card alone, and the next key brings the list back to the selection. Clicks are ignored.
 
-A task is waiting (blocked) when it is not closed itself and has a `blocks` dependency on a task that is not closed; a blocker missing from `bd list` counts as open. A closed task never waits, whatever its blockers. Waiting tasks get a red `⊘` before the title in the tree, the top line adds `⊘ N waiting` (tasks visible under the `c`/`e` toggles), and the card says `⊘ waiting on N open blockers` under the status chips. `R` keeps only tasks that are ready to work on (not blocked); parents of ready tasks stay as dimmed context. It combines with search, groups and `c`/`e`, and the status line shows `ready`. Blocked tasks are not nested under their blockers: the card's `Blocked by`/`Blocks` sections show the links.
+A task is waiting (blocked) when it is not closed itself and has a `blocks` dependency on a task that is not closed; a blocker missing from `bd list` counts as open. A closed task never waits, whatever its blockers. Waiting tasks get a red `⊘` before the title in the tree, the title of the task list adds `⊘ N waiting` (tasks visible under the `c`/`e` toggles), and the card says `⊘ waiting on N open blockers` under the card fields. `R` keeps only tasks that are ready to work on (not blocked); parents of ready tasks stay as dimmed context. It combines with search, groups and `c`/`e`, and the status line shows `ready`. Blocked tasks are not nested under their blockers: the card's `Blocked by`/`Blocks` sections show the links.
 
 The card shows the title, then its fields with captions in two columns (status and priority, type and assignee, labels, created and updated, closed; one column in a narrow card), then the sections that have content: `Description`, `Notes`, and the spec fields from `bd show` — `Spec` (the `--spec-id` path or link), `Design` and `Acceptance` (markdown) — followed by `Parent`, `Children`, `Blocked by`, `Blocks`, `Related` and `Comments`. Section names stay in English in every language. A line of the description or notes written as `a. | b. | c.` (agents often write notes that way) is shown as a bulleted list; markdown tables stay tables.
 

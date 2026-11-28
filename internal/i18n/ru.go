@@ -51,6 +51,7 @@ var ru = &Catalog{
 	CardBottomLabel:    "под списком",
 	PickHint:           "j k выбор · Enter поставить · Esc отмена",
 	PrefsSaveFailedFmt: "⚠ настройки не сохранены: %s",
+	LangLocked:         "задан BDV_LANG — он главнее",
 	KeysHint:           "j k выбор · Enter сменить · u по умолчанию · Tab настройки bd · Esc назад",
 	KeysHintNoDB:       "j k выбор · Enter сменить · u по умолчанию · Esc назад",
 	KeysCapture:        "нажмите новую клавишу · Esc отмена",
@@ -217,7 +218,6 @@ var ru = &Catalog{
 
 	LinksFailedFmt:    "не удалось загрузить связи: %s",
 	CommentsFailedFmt: "не удалось загрузить комментарии: %s",
-	CardCreated:       "создана",
 	FieldStatus:       "Статус",
 	FieldPriority:     "Приоритет",
 	FieldType:         "Тип",
@@ -227,8 +227,6 @@ var ru = &Catalog{
 	FieldCreated:      "Создана",
 	FieldUpdated:      "Обновлена",
 	FieldClosed:       "Закрыта",
-	CardUpdated:       "обновлена",
-	CardClosed:        "закрыта",
 	WaitingOnFmt:      "ждёт %d %s",
 	TicketWaitsFmt:    "ждёт %s",
 	TicketReady:       "готова",
@@ -409,7 +407,8 @@ var ru = &Catalog{
 			{"Esc", "назад к дереву"},
 		}},
 	},
-	HelpNote: "Выделить текст: Shift+мышь (Ghostty, iTerm2), Fn+мышь (Terminal.app)",
+	LegendWaiting: "ждут",
+	HelpNote:      "Выделить текст: Shift+мышь (Ghostty, iTerm2), Fn+мышь (Terminal.app)",
 
 	Usage: `использование: bdv [--db <path>] [id]        TUI (id — сразу открыть задачу)
                bdv [--db <path>] list …        все задачи с фильтрами   (bdv list --help)

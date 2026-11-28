@@ -33,3 +33,18 @@ func TestTreeTitleCompactCounts(t *testing.T) {
 		t.Fatalf("заголовок списка в 80 колонок %q", tt)
 	}
 }
+
+// Не влезают все слова — первые пункты словами, остальные значками, сколько поместится.
+func TestTreeTitlePartialWords(t *testing.T) {
+	h := newHarness(t, fixtureMain)
+	if tt := h.treeTitle(); !strings.Contains(tt, "◐ 1 in progress") || !strings.Contains(tt, "⊘ 1") {
+		t.Fatalf("заголовок в 120 колонок %q", tt)
+	}
+}
+
+// В справке — легенда значков статусов.
+func TestHelpStatusLegend(t *testing.T) {
+	h := newHarness(t, fixtureMain)
+	h.keys("?")
+	h.wantView("◐ in progress", "○ open", "● blocked", "❄ deferred", "✓ closed", "⊘ waiting")
+}

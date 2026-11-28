@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -407,41 +408,47 @@ func (m Model) tabBar() string {
 }
 
 // treeTitle — заголовок рамки списка шириной w (вместе с рамкой): у «Задач» — с
-// числами по статусам, словами, если влезают (◐ 2 в работе · ○ 85 открыто · ⊘ 29 ждут),
-// иначе значками и числами (◐ 2 ○ 85 ⊘ 29). Числа — видимые при текущих c и e.
+// числами по статусам. Словами, сколько влезает, по порядку пунктов («◐ 2 в работе ·
+// ○ 85 открыто · ⊘ 29»), остальные — значками и числами; не влезает и так — рамка
+// обрежет «…». Числа — видимые при текущих c и e; значки объясняет справка (?).
 func (m Model) treeTitle(w int) string {
 	title := m.tabTitle()
 	if m.tab != tabTasks || m.forest == nil {
 		return title
 	}
+	words, icons := m.countParts()
+	if len(icons) == 0 {
+		return title
+	}
+	// Место под заголовок: рамка (2), «─ » и « ─» до уголков (4), знак активной панели.
 	room := w - 2 - 4 - ansi.StringWidth(activeMark+" ")
-	for _, full := range []bool{true, false} {
-		c := m.countsText(full)
-		if c == "" {
-			return title
+	for k := len(words); k >= 0; k-- {
+		parts := append(slices.Clone(words[:k]), icons[k:]...)
+		sep := " "
+		if k > 0 {
+			sep = " · "
 		}
-		if t := title + " ─ " + c; ansi.StringWidth(t) <= room || !full {
+		if t := title + " ─ " + strings.Join(parts, sep); k == 0 || ansi.StringWidth(t) <= room {
 			return t
 		}
 	}
 	return title
 }
 
-// countsText — числа задач по статусам и ждущих: full — со словами через « · »,
-// иначе значками и числами через пробел.
-func (m Model) countsText(full bool) string {
-	parts := m.statusParts(tree.StatusCounts(m.forest, m.opts), false, full)
-	if n := tree.WaitingCount(m.forest, m.opts); n > 0 {
-		w := card.StatusStyle("blocked").Render(blockedMark) + fmt.Sprintf(" %d", n)
-		if full {
-			w = card.StatusStyle("blocked").Render(blockedMark) + " " + m.t.Waiting(n)
-		}
-		parts = append(parts, w)
+// countParts — пункты чисел по статусам и ждущих: words — со словами («◐ 2 в работе»),
+// icons — те же значками и числами («◐ 2»).
+func (m Model) countParts() (words, icons []string) {
+	o := m.opts
+	o.Pin = "" // закреплённая ссылкой задача — не часть фильтра, в числа не входит
+	counts := tree.StatusCounts(m.forest, o)
+	words = m.statusParts(counts, false, true)
+	icons = m.statusParts(counts, false, false)
+	if n := tree.WaitingCount(m.forest, o); n > 0 {
+		mark := card.StatusStyle("blocked").Render(blockedMark)
+		words = append(words, mark+" "+m.t.Waiting(n))
+		icons = append(icons, mark+fmt.Sprintf(" %d", n))
 	}
-	if full {
-		return strings.Join(parts, " · ")
-	}
-	return strings.Join(parts, " ")
+	return words, icons
 }
 
 // tabTitle — заголовок рамки левой панели: «Tasks (N)», «Specs (N)» …

@@ -105,6 +105,9 @@ type Options struct {
 	SavePrefs func(prefs.Prefs) error
 	// AutoLang — язык «по системе» для выбора языка в настройках; нулевое — английский.
 	AutoLang i18n.Lang
+	// LangLocked — задан BDV_LANG: язык интерфейса — из него, настройка языка в этом
+	// запуске только сохраняется.
+	LangLocked bool
 	// KeysErr — раздел "keys" не прочитался: клавиши по умолчанию, SaveKeys main не
 	// задаёт, чтобы не затереть раздел, пока человек его не исправит.
 	KeysErr error
@@ -298,6 +301,10 @@ type Model struct {
 	// customSeq — номер последнего их запроса.
 	customStatuses []string
 	customSeq      int
+	// wheeled — список пролистан колесом мыши: scrollTree не возвращает его к выбору,
+	// пока не нажата клавиша (handleKey).
+	wheeled bool
+
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State
 
@@ -902,6 +909,12 @@ func (m *Model) selectIndex(i int, force bool) tea.Cmd {
 		m.status = ""
 	}
 	m.cursor, m.selected = i, id
+	if m.opts.Pin != "" && id != m.opts.Pin {
+		// Выбор ушёл с закреплённой задачи (reveal): она снова под фильтрами.
+		m.opts.Pin = ""
+		m.computeRows()
+		m.cursor = max(0, m.indexOf(id))
+	}
 	m.scrollTree()
 	// Сводка группы зависит от фильтров и поиска, поэтому перерисовывается всегда; она дешёвая.
 	if changed || force || m.rows[i].IsGroup {
@@ -937,13 +950,11 @@ func (m Model) tabGap() int {
 	return 0
 }
 
-// treeHeight — высота тела панелей: окно без chromeRows и открытого поля комментария.
-// Если рядом с полем не остаётся minPanelBody строк, панели скрыты (0), а поле
-// занимает всё тело.
 // bottom — карточка под списком (prefs.CardBottom): если окно не узкое и тела хватает
 // на обе панели; иначе как обычно.
+// Решает высота тела без поля комментария: открытое поле не перекидывает раскладку.
 func (m Model) bottom() bool {
-	return m.o.Prefs.Card == prefs.CardBottom && !m.narrow() && m.treeHeight() >= minBottomBody
+	return m.o.Prefs.Card == prefs.CardBottom && !m.narrow() && m.height-m.chromeRows() >= minBottomBody
 }
 
 // minBottomBody — меньше строк тела — карточка снизу не помещается рядом со списком.
@@ -951,20 +962,36 @@ const minBottomBody = 12
 
 // treeRows и cardRows — высота тела списка и карточки (без рамок). Рядом — обе равны
 // телу; карточка снизу — список две пятых, карточка остальное (за вычетом двух рамок).
+// Если карточке снизу остаётся меньше minCardRows (открыто поле комментария), она
+// прячется: список — на всё тело, cardRows — 0.
 func (m Model) treeRows() int {
+	h := m.treeHeight()
 	if !m.bottom() {
-		return m.treeHeight()
+		return h
 	}
-	return max(3, (m.treeHeight()-2)*2/5)
+	if tr := max(3, (h-2)*2/5); h-2-tr >= minCardRows {
+		return tr
+	}
+	return h
 }
 
+// cardRows — высота тела карточки (см. treeRows).
 func (m Model) cardRows() int {
 	if !m.bottom() {
 		return m.treeHeight()
 	}
-	return m.treeHeight() - 2 - m.treeRows()
+	if tr := m.treeRows(); tr < m.treeHeight() {
+		return m.treeHeight() - 2 - tr
+	}
+	return 0
 }
 
+// minCardRows — меньше строк тела карточка снизу не показывается.
+const minCardRows = 3
+
+// treeHeight — высота тела панелей: окно без chromeRows и открытого поля комментария.
+// Если рядом с полем не остаётся minPanelBody строк, панели скрыты (0), а поле
+// занимает всё тело. Списку и карточке достаётся по treeRows и cardRows.
 func (m Model) treeHeight() int {
 	h := max(0, m.height-m.chromeRows())
 	if !m.commenting {
@@ -979,6 +1006,11 @@ func (m Model) treeHeight() int {
 // scrollTree держит курсор в окне дерева.
 func (m *Model) scrollTree() {
 	h := m.treeRows()
+	if m.wheeled && h > 0 {
+		// Список пролистан колесом: до первой клавиши он остаётся, где его оставили.
+		m.offset = max(0, min(m.offset, len(m.rows)-h))
+		return
+	}
 	if h <= 0 {
 		m.offset = 0
 		return
