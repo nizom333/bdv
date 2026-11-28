@@ -9,6 +9,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/settings"
@@ -731,7 +733,7 @@ func TestSettingsScreensFit(t *testing.T) {
 				h.wantFits(w, ht, what+" ошибка записи")
 			}
 			if w == 80 {
-				h.wantView(i18n.For(l).SettingsTitle, i18n.For(l).SettingsTabOf("demo-app"))
+				h.wantView(i18n.For(l).SettingsTitle, i18n.For(l).ProjectTab("demo-app"))
 			}
 		}
 		h := settingsHarness(t, fixtureMain, func(o *Options) { o.Lang = l })
@@ -959,8 +961,10 @@ func TestSettingsEnvNote(t *testing.T) {
 }
 
 // Вверху экрана настроек — строка вкладок: настройки bd этого проекта и настройки bdv
-// для всех проектов; Tab переключает, подсказка «Tab ⇄» стоит рядом с ними.
+// для всех проектов; Tab переключает и переносит подсветку, «Tab ⇄» стоит рядом с ними.
 func TestSettingsTabs(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
 	h := settingsHarness(t, fixtureMain)
 	h.openSettings()
 	tabs := h.viewLines()[1]
@@ -969,12 +973,72 @@ func TestSettingsTabs(t *testing.T) {
 			t.Fatalf("строка вкладок %q без %q", tabs, s)
 		}
 	}
+	on := func(name string) bool { return strings.Contains(h.viewLines()[1], activeTab(name)) }
+	if !on("bd · project demo-app") || on("bdv · all projects") {
+		t.Fatalf("открыта bd, подсветка: %q", h.viewLines()[1])
+	}
 	h.wantView("ID prefix")
 	h.keys("tab")
-	if got := h.viewLines()[1]; got != tabs {
-		t.Fatalf("Tab: строка вкладок %q, want %q", got, tabs)
+	if on("bd · project demo-app") || !on("bdv · all projects") {
+		t.Fatalf("открыта bdv, подсветка: %q", h.viewLines()[1])
 	}
 	h.wantView("Language", "copy agent command")
+}
+
+// «Tab ⇄» — только пока Tab переключает: не в раскрытом списке, не при вводе числа,
+// не в подтверждении и не пока bdv ждёт новую клавишу.
+func TestSettingsTabsHintOnlyWhenSwitches(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	h.openSettings()
+	wantHint := func(want bool, what string) {
+		t.Helper()
+		if got := strings.Contains(h.viewLines()[1], "Tab ⇄"); got != want {
+			t.Fatalf("%s: «Tab ⇄» %v, want %v: %q", what, got, want, h.viewLines()[1])
+		}
+	}
+	wantHint(true, "список")
+	h.keys("j", "enter")
+	wantHint(false, "раскрытый список")
+	h.keys("tab")
+	wantHint(false, "раскрытый список после Tab")
+	h.keys("esc", "j", "j", "enter")
+	wantHint(false, "ввод числа")
+	h.keys("esc")
+	wantHint(true, "снова список")
+	h.keys("tab", "enter")
+	wantHint(false, "bdv: раскрытый список")
+	h.keys("esc", "G", "enter")
+	wantHint(false, "bdv: ждём клавишу")
+	h.keys("esc")
+	wantHint(true, "bdv: список")
+}
+
+// Узкое окно: сначала уходит слово «project», затем сокращается имя проекта, а вкладка
+// bdv видна целиком.
+func TestSettingsTabsNarrow(t *testing.T) {
+	h := settingsHarness(t, fixtureMain, func(o *Options) { o.Project = "very-long-project-name-here" })
+	h.openSettings()
+	for _, w := range []int{40, 50, 60} {
+		h.send(tea.WindowSizeMsg{Width: w, Height: 24})
+		for _, page := range []string{"bd", "bdv"} {
+			tabs := h.viewLines()[1]
+			if !strings.Contains(tabs, "bdv · all projects") || !strings.Contains(tabs, "bd · ") || !strings.Contains(tabs, "very-") {
+				t.Fatalf("%d колонок, открыта %s: %q", w, page, tabs)
+			}
+			h.keys("tab")
+		}
+	}
+}
+
+// Низкое окно — без строки вкладок: место нужнее списку, описанию и подтверждению.
+func TestSettingsTabsLowWindow(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	h.openSettings()
+	h.send(tea.WindowSizeMsg{Width: 80, Height: settingsTabsMinHeight - 1})
+	h.wantNoView("bdv · all projects")
+	h.wantView("change with bd rename-prefix")
+	h.send(tea.WindowSizeMsg{Width: 80, Height: settingsTabsMinHeight})
+	h.wantView("bdv · all projects", "change with bd rename-prefix", "BD_* env vars")
 }
 
 // Без базы вкладки bd нет: одна вкладка bdv и без «Tab ⇄».

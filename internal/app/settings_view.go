@@ -18,9 +18,11 @@ func (m Model) settingsBox() (tw, bodyH int) {
 	return max(1, m.width-4), max(1, m.height-2-m.settingsTabRows())
 }
 
-// settingsTabsMinHeight — с какой высоты окна вверху экрана настроек строка вкладок:
-// в низком окне место нужнее списку, страницы и так переключает Tab из подсказки.
-const settingsTabsMinHeight = 10
+// settingsTabsMinHeight — с какой высоты окна вверху экрана настроек строка вкладок.
+// Ниже место нужнее списку, описанию, строке про BD_* и подтверждению (тело без
+// вкладок с 16 строк — те же 12 строк, с которых всё это было и раньше); страницы и
+// так переключает Tab из подсказки внизу.
+const settingsTabsMinHeight = 16
 
 // settingsTabRows — сколько строк тела занимают вкладки с линией под ними.
 func (m Model) settingsTabRows() int {
@@ -30,27 +32,55 @@ func (m Model) settingsTabRows() int {
 	return 2
 }
 
-// settingsTabs — строка вкладок шириной tw: «bd · проект X» и «bdv · все проекты»,
-// открытая — как активная вкладка главного экрана; справа — «Tab ⇄». Без базы вкладки
-// bd нет, и переключать нечего.
-func (m Model) settingsTabs(tw int) string {
-	tab := func(name string, on bool) string {
-		if on {
-			return selOn.Bold(true).Render(" " + name + " ")
-		}
-		return " " + name + " "
-	}
+// settingsCanSwitch — Tab сейчас переключает страницы экрана настроек: есть база, не идёт
+// запись, на странице bd — список (не ввод, не подтверждение, не редактор), на странице
+// bdv — не раскрыт список и не ждём клавишу.
+func (m Model) settingsCanSwitch() bool {
 	p := m.set.keys
-	var parts []string
-	if !p.noDB {
-		parts = append(parts, tab(m.t.SettingsTabOf(card.CleanLine(m.o.Project)), !p.shown))
+	switch {
+	case p.noDB || m.set.saving:
+		return false
+	case p.shown:
+		return !p.capture && !p.pick
 	}
-	parts = append(parts, tab(m.t.SettingsTabBdv, p.shown || p.noDB))
-	line := strings.Join(parts, " ")
-	if !p.noDB {
-		if gap := tw - ansi.StringWidth(line) - ansi.StringWidth(m.t.SettingsTabSwitch); gap >= 2 {
-			line += strings.Repeat(" ", gap) + faintSt.Render(m.t.SettingsTabSwitch)
+	return m.set.mode == setMain
+}
+
+// settingsTabs — строка вкладок шириной tw: «bd · проект X» и «bdv · все проекты»,
+// открытая — как вкладка главного экрана (activeTab); справа «Tab ⇄», пока Tab
+// переключает. Без базы вкладки bd нет. Не влезает — сначала уходит «Tab ⇄», затем
+// сокращается имя проекта: вкладка bdv видна целиком.
+func (m Model) settingsTabs(tw int) string {
+	p := m.set.keys
+	cell := func(label string, on bool) string {
+		if on {
+			return activeTab(label)
 		}
+		return " " + label + " "
+	}
+	bdv := cell(m.t.SettingsTabBdv, p.shown)
+	if p.noDB {
+		return ansi.Truncate(bdv, tw, "…")
+	}
+	hint := ""
+	if m.settingsCanSwitch() {
+		hint = m.t.SettingsTabSwitch
+	}
+	name := card.CleanLine(m.o.Project)
+	project := m.t.ProjectTab(name)
+	// Вкладка bd: поля по краям и пробел до вкладки bdv.
+	room := tw - ansi.StringWidth(bdv) - 3
+	if hint != "" && ansi.StringWidth(project)+2 > room-ansi.StringWidth(hint) {
+		hint = ""
+	}
+	if ansi.StringWidth(project) > room && name != "" {
+		// Узко: без слова «проект» — имя важнее; «bd» — имя программы, не переводится.
+		project = "bd · " + name
+	}
+	project = ansi.Truncate(project, max(1, room), "…")
+	line := cell(project, !p.shown) + " " + bdv
+	if hint != "" {
+		line += strings.Repeat(" ", max(2, tw-ansi.StringWidth(line)-ansi.StringWidth(hint))) + faintSt.Render(hint)
 	}
 	return ansi.Truncate(line, tw, "…")
 }

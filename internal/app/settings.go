@@ -240,7 +240,7 @@ func (m *Model) settingsKey(msg tea.KeyMsg) tea.Cmd {
 		m.keysScroll()
 		return cmd
 	}
-	if k == "tab" && m.set.mode == setMain && !m.set.inputActive() {
+	if k == "tab" && m.settingsCanSwitch() {
 		// Вторая страница экрана — клавиши bdv; ей не нужно чтение настроек bd.
 		m.set.keys = keysPage{shown: true}
 		return nil

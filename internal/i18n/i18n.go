@@ -104,11 +104,6 @@ type Catalog struct {
 	CopiedFmt        string // y: скопирован ID
 	CopiedCommandFmt string // команда агенту скопирована (C)
 	KeysSkippedFmt   string // записи раздела keys config.json, которые bdv пропустил
-	// Строка вкладок экрана настроек: настройки bd проекта и настройки bdv (keyspage.go).
-	SettingsTabProjectFmt string // «bd · проект %s»
-	SettingsTabProject    string // без имени проекта
-	SettingsTabBdv        string // «bdv · все проекты»
-	SettingsTabSwitch     string // подсказка справа от вкладок
 	// Страница «bdv»: разделы и настройки интерфейса (prefs).
 	SecInterface, SecKeys           string
 	PrefLang, PrefCard, PrefTheme   string
@@ -294,7 +289,12 @@ type Catalog struct {
 	BlockerForms   []string
 
 	// Экран настроек bd (v1.3, клавиша «,»).
-	SettingsTitle         string   // заголовок рамки экрана настроек
+	SettingsTitle string // заголовок рамки экрана настроек
+	// Строка вкладок экрана настроек (settings_view.go): настройки bd проекта и bdv.
+	SettingsTabProjectFmt string   // «bd · проект %s»
+	SettingsTabNoProject  string   // вкладка bd, когда имя проекта неизвестно
+	SettingsTabBdv        string   // «bdv · все проекты»
+	SettingsTabSwitch     string   // справа от вкладок, пока Tab переключает
 	SettingsLoading       string   // идёт чтение настроек
 	SettingsLoadFailedFmt string   // ошибка чтения: первая строка ошибки bd
 	SettingsLoadHint      string   // клавиши экрана ошибки чтения
@@ -533,10 +533,10 @@ func (c *Catalog) LinksFailed(msg string) string { return fmt.Sprintf(c.LinksFai
 // CommentsFailed — ошибка bd comments в карточке.
 func (c *Catalog) CommentsFailed(msg string) string { return fmt.Sprintf(c.CommentsFailedFmt, msg) }
 
-// SettingsTabOf — вкладка настроек bd проекта p ("" — без имени).
-func (c *Catalog) SettingsTabOf(p string) string {
+// ProjectTab — вкладка настроек bd проекта p ("" — без имени).
+func (c *Catalog) ProjectTab(p string) string {
 	if p == "" {
-		return c.SettingsTabProject
+		return c.SettingsTabNoProject
 	}
 	return fmt.Sprintf(c.SettingsTabProjectFmt, p)
 }

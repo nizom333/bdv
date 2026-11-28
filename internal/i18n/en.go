@@ -41,7 +41,7 @@ var en = &Catalog{
 	CopiedFmt:             "copied ID: %s",
 	KeysSkippedFmt:        "⚠ keys in config.json skipped (taken or not allowed): %s",
 	SettingsTabProjectFmt: "bd · project %s",
-	SettingsTabProject:    "bd · this project",
+	SettingsTabNoProject:  "bd · this project",
 	SettingsTabBdv:        "bdv · all projects",
 	SettingsTabSwitch:     "Tab ⇄",
 	SecInterface:          "Interface",

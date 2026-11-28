@@ -41,7 +41,7 @@ var ru = &Catalog{
 	CopiedFmt:             "скопирован ID: %s",
 	KeysSkippedFmt:        "⚠ клавиши из config.json пропущены (заняты или нельзя): %s",
 	SettingsTabProjectFmt: "bd · проект %s",
-	SettingsTabProject:    "bd · этот проект",
+	SettingsTabNoProject:  "bd · этот проект",
 	SettingsTabBdv:        "bdv · все проекты",
 	SettingsTabSwitch:     "Tab ⇄",
 	SecInterface:          "Интерфейс",

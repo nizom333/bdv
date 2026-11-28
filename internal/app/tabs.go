@@ -397,7 +397,7 @@ func (m Model) tabBar() string {
 		}
 		switch {
 		case t == m.tab:
-			parts = append(parts, selOn.Bold(true).Render(" "+name+num+" "))
+			parts = append(parts, activeTab(name+num))
 		case n == 0:
 			parts = append(parts, faintSt.Render(" "+name+num+" "))
 		default:
@@ -406,6 +406,10 @@ func (m Model) tabBar() string {
 	}
 	return strings.Join(parts, " ")
 }
+
+// activeTab — открытая вкладка: жирная на фоне выделения, с полями. Общая для строки
+// вкладок главного экрана и экрана настроек.
+func activeTab(label string) string { return selOn.Bold(true).Render(" " + label + " ") }
 
 // treeTitle — заголовок рамки списка шириной w (вместе с рамкой): у «Задач» — с
 // числами по статусам. Словами, сколько влезает, по порядку пунктов («◐ 2 в работе ·
