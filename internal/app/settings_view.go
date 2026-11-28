@@ -12,8 +12,58 @@ import (
 
 // --- Экран настроек bd: отрисовка (состояние и клавиши — settings.go) ---
 
-// settingsBox — ширина текста и высота тела внутри рамки экрана настроек.
-func (m Model) settingsBox() (tw, bodyH int) { return max(1, m.width-4), max(1, m.height-2) }
+// settingsBox — ширина текста и высота тела внутри рамки экрана настроек (без строки
+// вкладок).
+func (m Model) settingsBox() (tw, bodyH int) {
+	return max(1, m.width-4), max(1, m.height-2-m.settingsTabRows())
+}
+
+// settingsTabsMinHeight — с какой высоты окна вверху экрана настроек строка вкладок:
+// в низком окне место нужнее списку, страницы и так переключает Tab из подсказки.
+const settingsTabsMinHeight = 10
+
+// settingsTabRows — сколько строк тела занимают вкладки с линией под ними.
+func (m Model) settingsTabRows() int {
+	if m.height < settingsTabsMinHeight {
+		return 0
+	}
+	return 2
+}
+
+// settingsTabs — строка вкладок шириной tw: «bd · проект X» и «bdv · все проекты»,
+// открытая — как активная вкладка главного экрана; справа — «Tab ⇄». Без базы вкладки
+// bd нет, и переключать нечего.
+func (m Model) settingsTabs(tw int) string {
+	tab := func(name string, on bool) string {
+		if on {
+			return selOn.Bold(true).Render(" " + name + " ")
+		}
+		return " " + name + " "
+	}
+	p := m.set.keys
+	var parts []string
+	if !p.noDB {
+		parts = append(parts, tab(m.t.SettingsTabOf(card.CleanLine(m.o.Project)), !p.shown))
+	}
+	parts = append(parts, tab(m.t.SettingsTabBdv, p.shown || p.noDB))
+	line := strings.Join(parts, " ")
+	if !p.noDB {
+		if gap := tw - ansi.StringWidth(line) - ansi.StringWidth(m.t.SettingsTabSwitch); gap >= 2 {
+			line += strings.Repeat(" ", gap) + faintSt.Render(m.t.SettingsTabSwitch)
+		}
+	}
+	return ansi.Truncate(line, tw, "…")
+}
+
+// settingsFrame — экран настроек: рамка на всё окно, вверху вкладки, под ними body
+// (строки уже с полями).
+func (m Model) settingsFrame(body []string) string {
+	if m.settingsTabRows() > 0 {
+		tw, _ := m.settingsBox()
+		body = append([]string{" " + fit(m.settingsTabs(tw), tw) + " ", sep("")}, body...)
+	}
+	return strings.Join(frame(m.t.SettingsTitle, body, m.width, true), "\n")
+}
 
 // settingsConfirmParts — куски подтверждения: строка изменения, предупреждения, клавиши.
 func (m Model) settingsConfirmParts() []part {
@@ -114,7 +164,7 @@ func (m Model) settingsView() string {
 	for len(padded) < bodyH {
 		padded = append(padded, "")
 	}
-	return strings.Join(frame(m.t.SettingsHeader(card.CleanLine(m.o.Project)), padded, m.width, true), "\n")
+	return m.settingsFrame(padded)
 }
 
 // centeredIn — строка s по центру области w×h.

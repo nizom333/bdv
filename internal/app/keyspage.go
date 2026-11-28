@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -247,7 +246,7 @@ func (m Model) keysPageView() string {
 	for _, l := range body[:min(len(body), bodyH)] {
 		padded = append(padded, " "+fit(l, tw)+" ")
 	}
-	return strings.Join(frame(m.t.KeysTitle, padded, m.width, true), "\n")
+	return m.settingsFrame(padded)
 }
 
 // keysScroll запоминает прокрутку страницы так, чтобы строка курсора была видна.

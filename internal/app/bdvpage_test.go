@@ -25,7 +25,7 @@ func TestBdvPageSections(t *testing.T) {
 	h := prefsHarness(t, &saved)
 	h.openSettings()
 	h.keys("tab")
-	h.wantView("bdv settings", "Interface", "Language", "system (English)", "Task card", "right of the list", "Keys", "copy agent command")
+	h.wantView("bdv · all projects", "Interface", "Language", "system (English)", "Task card", "right of the list", "Keys", "copy agent command")
 }
 
 // Где карточка — выбор из списка: Enter раскрывает варианты, j и Enter выбирают,

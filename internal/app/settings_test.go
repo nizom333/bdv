@@ -167,7 +167,7 @@ func TestSettingsOpenLoadEsc(t *testing.T) {
 	gets := len(h.callsOf("config-get"))
 	h.holdSet = true
 	h.keys("s")
-	h.wantView("Settings · demo-app", "loading settings…")
+	h.wantView("Settings", "bd · project demo-app", "loading settings…")
 	h.holdSet = false
 	h.release()
 	h.wantView("IDs", "Statuses & types", "Creating issues", "Storage (advanced)",
@@ -731,7 +731,7 @@ func TestSettingsScreensFit(t *testing.T) {
 				h.wantFits(w, ht, what+" ошибка записи")
 			}
 			if w == 80 {
-				h.wantView(i18n.For(l).SettingsHeader("demo-app"))
+				h.wantView(i18n.For(l).SettingsTitle, i18n.For(l).SettingsTabOf("demo-app"))
 			}
 		}
 		h := settingsHarness(t, fixtureMain, func(o *Options) { o.Lang = l })
@@ -805,7 +805,7 @@ func TestSettingsNoCyrillicEN(t *testing.T) {
 func TestSettingsRussian(t *testing.T) {
 	h := settingsHarness(t, fixtureMain, func(o *Options) { o.Lang = i18n.RU })
 	h.openSettings()
-	h.wantView("Настройки · demo-app", "ID задач", "Префикс ID", "hash (по умолчанию)",
+	h.wantView("Настройки", "bd · проект demo-app", "bdv · все проекты", "ID задач", "Префикс ID", "hash (по умолчанию)",
 		"j k выбор · Enter изменить · u сброс · Tab настройки bdv · Esc назад", "меняется командой bd rename-prefix")
 	h.gotoSetting("issue_id_mode")
 	h.pickNext()
@@ -955,5 +955,34 @@ func TestSettingsEnvNote(t *testing.T) {
 	r.wantView("BD_*")
 	if d := i18n.For(i18n.RU).SettingDescs["max_collision_prob"]; !strings.Contains(d, "0.01–0.5") {
 		t.Fatalf("RU описание: %q", d)
+	}
+}
+
+// Вверху экрана настроек — строка вкладок: настройки bd этого проекта и настройки bdv
+// для всех проектов; Tab переключает, подсказка «Tab ⇄» стоит рядом с ними.
+func TestSettingsTabs(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	h.openSettings()
+	tabs := h.viewLines()[1]
+	for _, s := range []string{"bd · project demo-app", "bdv · all projects", "Tab ⇄"} {
+		if !strings.Contains(tabs, s) {
+			t.Fatalf("строка вкладок %q без %q", tabs, s)
+		}
+	}
+	h.wantView("ID prefix")
+	h.keys("tab")
+	if got := h.viewLines()[1]; got != tabs {
+		t.Fatalf("Tab: строка вкладок %q, want %q", got, tabs)
+	}
+	h.wantView("Language", "copy agent command")
+}
+
+// Без базы вкладки bd нет: одна вкладка bdv и без «Tab ⇄».
+func TestSettingsTabsNoDB(t *testing.T) {
+	h := newNoDB(t)
+	h.keys("s")
+	tabs := h.viewLines()[1]
+	if !strings.Contains(tabs, "bdv · all projects") || strings.Contains(tabs, "bd · project") || strings.Contains(tabs, "Tab ⇄") {
+		t.Fatalf("строка вкладок без базы: %q", tabs)
 	}
 }

@@ -96,7 +96,7 @@
 
 Запись проверяется **только в одноразовом проекте** (`mkdir /tmp/bdv-set && cd /tmp/bdv-set && bd init`) или с фейковым `bd` в `PATH`. В рабочих проектах — только открыть и посмотреть.
 
-- [ ] Только чтение, тестовый проект `demo-app`: `s` — сначала `loading settings…`, затем рамка `Settings · demo-app`, секции `IDs`, `Statuses & types`, `Creating issues`, `Storage (advanced)`. `ID prefix demo-app`, незаданные значения приглушены с `(default)`. Под выбранной строкой описание и ключ (`issue_id_mode`). `Esc` — дерево на месте. Ничего не менять.
+- [ ] Только чтение, тестовый проект `demo-app`: `s` — сначала `loading settings…`, затем рамка `Settings`, вверху вкладки `bd · project demo-app` (подсвечена) и `bdv · all projects`, справа `Tab ⇄`; `Tab` подсвечивает вторую; секции `IDs`, `Statuses & types`, `Creating issues`, `Storage (advanced)`. `ID prefix demo-app`, незаданные значения приглушены с `(default)`. Под выбранной строкой описание и ключ (`issue_id_mode`). `Esc` — дерево на месте. Ничего не менять.
 - [ ] В проекте на bd 0.59 нет строки `Auto-export JSONL`: `bd --readonly config get export.auto --json` отдаёт ответ без `location`. Внизу приглушённая строка про `BD_*` и глобальный конфиг.
 - [ ] Нет и не появляется: `schema_version`, `db`, `actor`, `identity`, токенов и ключей, `sync.remote`, `federation.*`, `compact_batch_size`.
 - [ ] `s` не открывает настройки в поиске (`/` — буква уходит в запрос), в справке, в поле комментария, на экранах загрузки и без базы. Пока открыты настройки, `q`, `c`, `p`, `/`, `m`, `y` ничего не делают; `Ctrl+C` выходит.

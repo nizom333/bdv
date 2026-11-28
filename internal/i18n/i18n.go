@@ -104,8 +104,11 @@ type Catalog struct {
 	CopiedFmt        string // y: скопирован ID
 	CopiedCommandFmt string // команда агенту скопирована (C)
 	KeysSkippedFmt   string // записи раздела keys config.json, которые bdv пропустил
-	// Страница «Клавиши bdv» экрана настроек (keyspage.go).
-	KeysTitle string
+	// Строка вкладок экрана настроек: настройки bd проекта и настройки bdv (keyspage.go).
+	SettingsTabProjectFmt string // «bd · проект %s»
+	SettingsTabProject    string // без имени проекта
+	SettingsTabBdv        string // «bdv · все проекты»
+	SettingsTabSwitch     string // подсказка справа от вкладок
 	// Страница «bdv»: разделы и настройки интерфейса (prefs).
 	SecInterface, SecKeys           string
 	PrefLang, PrefCard, PrefTheme   string
@@ -291,8 +294,7 @@ type Catalog struct {
 	BlockerForms   []string
 
 	// Экран настроек bd (v1.3, клавиша «,»).
-	SettingsTitleFmt      string   // заголовок рамки: имя проекта
-	SettingsTitle         string   // заголовок рамки без имени проекта
+	SettingsTitle         string   // заголовок рамки экрана настроек
 	SettingsLoading       string   // идёт чтение настроек
 	SettingsLoadFailedFmt string   // ошибка чтения: первая строка ошибки bd
 	SettingsLoadHint      string   // клавиши экрана ошибки чтения
@@ -531,12 +533,12 @@ func (c *Catalog) LinksFailed(msg string) string { return fmt.Sprintf(c.LinksFai
 // CommentsFailed — ошибка bd comments в карточке.
 func (c *Catalog) CommentsFailed(msg string) string { return fmt.Sprintf(c.CommentsFailedFmt, msg) }
 
-// SettingsHeader — заголовок рамки экрана настроек проекта p ("" — без имени).
-func (c *Catalog) SettingsHeader(p string) string {
+// SettingsTabOf — вкладка настроек bd проекта p ("" — без имени).
+func (c *Catalog) SettingsTabOf(p string) string {
 	if p == "" {
-		return c.SettingsTitle
+		return c.SettingsTabProject
 	}
-	return fmt.Sprintf(c.SettingsTitleFmt, p)
+	return fmt.Sprintf(c.SettingsTabProjectFmt, p)
 }
 
 // SettingsLoadFailed — чтение настроек не удалось.
