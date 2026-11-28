@@ -51,6 +51,34 @@ func setTheme(th theme.Theme) {
 	selOff = lipgloss.NewStyle().Background(th.SelOff)
 }
 
+// sectionHead — заголовок раздела шириной tw: название акцентом и тонкая линия до края.
+func sectionHead(title string, tw int) string {
+	head := accentSt.Bold(true).Render(ansi.Truncate(title, tw, "…"))
+	if rest := tw - ansi.StringWidth(title) - 1; rest > 0 {
+		head += " " + faintSt.Render(strings.Repeat("─", rest))
+	}
+	return head
+}
+
+// choiceLines — раскрытый список вариантов под строкой настройки шириной tw: «● » у
+// текущего (cur), «○ » у прочих, строка pick — выделена. Общий у страниц настроек bd
+// и bdv.
+func choiceLines(labels []string, cur, pick, tw int) []string {
+	out := make([]string, len(labels))
+	for j, l := range labels {
+		dot := "○ "
+		if j == cur {
+			dot = "● "
+		}
+		line := "      " + dot + l
+		if j == pick {
+			line = selOn.Render(fit(ansi.Strip(line), tw))
+		}
+		out[j] = line
+	}
+	return out
+}
+
 // pad добивает строку пробелами до ширины w.
 func pad(s string, w int) string {
 	if d := w - ansi.StringWidth(s); d > 0 {

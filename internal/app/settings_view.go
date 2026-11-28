@@ -77,11 +77,13 @@ func (m Model) settingsView() string {
 		h := m.listHeight()
 		off := scrollSpan(m.set.off, a, b, h, len(lines))
 		body = lines[off:min(len(lines), off+h)]
-		for len(body) < h {
+		if m.descArea() > 0 {
+			for len(body) < h {
+				body = append(body, "")
+			}
 			body = append(body, "")
+			body = append(body, m.settingDesc(tw)...)
 		}
-		body = append(body, "")
-		body = append(body, m.settingDesc(tw)...)
 		switch m.set.mode {
 		case setNumber:
 			hint = m.t.NumberKeys
@@ -138,8 +140,8 @@ func scrollSpan(off, a, b, h, n int) int {
 	return max(0, min(off, n-h))
 }
 
-// settingsScroll запоминает прокрутку списка настроек так, чтобы выбранная строка
-// с описанием была видна.
+// settingsScroll запоминает прокрутку списка настроек так, чтобы выбранная строка (или
+// выбранный вариант раскрытого списка) была видна.
 func (m *Model) settingsScroll() {
 	if !m.set.open || !m.set.loaded || m.width <= 0 || m.height <= 0 {
 		return
@@ -155,15 +157,15 @@ const envNoteMinBody = 10
 // envNoteShown — строка про BD_* и глобальный конфиг видна: список настроек и окно не низкое.
 func (m Model) envNoteShown() bool {
 	_, bodyH := m.settingsBox()
-	return m.set.loaded && !m.set.loading && (m.set.mode == setMain || m.set.mode == setNumber) && bodyH >= envNoteMinBody
+	return m.set.loaded && !m.set.loading && m.set.mode != setConfirm && m.set.mode != setListEdit && bodyH >= envNoteMinBody
 }
 
 // listHeight — сколько строк тела занимает список настроек: без подсказки и строки про окружение.
 func (m Model) listHeight() int {
 	_, bodyH := m.settingsBox()
-	// Под списком — пустая строка и описание выбранной настройки (descRows), над
+	// Под списком — пустая строка и описание выбранной настройки (descArea), над
 	// подсказкой клавиш: описание стоит на месте, список не сдвигается.
-	h := bodyH - 1 - 1 - descRows
+	h := bodyH - 1 - m.descArea()
 	if m.envNoteShown() {
 		h--
 	}
@@ -184,6 +186,7 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 	lw = min(lw, max(6, tw*55/100))
 	sect := settings.Section(-1)
 	plain := lipgloss.NewStyle()
+	pickLine := -1 // строка выбранного варианта раскрытого списка
 	if n := m.set.snap.Failed; n > 0 {
 		// Упавшие config get не пропадают молча: число и r — повторить.
 		lines = append(lines, faintSt.Render(ansi.Truncate("⚠ "+m.t.ReadFailed(n), tw, "…")), "")
@@ -195,12 +198,7 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 				lines = append(lines, "")
 			}
 			sect = e.Section
-			title := sectionIcons[e.Section] + " " + m.t.SettingsSections[e.Section]
-			head := accentSt.Bold(true).Render(ansi.Truncate(title, tw, "…"))
-			if rest := tw - ansi.StringWidth(title) - 1; rest > 0 {
-				head += " " + faintSt.Render(strings.Repeat("─", rest))
-			}
-			lines = append(lines, head)
+			lines = append(lines, sectionHead(sectionIcons[e.Section]+" "+m.t.SettingsSections[e.Section], tw))
 		}
 		sel := i == m.set.cur
 		val, def := m.displayValue(e)
@@ -209,7 +207,8 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 			vst = faintSt
 		}
 		base := plain
-		if sel {
+		if sel && m.set.mode != setPick {
+			// Пока раскрыт список, выделен вариант, а не строка: одно выделение на экране.
 			base = selOn
 		}
 		label := pad(ansi.Truncate(m.t.SettingLabels[e.Key], lw, "…"), lw)
@@ -223,18 +222,17 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 					lines = append(lines, wrapIndent(errorSt, "⚠ "+m.set.inputErr, tw)...)
 				}
 			case setPick:
-				cur := m.set.snap.Effective(e)
+				cur, labels := 0, []string{}
 				for j, v := range pickValues(e) {
-					dot := "○ "
-					if v == cur {
-						dot = "● "
+					if v == m.set.snap.Effective(e) {
+						cur = j
 					}
-					l := "     " + dot + card.CleanLine(v)
-					if j == m.set.pickCur {
-						l = selOn.Render(fit(l, tw))
-					}
-					lines = append(lines, l)
+					labels = append(labels, card.CleanLine(v))
 				}
+				// Прокрутка — к выбранному варианту: список может быть длиннее окна.
+				a = len(lines) + m.set.pickCur
+				lines = append(lines, choiceLines(labels, cur, m.set.pickCur, tw)...)
+				pickLine = a
 			}
 		}
 		if sel && m.set.notice != "" {
@@ -245,6 +243,9 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 		}
 		if sel {
 			b = len(lines)
+			if pickLine >= 0 {
+				b = pickLine + 1
+			}
 		}
 	}
 	return lines, a, b
@@ -252,6 +253,24 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 
 // descRows — строки описания выбранной настройки внизу экрана.
 const descRows = 2
+
+// minListRows — меньше строк списка не бывает ради описания: в маленьком окне
+// описание уступает место списку.
+const minListRows = 3
+
+// descArea — строки под описание (пустая и descRows); 0, если иначе списку осталось бы
+// меньше minListRows.
+func (m Model) descArea() int {
+	_, bodyH := m.settingsBox()
+	h := bodyH - 1
+	if m.envNoteShown() {
+		h--
+	}
+	if h-1-descRows < minListRows {
+		return 0
+	}
+	return 1 + descRows
+}
 
 // sectionIcons — значки разделов экрана настроек bd.
 var sectionIcons = map[settings.Section]string{
@@ -264,7 +283,8 @@ func (m Model) settingDesc(tw int) []string {
 	if !ok {
 		return nil
 	}
-	lines := strings.Split(ansi.Wrap(m.t.SettingDescs[e.Key]+" · "+e.Key, tw, ""), "\n")
+	// Перенос только по пробелам: ключ bd (create.require-description) не рвётся на дефисе.
+	lines := strings.Split(ansi.Wordwrap(m.t.SettingDescs[e.Key]+" · "+e.Key, tw, ""), "\n")
 	if len(lines) > descRows {
 		lines = lines[:descRows]
 		lines[descRows-1] = ansi.Truncate(lines[descRows-1]+" …", tw, "…")

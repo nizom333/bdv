@@ -2,6 +2,8 @@ package app
 
 import (
 	"slices"
+
+	tea "github.com/charmbracelet/bubbletea"
 	"strings"
 	"testing"
 )
@@ -47,4 +49,55 @@ func TestSettingsSectionIcons(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.openSettings()
 	h.wantView("# IDs", "◐ Statuses & types", "✎ Creating issues")
+}
+
+// Выбор текущего значения — ничего не меняется: ни подтверждения, ни записи; Esc из
+// списка — тоже без записи.
+func TestSettingsPickCurrentIsNoop(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	h.openSettings()
+	h.gotoSetting("backup.enabled")
+	h.keys("enter", "enter")
+	if h.m.set.mode != setMain {
+		t.Fatalf("текущее значение ушло в подтверждение: режим %v", h.m.set.mode)
+	}
+	h.keys("enter", "j", "esc")
+	if h.m.set.mode != setMain {
+		t.Fatalf("Esc не закрыл список: режим %v", h.m.set.mode)
+	}
+	h.wantCount("config-set", 0)
+}
+
+// Открытый список вариантов не сдвигает описание и строку про окружение.
+func TestSettingsPickKeepsBottom(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	h.openSettings()
+	h.gotoSetting("issue_id_mode")
+	desc := h.lineOf("issue_id_mode")
+	h.keys("enter")
+	if got := h.lineOf("· issue_id_mode"); got != desc {
+		t.Fatalf("описание сдвинулось: %d → %d\n%s", desc, got, h.view())
+	}
+}
+
+// Маленькое окно: выбранная строка видна, описание уступает ей место.
+func TestSettingsTinyWindowShowsRow(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	for _, sz := range [][2]int{{24, 6}, {40, 7}} {
+		h.send(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
+		h.openSettings()
+		h.gotoSetting("backup.enabled")
+		h.wantFits(sz[0], sz[1], "маленькое окно")
+		h.wantView("Backups")
+		h.keys("esc")
+	}
+}
+
+// Ключ bd в описании не рвётся на дефисе.
+func TestSettingsDescKeyWhole(t *testing.T) {
+	h := settingsHarness(t, fixtureMain)
+	h.send(tea.WindowSizeMsg{Width: 60, Height: 30})
+	h.openSettings()
+	h.gotoSetting("create.require-description")
+	h.wantView("create.require-description")
 }

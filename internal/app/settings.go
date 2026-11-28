@@ -343,15 +343,18 @@ func (m *Model) pickSettingKey(k string) tea.Cmd {
 		m.set.pickCur = max(m.set.pickCur-1, 0)
 	case "enter", " ", "space":
 		m.set.mode = setMain
-		m.propose(e, vals[m.set.pickCur], setMain)
+		if v := vals[m.set.pickCur]; v != m.set.snap.Effective(e) {
+			m.propose(e, v, setMain)
+		}
 	case "esc":
 		m.set.mode = setMain
 	}
 	return nil
 }
 
-// editSetting — Enter/Space на строке: bool переключается, enum перебирается (оба —
-// через подтверждение), int/float открывают поле ввода, list — редактор списка.
+// editSetting — Enter/Space на строке: bool и enum раскрывают список вариантов
+// (pickSettingKey, затем подтверждение), int/float открывают поле ввода, list —
+// редактор списка.
 func (m *Model) editSetting(e settings.Entry) {
 	m.set.inputErr = ""
 	switch e.Kind {

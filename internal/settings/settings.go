@@ -249,23 +249,6 @@ func truthy(v string) bool {
 	return false
 }
 
-// Toggle — новое значение bool: противоположное действующему.
-func Toggle(e Entry, s Snapshot) string {
-	if truthy(s.Effective(e)) {
-		return "false"
-	}
-	return "true"
-}
-
-// Cycle — следующее значение enum после действующего; незнакомое — первый вариант.
-func Cycle(e Entry, s Snapshot) string {
-	i := slices.Index(e.Values, s.Effective(e))
-	if i < 0 {
-		return e.Values[0]
-	}
-	return e.Values[(i+1)%len(e.Values)]
-}
-
 // ProblemKind — почему ввод не принят.
 type ProblemKind int
 

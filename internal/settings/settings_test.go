@@ -146,35 +146,6 @@ func TestHashKeysHiddenInCounterMode(t *testing.T) {
 	}
 }
 
-func TestToggleAndCycle(t *testing.T) {
-	s := snap(map[string]string{"compaction_enabled": "false"}, map[string]string{"backup.enabled": "true"})
-	if got := Toggle(mustEntry(t, "compaction_enabled"), s); got != "true" {
-		t.Errorf("toggle false = %q", got)
-	}
-	if got := Toggle(mustEntry(t, "backup.enabled"), s); got != "false" {
-		t.Errorf("toggle true = %q", got)
-	}
-	// Не задан — умолчание false.
-	if got := Toggle(mustEntry(t, "export.auto"), s); got != "true" {
-		t.Errorf("toggle default = %q", got)
-	}
-	if got := Cycle(mustEntry(t, "issue_id_mode"), s); got != "counter" {
-		t.Errorf("cycle hash = %q", got)
-	}
-	s = snap(map[string]string{"issue_id_mode": "counter"}, map[string]string{"dolt.auto-commit": "batch"})
-	if got := Cycle(mustEntry(t, "issue_id_mode"), s); got != "hash" {
-		t.Errorf("cycle counter = %q", got)
-	}
-	if got := Cycle(mustEntry(t, "dolt.auto-commit"), s); got != "on" {
-		t.Errorf("cycle batch = %q", got)
-	}
-	// Незнакомое значение — первый вариант.
-	s = snap(nil, map[string]string{"validation.on-create": "strict"})
-	if got := Cycle(mustEntry(t, "validation.on-create"), s); got != "none" {
-		t.Errorf("cycle unknown = %q", got)
-	}
-}
-
 func TestCheckNumber(t *testing.T) {
 	s := snap(map[string]string{"max_hash_length": "6"}, nil)
 	min := mustEntry(t, "min_hash_length")

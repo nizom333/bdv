@@ -166,9 +166,7 @@ func (m Model) pageLines(tw int) (lines []string, curLine int) {
 	for _, d := range keymap.Defs {
 		lw = max(lw, ansi.StringWidth(m.keyLabel(d.Action)))
 	}
-	head := func(s string) string {
-		return accentSt.Bold(true).Render(s) + " " + faintSt.Render(strings.Repeat("─", max(0, tw-ansi.StringWidth(s)-1)))
-	}
+	head := func(s string) string { return sectionHead(s, tw) }
 	mark := func(line string, sel bool) string {
 		if sel {
 			return selOn.Render(fit(ansi.Strip(line), tw))
@@ -183,16 +181,15 @@ func (m Model) pageLines(tw int) (lines []string, curLine int) {
 		name := it.icon + " " + it.name(m.t)
 		lines = append(lines, mark("  "+pad(name, lw+2)+it.label(m), i == p.cur && !p.pick))
 		if p.pick && i == p.cur {
+			cur, labels := 0, []string{}
 			for j, c := range it.choices(m) {
-				dot := "○ "
 				if c.value == it.get(m.o.Prefs) {
-					dot = "● "
+					cur = j
 				}
-				lines = append(lines, mark("      "+dot+c.label, j == p.pickCur))
-				if j == p.pickCur {
-					curLine = len(lines) - 1
-				}
+				labels = append(labels, c.label)
 			}
+			curLine = len(lines) + p.pickCur
+			lines = append(lines, choiceLines(labels, cur, p.pickCur, tw)...)
 		}
 	}
 	lines = append(lines, "", head(m.t.SecKeys))
