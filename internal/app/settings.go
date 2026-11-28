@@ -33,6 +33,7 @@ const (
 	setNumber
 	setListEdit
 	setConfirm
+	setPick // раскрыт список вариантов (enum, да/нет) под строкой
 )
 
 // settingsReadConcurrency — сколько bd config get идёт одновременно: каждый — отдельный
@@ -79,6 +80,9 @@ type settingsState struct {
 	saveKey string            // ключ идущей записи
 	rowErr  map[string]string // ошибка записи под строкой, по ключу
 	notice  string            // отказ под выбранной строкой (u сломал бы min ≤ max); до следующей клавиши
+
+	// pickCur — выбранный вариант раскрытого списка (setPick).
+	pickCur int
 
 	// keys — страница «Клавиши bdv» (Tab, keyspage.go).
 	keys keysPage
@@ -275,6 +279,8 @@ func (m *Model) settingsKey(msg tea.KeyMsg) tea.Cmd {
 		cmd = m.numberKey(msg)
 	case setListEdit:
 		cmd = m.listEditKey(msg)
+	case setPick:
+		cmd = m.pickSettingKey(k)
 	default:
 		cmd = m.settingsMainKey(k)
 	}
@@ -312,15 +318,52 @@ func (m *Model) settingsMainKey(k string) tea.Cmd {
 	return nil
 }
 
+// pickValues — варианты настройки e для списка выбора: enum — её значения, да/нет —
+// false и true.
+func pickValues(e settings.Entry) []string {
+	if e.Kind == settings.Bool {
+		return []string{"false", "true"}
+	}
+	return e.Values
+}
+
+// pickSettingKey — клавиши раскрытого списка: j/k выбор, Enter — к подтверждению y,
+// Esc — отмена.
+func (m *Model) pickSettingKey(k string) tea.Cmd {
+	e, ok := m.set.current()
+	if !ok {
+		m.set.mode = setMain
+		return nil
+	}
+	vals := pickValues(e)
+	switch k {
+	case "j", "down":
+		m.set.pickCur = min(m.set.pickCur+1, len(vals)-1)
+	case "k", "up":
+		m.set.pickCur = max(m.set.pickCur-1, 0)
+	case "enter", " ", "space":
+		m.set.mode = setMain
+		m.propose(e, vals[m.set.pickCur], setMain)
+	case "esc":
+		m.set.mode = setMain
+	}
+	return nil
+}
+
 // editSetting — Enter/Space на строке: bool переключается, enum перебирается (оба —
 // через подтверждение), int/float открывают поле ввода, list — редактор списка.
 func (m *Model) editSetting(e settings.Entry) {
 	m.set.inputErr = ""
 	switch e.Kind {
-	case settings.Bool:
-		m.propose(e, settings.Toggle(e, m.set.snap), setMain)
-	case settings.Enum:
-		m.propose(e, settings.Cycle(e, m.set.snap), setMain)
+	case settings.Bool, settings.Enum:
+		// Выбор из списка под строкой; выбранное — через подтверждение y (pickSettingKey).
+		m.set.mode, m.set.pickCur = setPick, 0
+		cur := m.set.snap.Effective(e)
+		for i, v := range pickValues(e) {
+			if v == cur {
+				m.set.pickCur = i
+			}
+		}
 	case settings.Int, settings.Float:
 		m.set.mode = setNumber
 		m.set.input.SetValue(m.set.snap.Effective(e))

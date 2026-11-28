@@ -66,6 +66,13 @@ func (h *harness) openSettings() {
 	}
 }
 
+// pickNext — на строке «да/нет» или с вариантами: раскрыть список, выбрать следующий
+// вариант и перейти к подтверждению y.
+func (h *harness) pickNext() {
+	h.t.Helper()
+	h.keys("enter", "j", "enter")
+}
+
 // settingKey — ключ выбранной строки настроек.
 func (h *harness) settingKey() string {
 	if h.m.set.cur < 0 || h.m.set.cur >= len(h.m.set.rows) {
@@ -309,7 +316,7 @@ func TestSettingsBoolToggleApply(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.openSettings()
 	h.gotoSetting("create.require-description")
-	h.keys("enter")
+	h.pickNext()
 	h.wantView("create.require-description: false (default) → true", "y — apply · any other key — cancel")
 	lists := h.fake.Count("list")
 	h.keys("y")
@@ -322,8 +329,8 @@ func TestSettingsBoolToggleApply(t *testing.T) {
 	if h.m.set.mode != setMain || h.m.set.saving {
 		t.Fatalf("после записи: mode=%v saving=%v", h.m.set.mode, h.m.set.saving)
 	}
-	// Space тоже переключает.
-	h.keys("space")
+	// Space тоже раскрывает список.
+	h.keys("space", "j", "enter")
 	h.wantView("create.require-description: false (default) → true")
 }
 
@@ -333,7 +340,7 @@ func TestSettingsConfirmOnlyY(t *testing.T) {
 	h.openSettings()
 	h.gotoSetting("backup.enabled")
 	for _, k := range []string{"n", "esc", "Y", "enter", "q", "u"} {
-		h.keys("enter")
+		h.pickNext()
 		h.wantView("backup.enabled: false (default) → true")
 		h.keys(k)
 		if h.m.set.mode != setMain {
@@ -351,7 +358,7 @@ func TestSettingsConfirmTruncatedBlocksY(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.openSettings()
 	h.gotoSetting("issue_id_mode")
-	h.keys("enter")
+	h.pickNext()
 	h.wantView("Affects new tasks only")
 	h.send(tea.WindowSizeMsg{Width: 24, Height: 7})
 	h.wantFits(24, 7, "крошечное подтверждение")
@@ -369,7 +376,7 @@ func TestSettingsEnumWarnAndListReload(t *testing.T) {
 	h := settingsHarness(t, fixtureMain)
 	h.openSettings()
 	h.gotoSetting("issue_id_mode")
-	h.keys("enter")
+	h.pickNext()
 	h.wantView("issue_id_mode: hash (default) → counter", "⚠ Affects new tasks only; existing IDs do not change.")
 	lists := h.fake.Count("list")
 	h.fake.SetConfigList(`{"issue_prefix":"demo-app","issue_id_mode":"counter"}`)
@@ -384,11 +391,11 @@ func TestSettingsEnumWarnAndListReload(t *testing.T) {
 	}
 	// dolt.auto-commit: off и batch — с предупреждением, on — без.
 	h.gotoSetting("dolt.auto-commit")
-	h.keys("enter")
+	h.pickNext()
 	h.wantView("dolt.auto-commit: on (default) → off", "uncommitted")
 	h.keys("n")
 	h.gotoSetting("dolt.auto-push")
-	h.keys("enter")
+	h.pickNext()
 	h.wantView("dolt.auto-push: false (default) → true", "Needs a remote; concurrent pushes can corrupt data.")
 }
 
@@ -419,7 +426,7 @@ func TestSettingsSaveErrorInline(t *testing.T) {
 	h.gotoSetting("backup.enabled")
 	h.fake.Fail("config-set", "Error: \x1b[31mmigration freeze\x1b[0m\nsecond line", 14)
 	lists := h.fake.Count("list")
-	h.keys("enter", "y")
+	h.keys("enter", "j", "enter", "y")
 	h.wantView("⚠ not saved: Error: migration freeze")
 	h.wantNoView("second line")
 	if n := len(h.callsOf("config-list")); n != 2 {
@@ -437,7 +444,7 @@ func TestSettingsSavingBlocksInput(t *testing.T) {
 	h.openSettings()
 	h.gotoSetting("backup.enabled")
 	h.holdSave = true
-	h.keys("enter", "y")
+	h.keys("enter", "j", "enter", "y")
 	h.wantView("saving…")
 	h.keys("esc", "j", "enter", "u")
 	if !h.m.set.open || h.settingKey() != "backup.enabled" || h.m.set.mode != setMain {
@@ -459,7 +466,7 @@ func TestSettingsSavingBlocksInput(t *testing.T) {
 	h.openSettings()
 	h.holdSave = true
 	h.gotoSetting("backup.enabled")
-	h.keys("enter", "y", "ctrl+c")
+	h.keys("enter", "j", "enter", "y", "ctrl+c")
 	if !h.quit {
 		t.Fatal("Ctrl+C во время записи")
 	}
@@ -654,7 +661,7 @@ func TestSettingsWriteDiscipline(t *testing.T) {
 	h.keys("ctrl+s")
 	h.openSettings()
 	h.gotoSetting("backup.enabled")
-	h.keys("enter", "y")
+	h.keys("enter", "j", "enter", "y")
 	h.fake.SetConfigList(`{"issue_prefix":"demo-app","issue_id_mode":"counter"}`)
 	h.keys("esc")
 	h.openSettings()
@@ -710,6 +717,8 @@ func TestSettingsScreensFit(t *testing.T) {
 			h.keys("n", "esc")
 			h.gotoSetting("issue_id_mode")
 			h.keys("enter")
+			h.wantFits(w, ht, what+" список вариантов")
+			h.keys("j", "enter")
 			h.wantFits(w, ht, what+" подтверждение")
 			if w >= 70 {
 				h.fake.Fail("config-set", "Error: "+strings.Repeat("long failure ", 20), 1)
@@ -799,7 +808,7 @@ func TestSettingsRussian(t *testing.T) {
 	h.wantView("Настройки · demo-app", "ID задач", "Префикс ID", "hash (по умолчанию)",
 		"j k выбор · Enter изменить · u сброс · Tab настройки bdv · Esc назад", "меняется командой bd rename-prefix")
 	h.gotoSetting("issue_id_mode")
-	h.keys("enter")
+	h.pickNext()
 	h.wantView("issue_id_mode: hash (по умолчанию) → counter", "Действует только на новые задачи",
 		"y — применить · любая другая клавиша — отмена")
 }
@@ -850,7 +859,7 @@ func TestSettingsSaveTimeout(t *testing.T) {
 	h.openSettings()
 	h.gotoSetting("backup.enabled")
 	h.fake.Sleep("config-set", 3)
-	h.keys("enter", "y")
+	h.keys("enter", "j", "enter", "y")
 	h.wantView("⚠ not saved: bd did not respond in 0.3 s")
 }
 
@@ -862,7 +871,7 @@ func TestConfirmBelowMinSizeBlocksY(t *testing.T) {
 		h.send(tea.WindowSizeMsg{Width: 80, Height: 24})
 		h.openSettings()
 		h.gotoSetting("backup.enabled")
-		h.keys("enter")
+		h.pickNext()
 		h.wantView("backup.enabled: false (default) → true")
 		h.send(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
 		h.wantView("window too")

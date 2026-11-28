@@ -77,8 +77,16 @@ func (m Model) settingsView() string {
 		h := m.listHeight()
 		off := scrollSpan(m.set.off, a, b, h, len(lines))
 		body = lines[off:min(len(lines), off+h)]
-		if m.set.mode == setNumber {
+		for len(body) < h {
+			body = append(body, "")
+		}
+		body = append(body, "")
+		body = append(body, m.settingDesc(tw)...)
+		switch m.set.mode {
+		case setNumber:
 			hint = m.t.NumberKeys
+		case setPick:
+			hint = m.t.PickHint
 		}
 	}
 	if m.set.saving {
@@ -153,15 +161,18 @@ func (m Model) envNoteShown() bool {
 // listHeight — сколько строк тела занимает список настроек: без подсказки и строки про окружение.
 func (m Model) listHeight() int {
 	_, bodyH := m.settingsBox()
-	h := bodyH - 1
+	// Под списком — пустая строка и описание выбранной настройки (descRows), над
+	// подсказкой клавиш: описание стоит на месте, список не сдвигается.
+	h := bodyH - 1 - 1 - descRows
 	if m.envNoteShown() {
 		h--
 	}
 	return h
 }
 
-// settingsLines — строки списка настроек шириной tw: заголовки секций, строки
-// «название  значение», под выбранной — описание с ключом bd (или поле ввода с ошибкой),
+// settingsLines — строки списка настроек шириной tw: заголовки секций со значками, строки
+// «название  значение», под выбранной — поле ввода числа с ошибкой или список вариантов
+// (описание — внизу экрана, settingDesc: список при движении не сдвигается),
 // под строкой с ошибкой записи — ошибка. a, b — строки выбранной настройки (для прокрутки);
 // заголовок секции первой строки секции входит в них.
 func (m Model) settingsLines(tw int) (lines []string, a, b int) {
@@ -184,7 +195,12 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 				lines = append(lines, "")
 			}
 			sect = e.Section
-			lines = append(lines, accentSt.Bold(true).Render(ansi.Truncate(m.t.SettingsSections[e.Section], tw, "…")))
+			title := sectionIcons[e.Section] + " " + m.t.SettingsSections[e.Section]
+			head := accentSt.Bold(true).Render(ansi.Truncate(title, tw, "…"))
+			if rest := tw - ansi.StringWidth(title) - 1; rest > 0 {
+				head += " " + faintSt.Render(strings.Repeat("─", rest))
+			}
+			lines = append(lines, head)
 		}
 		sel := i == m.set.cur
 		val, def := m.displayValue(e)
@@ -200,13 +216,25 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 		lines = append(lines, row(base, tw, seg{" " + label + "  ", plain}, seg{val, vst}))
 		if sel {
 			a = start
-			if m.set.mode == setNumber {
+			switch m.set.mode {
+			case setNumber:
 				lines = append(lines, ansi.Truncate("   "+m.t.NumberPrompt+m.set.input.View(), tw, "…"))
 				if m.set.inputErr != "" {
 					lines = append(lines, wrapIndent(errorSt, "⚠ "+m.set.inputErr, tw)...)
 				}
-			} else {
-				lines = append(lines, wrapIndent(faintSt, m.t.SettingDescs[e.Key]+" · "+e.Key, tw)...)
+			case setPick:
+				cur := m.set.snap.Effective(e)
+				for j, v := range pickValues(e) {
+					dot := "○ "
+					if v == cur {
+						dot = "● "
+					}
+					l := "     " + dot + card.CleanLine(v)
+					if j == m.set.pickCur {
+						l = selOn.Render(fit(l, tw))
+					}
+					lines = append(lines, l)
+				}
 			}
 		}
 		if sel && m.set.notice != "" {
@@ -220,6 +248,31 @@ func (m Model) settingsLines(tw int) (lines []string, a, b int) {
 		}
 	}
 	return lines, a, b
+}
+
+// descRows — строки описания выбранной настройки внизу экрана.
+const descRows = 2
+
+// sectionIcons — значки разделов экрана настроек bd.
+var sectionIcons = map[settings.Section]string{
+	settings.IDs: "#", settings.StatusesTypes: "◐", settings.Creating: "✎", settings.Storage: "▤",
+}
+
+// settingDesc — описание выбранной настройки с ключом bd, не длиннее descRows строк.
+func (m Model) settingDesc(tw int) []string {
+	e, ok := m.set.current()
+	if !ok {
+		return nil
+	}
+	lines := strings.Split(ansi.Wrap(m.t.SettingDescs[e.Key]+" · "+e.Key, tw, ""), "\n")
+	if len(lines) > descRows {
+		lines = lines[:descRows]
+		lines[descRows-1] = ansi.Truncate(lines[descRows-1]+" …", tw, "…")
+	}
+	for i, l := range lines {
+		lines[i] = faintSt.Render(l)
+	}
+	return lines
 }
 
 // wrapIndent — текст s с отступом в три колонки, перенесённый по ширине tw, в стиле st.
