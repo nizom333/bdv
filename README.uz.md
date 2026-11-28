@@ -11,18 +11,18 @@
 [![Go Report Card](https://goreportcard.com/badge/github.com/nizom333/bdv)](https://goreportcard.com/report/github.com/nizom333/bdv)
 
 ```text
-demo-app  ◐ 2 in progress · ○ 8 open · ● 0 blocked · ⊘ 2 waiting
-  Tasks   Specs 2
-╭─ ◆ Tasks (10) ────────────────────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
+demo-app    Tasks   Specs 2
+
+╭─ ◆ Tasks (10) ─ ◐ 2 ○ 8 ⊘ 2 ──────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
 │ ▾ P0 · 1                              ││ Checkout flow                                               │
-│     ○ x2b Prices rounded wrong for JPY││  IN PROGRESS   P1  [epic]                                   │
-│ ▾ P1 · 7                              ││ #shop #payments                                             │
-│   ▾ ◐ k3f Checkout flow               ││ created 2026-11-18 · updated 2026-11-20                     │
-│       ◐ k3f.2 Payment provider integr…││                                                             │
-│       ○ P2 k3f.3 ⊘ Order confirmation…││ Description ─────────────────────────────────────────────── │
-│       ○ P2 k3f.4 ⊘ Retry failed payme…││ Customers can pay for the cart in one step.                 │
-│   ▾ ○ p7a Product search              ││                                                             │
-│       ○ p7a.1 Search index for produc…││ ## Scope                                                    │
+│     ○ x2b Prices rounded wrong for JPY││ ─────────────────────────────────────────────────────────── │
+│ ▾ P1 · 7                              ││ Status     IN PROGRESS    Priority  P1                      │
+│   ▾ ◐ k3f Checkout flow               ││ Type      epic                                              │
+│       ◐ k3f.2 Payment provider integr…││ Labels    shop · payments                                   │
+│       ○ P2 k3f.3 ⊘ Order confirmation…││ Created   2026-11-18      Updated   2026-11-20              │
+│       ○ P2 k3f.4 ⊘ Retry failed payme…││                                                             │
+│   ▾ ○ p7a Product search              ││ Description ─────────────────────────────────────────────── │
+│       ○ p7a.1 Search index for produc…││ Customers can pay for the cart in one step.                 │
 │       ○ P2 p7a.2 Typo-tolerant queries││                                                             │
 │ ▾ P3 · 1                              ││ • Card payments through the payment provider                │
 │     ○ m4e Upgrade Go toolchain        ││ • Order confirmation email                                  │

@@ -16,17 +16,18 @@ import (
 type prefChoice struct{ value, label string }
 
 // prefItem — настройка интерфейса: значок и название строки, варианты по порядку
-// списка, чтение и запись значения в prefs.Prefs, значение по умолчанию (u). short —
-// подпись значения в строке, если не подпись варианта; note — пометка после неё.
+// списка, чтение и запись значения в prefs.Prefs, значение по умолчанию (u; в файл оно
+// пишется пустым — setPref). rowLabel — подпись значения в строке, если не подпись
+// варианта; note — пометка после неё.
 type prefItem struct {
-	icon    string
-	name    func(t *i18n.Catalog) string
-	choices func(m Model) []prefChoice
-	get     func(p prefs.Prefs) string
-	set     func(p *prefs.Prefs, v string)
-	def     string
-	short   func(v string) string
-	note    func(m Model) string
+	icon     string
+	name     func(t *i18n.Catalog) string
+	choices  func(m Model) []prefChoice
+	get      func(p prefs.Prefs) string
+	set      func(p *prefs.Prefs, v string)
+	def      string
+	rowLabel func(v string) string
+	note     func(m Model) string
 }
 
 // prefItems — настройки интерфейса на странице, по порядку.
@@ -61,12 +62,7 @@ var prefItems = []prefItem{
 			}
 			return p.Card
 		},
-		set: func(p *prefs.Prefs, v string) {
-			p.Card = v
-			if v == prefs.CardRight {
-				p.Card = "" // по умолчанию: в файле не нужно
-			}
-		},
+		set: func(p *prefs.Prefs, v string) { p.Card = v },
 		def: prefs.CardRight,
 	},
 	{
@@ -83,15 +79,10 @@ var prefItems = []prefItem{
 			}
 			return out
 		},
-		get: func(p prefs.Prefs) string { return theme.Lookup(p.Theme).Name },
-		set: func(p *prefs.Prefs, v string) {
-			p.Theme = v
-			if v == theme.Terminal {
-				p.Theme = "" // по умолчанию: в файле не нужно
-			}
-		},
-		def:   theme.Terminal,
-		short: func(v string) string { return theme.Lookup(v).Title }, // образцы — только в списке
+		get:      func(p prefs.Prefs) string { return theme.Lookup(p.Theme).Name },
+		set:      func(p *prefs.Prefs, v string) { p.Theme = v },
+		def:      theme.Terminal,
+		rowLabel: func(v string) string { return theme.Lookup(v).Title }, // образцы — только в списке
 	},
 }
 
@@ -99,8 +90,8 @@ var prefItems = []prefItem{
 func (it prefItem) label(m Model) string {
 	v := it.get(m.o.Prefs)
 	l := v
-	if it.short != nil {
-		l = it.short(v)
+	if it.rowLabel != nil {
+		l = it.rowLabel(v)
 	} else {
 		for _, c := range it.choices(m) {
 			if c.value == v {
@@ -137,6 +128,9 @@ func swatch(th theme.Theme) string {
 // setPref ставит настройку it в значение v и сохраняет настройки интерфейса.
 func (m *Model) setPref(it prefItem, v string) tea.Cmd {
 	p := m.o.Prefs
+	if v == it.def {
+		v = "" // значение по умолчанию в файле не нужно
+	}
 	it.set(&p, v)
 	cmd := m.applyPrefs(p)
 	if m.o.SavePrefs != nil {

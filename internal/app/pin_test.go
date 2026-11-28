@@ -68,3 +68,24 @@ func TestPinReleasedOnMove(t *testing.T) {
 		t.Fatalf("закрытая осталась после ухода выбора: %v", h.m.VisibleIDs())
 	}
 }
+
+// Закреплённая задача внутри закрытого родителя (он виден только контекстом): выбор
+// ушёл на родителя — закрепление снято, родитель пропал, а курсор и карточка стоят на
+// одной и той же видимой строке.
+func TestPinReleaseKeepsCursorConsistent(t *testing.T) {
+	const fx = `[
+{"id":"p","title":"Родитель","status":"closed","priority":2,"issue_type":"epic","created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:00Z"},
+{"id":"p.1","title":"Ребёнок","status":"closed","priority":2,"issue_type":"task","parent":"p","created_at":"2026-11-02T10:00:00Z","updated_at":"2026-11-02T10:00:00Z"},
+{"id":"o","title":"Открытая","status":"open","priority":2,"issue_type":"task","created_at":"2026-11-03T10:00:00Z","updated_at":"2026-11-03T10:00:00Z"}
+]`
+	h := newFlatHarness(t, fx, func(o *Options) { o.InitialID = "p.1" })
+	h.wantSelected("p.1")
+	h.keys("k")
+	ids := h.m.VisibleIDs()
+	if !slices.Contains(ids, h.m.SelectedID()) {
+		t.Fatalf("выбрана %q, а в списке %v", h.m.SelectedID(), ids)
+	}
+	if r, ok := h.m.current(); !ok || r.Key() != h.m.SelectedID() {
+		t.Fatalf("курсор на %v, выбор %q", r.Key(), h.m.SelectedID())
+	}
+}

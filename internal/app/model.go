@@ -903,18 +903,30 @@ func (m *Model) selectIndex(i int, force bool) tea.Cmd {
 	}
 	i = max(0, min(i, len(m.rows)-1))
 	id := m.rows[i].Key()
+	if m.opts.Pin != "" && id != m.opts.Pin {
+		// Выбор уходит с закреплённой задачи (reveal): она снова под фильтрами. Строки
+		// пересчитываются; если строки id больше нет (контекст закреплённой), выбор — на
+		// ближайшую видимую, как при исчезновении задачи (targetIndex).
+		m.opts.Pin = ""
+		m.computeRows()
+		if len(m.rows) == 0 {
+			return m.selectIndex(0, force)
+		}
+		if i = m.indexOf(id); i < 0 {
+			prev := m.selected
+			m.selected = id
+			i = m.targetIndex(m.forest)
+			m.selected = prev
+		}
+		i = max(0, min(i, len(m.rows)-1))
+		id = m.rows[i].Key()
+	}
 	changed := id != m.selected
 	if changed && m.selected != "" {
 		// Сообщение вроде «задача … не найдена» живёт до следующей смены выбора.
 		m.status = ""
 	}
 	m.cursor, m.selected = i, id
-	if m.opts.Pin != "" && id != m.opts.Pin {
-		// Выбор ушёл с закреплённой задачи (reveal): она снова под фильтрами.
-		m.opts.Pin = ""
-		m.computeRows()
-		m.cursor = max(0, m.indexOf(id))
-	}
 	m.scrollTree()
 	// Сводка группы зависит от фильтров и поиска, поэтому перерисовывается всегда; она дешёвая.
 	if changed || force || m.rows[i].IsGroup {
@@ -954,7 +966,7 @@ func (m Model) tabGap() int {
 // на обе панели; иначе как обычно.
 // Решает высота тела без поля комментария: открытое поле не перекидывает раскладку.
 func (m Model) bottom() bool {
-	return m.o.Prefs.Card == prefs.CardBottom && !m.narrow() && m.height-m.chromeRows() >= minBottomBody
+	return m.o.Prefs.Card == prefs.CardBottom && !m.narrow() && m.bodyRows() >= minBottomBody
 }
 
 // minBottomBody — меньше строк тела — карточка снизу не помещается рядом со списком.
@@ -989,11 +1001,14 @@ func (m Model) cardRows() int {
 // minCardRows — меньше строк тела карточка снизу не показывается.
 const minCardRows = 3
 
+// bodyRows — строки тела экрана: окно без chromeRows (поле комментария не вычтено).
+func (m Model) bodyRows() int { return max(0, m.height-m.chromeRows()) }
+
 // treeHeight — высота тела панелей: окно без chromeRows и открытого поля комментария.
 // Если рядом с полем не остаётся minPanelBody строк, панели скрыты (0), а поле
 // занимает всё тело. Списку и карточке достаётся по treeRows и cardRows.
 func (m Model) treeHeight() int {
-	h := max(0, m.height-m.chromeRows())
+	h := m.bodyRows()
 	if !m.commenting {
 		return h
 	}
