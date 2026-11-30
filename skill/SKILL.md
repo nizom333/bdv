@@ -25,4 +25,5 @@ bdv sits on top of bd in any project with a `.beads` folder. bd stays the tool f
 - IDs may be short: `12` resolves to `<prefix>-12` when it is unique.
 - Change groups through `bdv group`, so the name check and short IDs apply.
 - To work through a group, run `bdv group next <group>`, do that task, close it with `bd close <id>`, then ask for `next` again.
+- Never start a task whose `waits` is not empty: its blockers come first. Take a blocker that is `ready` (or its own blocker, down the chain), finish and close it, then come back. `bdv group next` already returns only ready tasks.
 - The task queue (one task per new session) runs only inside the bdv TUI. Point the user at the `a` key on the group in the Specs tab.

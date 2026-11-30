@@ -113,31 +113,43 @@ type Catalog struct {
 	WheelSelectLabel                string
 	WheelScrollLabel                string
 	PickHint                        string // клавиши списка вариантов
-	LangLocked                      string // BDV_LANG задан: он главнее настройки
-	PrefsSaveFailedFmt              string
-	KeysHint                        string            // клавиши страницы
-	KeysHintNoDB                    string            // клавиши страницы без базы: без Tab
-	KeysCapture                     string            // ждём новую клавишу
-	KeysWhere                       string            // где хранятся свои клавиши
-	KeyTakenFmt                     string            // клавиша %s занята действием %s
-	KeyReservedFmt                  string            // клавишу %s нельзя отдать действию
-	KeyPinnedFmt                    string            // клавиша %s — только для действия %s
-	KeyDefaultFmt                   string            // пометка изменённой: умолчание %s
-	KeysSaveFailedFmt               string            // config.json не записан
-	ConfigBusy                      string            // config.json занят другим bdv (files.ErrLocked)
-	KeysBrokenFmt                   string            // раздел keys не прочитался
-	KeysNoSaveBroken                string            // клавиши не сохраняются: раздел keys битый
-	KeysNoSaveNoHome                string            // клавиши не сохраняются: некуда (нет домашней папки)
-	KeyLabels                       map[string]string // keymap.Action → название действия
-	CopiedTitle                     string            // Y: скопирован заголовок
-	CopiedDesc                      string            // D: скопировано описание
-	CopiedCard                      string            // M: скопирована карточка markdown
-	NothingToCopy                   string            // копировать нечего: пустое поле или заголовок группы
-	CopyFailedFmt                   string
-	MouseOffToggle                  string // перехват мыши выключен (S)
-	SearchHint                      string // подсказка клавиши поиска справа
-	HelpHint                        string // подсказка клавиши справки справа
-	CommentHint                     string // подсказка клавиши комментария справа
+	// Окно «Сначала — обязательные задачи» (a, A на задаче, которая ждёт других).
+	BlockedTitle       string
+	BlockedWaitsFmt    string // «%s «%s» ждёт других задач»: короткий id, заголовок
+	BlockedStart       string // «Начать можно с:»
+	BlockedInWork      string // пометка задачи в работе
+	BlockedMissing     string // пометка задачи, которой нет в списке
+	BlockedCycle       string // блокеры ждут друг друга по кругу
+	BlockedKeysStart   string // клавиши на готовой задаче
+	BlockedKeysOpen    string // на задаче в работе
+	BlockedKeysGo      string // на прочих
+	BlockedKeysClose   string // список пуст
+	BlockedNoSession   string // o: сессии задачи нет или она закрыта
+	LangLocked         string // BDV_LANG задан: он главнее настройки
+	PrefsSaveFailedFmt string
+	KeysHint           string            // клавиши страницы
+	KeysHintNoDB       string            // клавиши страницы без базы: без Tab
+	KeysCapture        string            // ждём новую клавишу
+	KeysWhere          string            // где хранятся свои клавиши
+	KeyTakenFmt        string            // клавиша %s занята действием %s
+	KeyReservedFmt     string            // клавишу %s нельзя отдать действию
+	KeyPinnedFmt       string            // клавиша %s — только для действия %s
+	KeyDefaultFmt      string            // пометка изменённой: умолчание %s
+	KeysSaveFailedFmt  string            // config.json не записан
+	ConfigBusy         string            // config.json занят другим bdv (files.ErrLocked)
+	KeysBrokenFmt      string            // раздел keys не прочитался
+	KeysNoSaveBroken   string            // клавиши не сохраняются: раздел keys битый
+	KeysNoSaveNoHome   string            // клавиши не сохраняются: некуда (нет домашней папки)
+	KeyLabels          map[string]string // keymap.Action → название действия
+	CopiedTitle        string            // Y: скопирован заголовок
+	CopiedDesc         string            // D: скопировано описание
+	CopiedCard         string            // M: скопирована карточка markdown
+	NothingToCopy      string            // копировать нечего: пустое поле или заголовок группы
+	CopyFailedFmt      string
+	MouseOffToggle     string // перехват мыши выключен (S)
+	SearchHint         string // подсказка клавиши поиска справа
+	HelpHint           string // подсказка клавиши справки справа
+	CommentHint        string // подсказка клавиши комментария справа
 
 	// Вкладки (v1.4): строка вкладок, заголовки левой панели, пустые панели и ошибки.
 	TabTasks           string
@@ -464,6 +476,11 @@ func (c *Catalog) NoMatches(q string) string { return fmt.Sprintf(c.NoMatchesFmt
 
 // NotFound — задачи id нет в списке.
 func (c *Catalog) NotFound(id string) string { return fmt.Sprintf(c.NotFoundFmt, id) }
+
+// BlockedWaits — заголовок окна «Сначала»: задача short «title» ждёт других задач.
+func (c *Catalog) BlockedWaits(short, title string) string {
+	return fmt.Sprintf(c.BlockedWaitsFmt, short, title)
+}
 
 // CopiedCommand — тост после C: команда агенту в буфере.
 func (c *Catalog) CopiedCommand(cmd string) string { return fmt.Sprintf(c.CopiedCommandFmt, cmd) }

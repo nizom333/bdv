@@ -132,6 +132,8 @@ func (m Model) View() string {
 		return m.agentView()
 	case ovStatusWin:
 		return m.statusWinView()
+	case ovBlocked:
+		return m.blockedView()
 	}
 	// Поле комментария и строка имени группы — внизу главного экрана.
 	return m.mainView()

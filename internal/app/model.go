@@ -307,6 +307,8 @@ type Model struct {
 	// clicked — строка списка (Row.Key), по которой только что кликнули: второй клик по
 	// ней — как Enter (treeClick). Клавиша и колесо его сбрасывают.
 	clicked string
+	// bw — окно «Сначала — обязательные задачи» (blocked.go).
+	bw blockedWin
 
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State

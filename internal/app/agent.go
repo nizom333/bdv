@@ -214,15 +214,21 @@ func (m Model) projectDir() string {
 	return m.o.InitDir
 }
 
-// agentTarget — выбранная задача для отправки; ok=false — тост, что нечего отправлять.
-func (m *Model) agentTarget() (ok bool, cmd tea.Cmd) {
+// agentTarget — выбранная задача для отправки; ok=false — тост, что нечего отправлять,
+// или окно «Сначала» (blocked.go): задача ждёт других. quick — клавиша A.
+func (m *Model) agentTarget(quick bool) (ok bool, cmd tea.Cmd) {
 	if m.o.Agents == nil {
 		return false, m.showToast(warn(m.t.AgentUnavailable), toastFor)
 	}
 	// Файл настроек мог измениться (или его исправили): окно — по свежему.
 	m.o.Agents.Reload()
-	if m.selectedIssue() == nil {
+	iss := m.selectedIssue()
+	if iss == nil {
 		return false, m.showToast(m.t.AgentPickTask, toastFor)
+	}
+	if m.forest.Waiting(iss.ID) {
+		// Задача ждёт других: агенту — сначала их (blocked.go).
+		return false, m.openBlocked(iss, quick)
 	}
 	return true, nil
 }
@@ -236,7 +242,7 @@ func (m *Model) showToast(s string, d time.Duration) tea.Cmd {
 
 // openAgent открывает окно для выбранной задачи и запускает сбор списка.
 func (m *Model) openAgent() tea.Cmd {
-	if ok, cmd := m.agentTarget(); !ok {
+	if ok, cmd := m.agentTarget(false); !ok {
 		return cmd
 	}
 	m.initAgent()
@@ -662,7 +668,7 @@ func (m *Model) agentLaunch(acc agent.Account) tea.Cmd {
 // со строкой «запускаю…» (список не собирается): видно, что происходит, а ответ
 // запуска его закроет.
 func (m *Model) quickLaunch() tea.Cmd {
-	if ok, cmd := m.agentTarget(); !ok {
+	if ok, cmd := m.agentTarget(true); !ok {
 		return cmd
 	}
 	last := m.o.Agents.Config().LastAccount

@@ -168,3 +168,44 @@ func TestWaitingNoAlloc(t *testing.T) {
 		t.Fatalf("Waiting: %v аллокаций", n)
 	}
 }
+
+// StartFirst — с чего начать, чтобы взяться за задачу: блокеры по цепочке до задач,
+// которые уже ничего не ждут (или которых нет в выборке), без повторов, по приоритету.
+func TestStartFirst(t *testing.T) {
+	f := Build([]bd.Issue{
+		// app ждёт api и docs; api ждёт db и schema; schema ждёт db; db ничего не ждёт.
+		blocks(iss("app", "", "open", "task", 2, "01"), "api", "docs", "done"),
+		blocks(iss("api", "", "open", "task", 1, "02"), "db", "schema"),
+		blocks(iss("schema", "", "open", "task", 1, "03"), "db"),
+		iss("db", "", "open", "task", 2, "04"),
+		iss("docs", "", "in_progress", "task", 0, "05"),
+		iss("done", "", "closed", "task", 0, "06"),
+		// lost ждёт задачу вне выборки.
+		blocks(iss("lost", "", "open", "task", 2, "07"), "gone"),
+		// a и b ждут друг друга, loop ждёт a.
+		blocks(iss("a", "", "open", "task", 2, "08"), "b"),
+		blocks(iss("b", "", "open", "task", 2, "09"), "a"),
+		blocks(iss("loop", "", "open", "task", 2, "10"), "a"),
+		// mix ждёт db (P2, раньше создана) и fresh (P2, позже) и old (P2, раньше всех).
+		blocks(iss("mix", "", "open", "task", 2, "11"), "fresh", "db", "old"),
+		iss("fresh", "", "open", "task", 2, "12"),
+		iss("old", "", "open", "task", 2, "00"),
+	})
+	for _, c := range []struct {
+		id   string
+		want []string
+	}{
+		{"app", []string{"docs", "db"}},         // docs P0 выше db P2; закрытый done не держит
+		{"api", []string{"db"}},                 // db — и сам блокер, и блокер schema: один раз
+		{"db", nil},                             // ничего не ждёт
+		{"lost", []string{"gone"}},              // задачи нет в выборке — её и надо сделать
+		{"loop", nil},                           // круг: начать не с чего
+		{"mix", []string{"old", "db", "fresh"}}, // равный приоритет — по дате создания
+		{"nope", nil},                           // задачи нет
+		{"done", nil},                           // закрытой ждать нечего
+	} {
+		if got := f.StartFirst(c.id); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("StartFirst(%q) = %v, want %v", c.id, got, c.want)
+		}
+	}
+}

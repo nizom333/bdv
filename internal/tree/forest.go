@@ -2,6 +2,7 @@
 package tree
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 
@@ -181,6 +182,56 @@ func (f *Forest) Waiting(id string) bool {
 func (f *Forest) Ready(id string) bool {
 	is, ok := f.byID[id]
 	return ok && is.Status == "open" && !f.Waiting(id)
+}
+
+// StartFirst — с чего начать, чтобы взяться за задачу id: её открытые блокеры
+// (BlockedBy), а вместо блокера, который сам ждёт, — его блокеры, и так по цепочке до
+// задач, которые уже ничего не ждут, или которых нет в лесу (их тоже надо сделать
+// сначала). Без повторов; по приоритету, затем по дате создания и id; задачи вне леса —
+// в конце. Пусто — id ничего не ждёт или блокеры ждут друг друга по кругу.
+func (f *Forest) StartFirst(id string) []string {
+	if !f.Waiting(id) {
+		return nil
+	}
+	seen := map[string]bool{id: true}
+	var out []string
+	var walk func(id string)
+	walk = func(id string) {
+		for _, b := range f.BlockedBy(id) {
+			if seen[b] {
+				continue
+			}
+			seen[b] = true
+			if f.Waiting(b) {
+				walk(b)
+			} else {
+				out = append(out, b)
+			}
+		}
+	}
+	walk(id)
+	slices.SortStableFunc(out, func(a, b string) int {
+		x, okx := f.byID[a]
+		y, oky := f.byID[b]
+		switch {
+		case !okx || !oky:
+			return cmp.Compare(boolInt(!okx), boolInt(!oky))
+		case x.Priority != y.Priority:
+			return cmp.Compare(x.Priority, y.Priority)
+		case !x.CreatedAt.Equal(y.CreatedAt):
+			return x.CreatedAt.Compare(y.CreatedAt)
+		}
+		return cmp.Compare(a, b)
+	})
+	return out
+}
+
+// boolInt — 1 для true: false раньше true при сортировке.
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // Ancestors — предки от корня к родителю, без самого id.

@@ -19,6 +19,7 @@ const (
 	ovQueue             // окно очереди (queue.go)
 	ovAgent             // окно отправки агенту (agent.go)
 	ovStatusWin         // окно статусов f (statuswin.go)
+	ovBlocked           // окно «Сначала — обязательные задачи» (blocked.go)
 )
 
 // overlay — открытое поверх экрана. Порядок проверки — на случай, если флаги разошлись:
@@ -37,6 +38,8 @@ func (m Model) overlay() overlay {
 		return ovAgent
 	case m.statusWin.open:
 		return ovStatusWin
+	case m.bw.open:
+		return ovBlocked
 	}
 	return noOverlay
 }

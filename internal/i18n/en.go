@@ -56,6 +56,17 @@ var en = &Catalog{
 	WheelSelectLabel:      "moves the selection",
 	WheelScrollLabel:      "scrolls the list",
 	PickHint:              "j k choose · Enter set · Esc cancel",
+	BlockedTitle:          "Do these first",
+	BlockedWaitsFmt:       "%s \"%s\" waits for other tasks: an agent will not get it until they are done.",
+	BlockedStart:          "Start with:",
+	BlockedInWork:         "in progress",
+	BlockedMissing:        "not in the list",
+	BlockedCycle:          "These tasks wait for each other in a circle: check the links with bd dep.",
+	BlockedKeysStart:      "Enter start it · ↑↓ choose · Esc cancel",
+	BlockedKeysOpen:       "Enter open its session · ↑↓ choose · Esc cancel",
+	BlockedKeysGo:         "Enter go to the task · ↑↓ choose · Esc cancel",
+	BlockedKeysClose:      "Esc close",
+	BlockedNoSession:      "no live session for this task",
 	PrefsSaveFailedFmt:    "⚠ settings not saved: %s",
 	LangLocked:            "BDV_LANG is set — it wins",
 	KeysHint:              "j k move · Enter change · u default · Tab bd settings · Esc back",
@@ -523,6 +534,7 @@ Tabs:        {k:[} {k:]} switch Tasks · Specs · Decisions · Memory · Templat
              Memory — notes bd keeps for agents (bd remember) · empty Decisions, Templates and Memory are hidden
              {k:c}, {k:f} and {k:/} work in Specs and Decisions; {k:R}, {k:p} and {k:e} only in Tasks; 1-9 in a spec card open the ticket in Tasks
 Agent:       {k:a} Claude Code sessions: Enter send · c copy · n new · ←→ account · o open · e command · s settings · {k:A} new session at once
+             a task that waits for others (⊘) goes first to "Do these first": Enter starts a ready one (▶)
 Groups:      {k:v} mark · Shift+↑↓ mark a range · {k:t} add to group · {k:T} remove · Esc clear · groups are in Specs
              bdv group --help — groups from the command line (for agents: --json)
 Queue:       {k:a} on a group (or "Queue of tickets" for an epic) · Enter start · Space pause · x then y stop · o session

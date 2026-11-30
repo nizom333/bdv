@@ -43,6 +43,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return m.agentKey(msg)
 		case ovStatusWin:
 			return m.statusWinKey(msg)
+		case ovBlocked:
+			return m.blockedKey(msg)
 		}
 	}
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !m.typing {
@@ -598,13 +600,18 @@ func (m *Model) keepSelection(prev string) tea.Cmd {
 
 // --- Переходы по связям ---
 
-// jump выбирает links[n-1] текущей карточки, делая задачу видимой. Из вкладок Specs
-// и Decisions переход ведёт во вкладку Tasks: там видны все задачи.
+// jump выбирает links[n-1] текущей карточки (goToTask).
 func (m *Model) jump(n int) tea.Cmd {
 	if n < 1 || n > len(m.links) {
 		return nil
 	}
-	id := m.links[n-1]
+	return m.goToTask(m.links[n-1])
+}
+
+// goToTask выбирает задачу id, делая её видимой (reveal). Из вкладок Specs и Decisions
+// переход ведёт во вкладку Tasks: там видны все задачи. Задачи нет — пишет об этом в
+// статус, выбор на месте.
+func (m *Model) goToTask(id string) tea.Cmd {
 	// switched — переход сменил вкладку: Tasks могла помнить выбранной ту же задачу,
 	// и без force карточка осталась бы карточкой прежней вкладки (тело и ссылки).
 	switched := false

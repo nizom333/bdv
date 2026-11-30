@@ -55,7 +55,7 @@ bdv is careful with your data. The only writes are: adding a comment (`m`), sent
 - **`bd init`** offer in a directory without a database, with hash or sequential IDs.
 - **Queue**: a group's tasks or an epic's tickets one by one, each in a new background session; the next starts once bd has closed the previous one.
 - **Your own groups** on top of specs: `v` marks tasks, `t` puts them in a group (the bd label `group:<name>`), the group shows in Specs with progress and execution order; `bdv group` does the same from the command line, with `--json` for agents; `bdv list --group …` lists tasks by group, and `bdv skill install` teaches Claude Code agents to use both.
-- **Send a task to Claude Code**: `a` lists your Claude Code sessions (every account) and types `/implement <id>` into the one you pick, or starts a new background session with it (`A`).
+- **Send a task to Claude Code**: `a` lists your Claude Code sessions (every account) and types `/implement <id>` into the one you pick, or starts a new background session with it (`A`). A task that waits for other open tasks (`⊘`) is not sent: bdv shows which tasks to do first instead.
 - **Copy** ID, title, description or the whole card as markdown (`y`, `Y`, `D`, `M`).
 - **Languages**: English and Russian interface (`BDV_LANG`).
 - Mouse: the wheel and clicks, narrow mode for small terminals, light and dark terminal themes.
@@ -171,7 +171,11 @@ A session line has no extra words: the icon shows its state in colour (green `�
 
 The list covers the project folder and its subfolders (worktrees, nested packages). `c` copies the command on any line. `o` opens a background session (`claude attach`, `Ctrl+Z` comes back) or a session in a Herdr terminal (`hc attach`, `Ctrl+\` comes back) right in bdv's terminal. The mouse works too: the wheel moves the selection, a click selects a line, a second click on it sends.
 
-`Enter` on **New session** (or `n` on any line) runs `claude --bg -n <id> "<command>"` in the project folder; the account is shown on that line as `← main →`, and `←` `→` switch it. The toast offers `o` to open the new session. `A` does the same at once with the account you used last. `e` edits the template for this send (`{id}`, `{short}`, `{title}`); `Ctrl+S` while editing saves it as the default.
+`Enter` on **New session** (or `n` on any line) runs `claude --bg -n <id> "<command>"` in the project folder; the account is shown on that line as `← main →`, and `←` `→` switch it. The toast offers `o` to open the new session. `A` does the same at once with the account you used last.
+
+A task that waits for other open tasks (`⊘`, bd `blocks` links) goes to an agent only after them: `a` and `A` on it open **Do these first** instead of the sessions. It lists the tasks to start with: the blockers, and for a blocker that waits too, its own blockers, down to tasks that wait for nothing, higher priority first. `Enter` on a ready one (`▶`) selects it and starts it the way you asked for the first one: `a` opens the sessions window, `A` starts a new session at once. On a task in progress `Enter` (or `o`) opens its session when bdv sent it there and the session is alive, otherwise `Enter` takes you to the task. There is no way around it from bdv: if a link is wrong, remove it in bd (`bd dep remove`).
+
+`e` edits the template for this send (`{id}`, `{short}`, `{title}`); `Ctrl+S` while editing saves it as the default.
 
 An epic is a spec (`/to-spec` puts the spec into the epic's description, `/to-tickets` makes the tickets its children), so for an epic the command is `/implement-spec <id>`; it has its own template in the agent settings. bdv does not close the epic: `bd epic close-eligible` closes epics whose tickets are all closed.
 

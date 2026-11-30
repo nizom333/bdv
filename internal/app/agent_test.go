@@ -179,10 +179,11 @@ func newFakeAgents() *fakeAgents {
 	}
 }
 
-// agentHarness — bdv с подменой сессий; выбрана задача ep.1.
+// agentHarness — bdv с подменой сессий; выбрана задача ep.1. Здесь она ничего не ждёт
+// (fixtureFree), иначе a и A открыли бы окно «Сначала» (blocked.go).
 func agentHarness(t *testing.T, f *fakeAgents, opts ...func(*Options)) *harness {
 	t.Helper()
-	h := newFlatHarness(t, fixtureMain, append([]func(*Options){func(o *Options) {
+	h := newFlatHarness(t, fixtureFree(), append([]func(*Options){func(o *Options) {
 		o.Agents = f
 		o.ProjectDir = "/p/proj"
 		o.Project = "proj"
@@ -194,6 +195,11 @@ func agentHarness(t *testing.T, f *fakeAgents, opts ...func(*Options)) *harness 
 	h.keys("j")
 	h.wantSelected("ep.1")
 	return h
+}
+
+// fixtureFree — fixtureMain, где ep.1 не ждёт bl.
+func fixtureFree() string {
+	return strings.Replace(fixtureMain, `,{"issue_id":"ep.1","depends_on_id":"bl","type":"blocks"}`, "", 1)
 }
 
 // agentBox — строки окна агента с экрана (между его уголками), без рамки.

@@ -55,7 +55,7 @@ bdv maʼlumotlaringizga ehtiyotkorlik bilan munosabatda boʻladi. Yozish amallar
 - Bazasiz papkada **`bd init`** taklifi, xesh yoki ketma-ket ID bilan.
 - **Navbat**: guruh vazifalari yoki epik tiketlari birma-bir, har biri yangi fon sessiyada; keyingisi — bd oldingisini yopgach.
 - **Oʻz guruhlaringiz** spekalar ustida: `v` vazifalarni belgilaydi, `t` ularni guruhga qoʻyadi (bd yorligʻi `group:<nom>`), guruh Specs da progress va bajarilish tartibi bilan koʻrinadi; `bdv group` — xuddi shu buyruqlar qatoridan, agentlar uchun `--json` bilan; `bdv list --group …` vazifalarni guruh boʻyicha koʻrsatadi, `bdv skill install` esa Claude Code agentlariga ikkala buyruqdan foydalanishni oʻrgatadi.
-- **Vazifani Claude Code ga yuborish**: `a` Claude Code sessiyalarini (barcha akkauntlar) koʻrsatadi va tanlanganiga `/implement <id>` ni yozadi yoki shu buyruq bilan yangi fon sessiyasini ishga tushiradi (`A`).
+- **Vazifani Claude Code ga yuborish**: `a` Claude Code sessiyalarini (barcha akkauntlar) koʻrsatadi va tanlanganiga `/implement <id>` ni yozadi yoki shu buyruq bilan yangi fon sessiyasini ishga tushiradi (`A`). Boshqa yopilmagan vazifalarni kutayotgan vazifa (`⊘`) yuborilmaydi: bdv avval nimani qilish kerakligini koʻrsatadi.
 - ID, sarlavha, tavsif yoki butun kartochkani markdown koʻrinishida **nusxalash** (`y`, `Y`, `D`, `M`).
 - **Tillar**: ingliz va rus interfeysi (`BDV_LANG`).
 - Sichqoncha: gʻildirak va bosishlar, kichik oynalar uchun tor rejim, terminalning yorugʻ va qorongʻi mavzulari.
@@ -171,7 +171,11 @@ Sessiya qatorida ortiqcha soʻz yoʻq: belgi holatni rang bilan koʻrsatadi (yas
 
 Roʻyxatga loyiha papkasi va uning ichki papkalari (worktree, ichki paketlar) kiradi. `c` istalgan qatorda buyruqni nusxalaydi. `o` fon sessiyasini (`claude attach`, orqaga — `Ctrl+Z`) yoki Herdr terminalidagi sessiyani (`hc attach`, orqaga — `Ctrl+\`) toʻgʻridan-toʻgʻri bdv terminalida ochadi. Sichqoncha ham ishlaydi: gʻildirak tanlovni suradi, bosish qatorni tanlaydi, unga ikkinchi bosish yuboradi.
 
-**Yangi sessiya** qatorida `Enter` (yoki istalgan qatorda `n`) loyiha papkasida `claude --bg -n <id> "<buyruq>"` ni ishga tushiradi; akkaunt shu qatorda `← main →` koʻrinishida turadi, `←` `→` uni almashtiradi. Xabar yangi sessiyani ochish uchun `o` ni taklif qiladi. `A` xuddi shuni darhol, oxirgi marta tanlangan akkaunt bilan qiladi. `e` shablonni shu yuborish uchun oʻzgartiradi (`{id}`, `{short}`, `{title}`); tahrir paytida `Ctrl+S` uni standart sifatida saqlaydi.
+**Yangi sessiya** qatorida `Enter` (yoki istalgan qatorda `n`) loyiha papkasida `claude --bg -n <id> "<buyruq>"` ni ishga tushiradi; akkaunt shu qatorda `← main →` koʻrinishida turadi, `←` `→` uni almashtiradi. Xabar yangi sessiyani ochish uchun `o` ni taklif qiladi. `A` xuddi shuni darhol, oxirgi marta tanlangan akkaunt bilan qiladi.
+
+Boshqa yopilmagan vazifalarni kutayotgan vazifa (`⊘`, bd `blocks` bogʻlanishlari) agentga faqat ulardan keyin beriladi: undagi `a` va `A` sessiyalar oʻrniga **Do these first** oynasini ochadi. Unda nimadan boshlash kerakligi: blokerlar, oʻzi ham kutayotgan bloker oʻrniga esa uning blokerlari — hech narsani kutmaydigan vazifalargacha; muhimrogʻi yuqorida. Tayyor vazifada (`▶`) `Enter` uni tanlaydi va birinchisini qanday soʻragan boʻlsangiz, shunday ishga tushiradi: `a` — sessiyalar oynasi, `A` — darhol yangi sessiya. Ishdagi vazifada `Enter` (yoki `o`) bdv uni yuborgan va hali tirik sessiyani ochadi, aks holda `Enter` vazifaga oʻtadi. bdv chetlab oʻtib ishga tushirmaydi: bogʻlanish ortiqcha boʻlsa, uni bd da olib tashlang (`bd dep remove`).
+
+`e` shablonni shu yuborish uchun oʻzgartiradi (`{id}`, `{short}`, `{title}`); tahrir paytida `Ctrl+S` uni standart sifatida saqlaydi.
 
 Epik — bu speka (`/to-spec` spekani epik tavsifiga yozadi, `/to-tickets` tiketlarni uning bolalari qiladi), shuning uchun epik uchun buyruq `/implement-spec <id>`; uning shabloni agent sozlamalarida alohida. bdv epikni yopmaydi: `bd epic close-eligible` barcha tiketlari yopilgan epiklarni yopadi.
 
