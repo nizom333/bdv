@@ -1,13 +1,13 @@
 # nizom333/bdv statistics
 
-Updated 2026-11-25 by `.github/workflows/stats.yml`.
+Updated 2026-11-30 by `.github/workflows/stats.yml`.
 
 | Metric | Value |
 |---|---|
 | Stars | 0 |
 | Forks | 0 |
 | Watchers | 0 |
-| Release downloads (all time) | 23 |
+| Release downloads (all time) | 55 |
 | Views since tracking started | 0 |
 | Clones since tracking started | 0 |
 
