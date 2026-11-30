@@ -162,7 +162,10 @@ func TestAgentNewAccountSurvivesSettings(t *testing.T) {
 	h := agentHarness(t, f)
 	h.keys("a")
 	h.wantView("← work →")
-	h.keys("s", "j", "j", "j", " ", "esc") // скрыть office
+	h.keys("s", "j", "j", "j", "j", " ", "esc") // скрыть office
+	if !slices.Equal(f.accountSets, []string{"/h/.claude-office|office|true"}) {
+		t.Fatalf("hidden = %v", f.accountSets)
+	}
 	h.wantView("← work →")
 	h.keys("n")
 	if !slices.Equal(f.launches, []string{"/h/.claude-work|/p/proj|ep.1|/implement ep.1"}) {

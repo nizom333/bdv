@@ -31,7 +31,8 @@ type Agents interface {
 	Accounts() []agent.Account
 	List(ctx context.Context, accs []agent.Account) agent.Listing
 	Send(ctx context.Context, s agent.Session, text string) error
-	Launch(ctx context.Context, acc agent.Account, dir, name, text string) (agent.Launched, error)
+	// Launch: system — правило сессии (agent.ProgressPrompt), "" — без него.
+	Launch(ctx context.Context, acc agent.Account, dir, name, text, system string) (agent.Launched, error)
 	// OpenCmd — команда, открывающая сессию в этом терминале; nil — не открыть.
 	OpenCmd(s agent.Session) *exec.Cmd
 	// Настройки (s в окне): все аккаунты со скрытыми, имя и скрытие, файл настроек.
@@ -655,12 +656,22 @@ func (m *Model) agentEnter() tea.Cmd {
 func (m *Model) agentLaunch(acc agent.Account) tea.Cmd {
 	m.ag.busy = m.t.AgentLaunching
 	dir, name, text, root, ag := m.projectDir(), m.ag.issue, m.ag.cmd(), m.ctx, m.o.Agents
+	rule := m.sessionRule(name, m.ag.epic)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, agentLaunchTimeout)
 		defer cancel()
-		l, err := ag.Launch(ctx, acc, dir, name, text)
+		l, err := ag.Launch(ctx, acc, dir, name, text, rule)
 		return agentLaunchedMsg{issue: name, acc: acc, cmd: text, l: l, err: err}
 	}
+}
+
+// sessionRule — правило новой сессии задачи id: прогресс по шагам (agent.ProgressPrompt).
+// Эпику его не дают — его прогресс считают тикеты; выключено в настройках — никому.
+func (m Model) sessionRule(id string, epic bool) string {
+	if epic || m.o.Agents.Config().NoProgress {
+		return ""
+	}
+	return agent.ProgressPrompt(id)
 }
 
 // quickLaunch — клавиша A: новая сессия в последнем аккаунте без выбора. Аккаунт

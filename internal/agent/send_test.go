@@ -205,7 +205,7 @@ func TestUnsafeTextIsNeverSent(t *testing.T) {
 				t.Fatalf("Send(%q) via %v = %v, want ErrUnsafeText", text, sess.Route, err)
 			}
 		}
-		if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", text); !errors.Is(err, ErrUnsafeText) {
+		if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", text, ""); !errors.Is(err, ErrUnsafeText) {
 			t.Fatalf("Launch(%q) = %v", text, err)
 		}
 		if len(f.calls) != 0 {
@@ -217,7 +217,7 @@ func TestUnsafeTextIsNeverSent(t *testing.T) {
 func TestLaunchSanitizesName(t *testing.T) {
 	f := newFakeRun()
 	f.out["claude --bg -n nexus-app-rus.1 /implement x"] = "backgrounded · aa · nexus-app-rus.1\n"
-	if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "--nexus app/rus.1\x1b", "/implement x"); err != nil {
+	if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "--nexus app/rus.1\x1b", "/implement x", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.called("claude"); !slices.Equal(got, []string{"claude --bg -n nexus-app-rus.1 /implement x"}) {

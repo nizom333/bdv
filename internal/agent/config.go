@@ -23,6 +23,9 @@ type Config struct {
 	SpecCommand string `json:"spec_command,omitempty"`
 	// QueueCommand — шаблон задачи очереди; "" — DefaultQueueCommand (queue.go).
 	QueueCommand string `json:"queue_command,omitempty"`
+	// NoProgress — не давать новой сессии задачи правило прогресса (ProgressPrompt);
+	// по умолчанию правило даётся.
+	NoProgress bool `json:"no_progress,omitempty"`
 	// LastAccount — папка аккаунта последней новой сессии (клавиша A).
 	LastAccount string        `json:"last_account,omitempty"`
 	Accounts    []AccountConf `json:"accounts,omitempty"`

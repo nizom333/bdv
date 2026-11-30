@@ -2,7 +2,10 @@
 // comments add, init, config set, config unset и label add/remove (свои группы).
 package bd
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Dep — связь задачи с другой задачей.
 type Dep struct {
@@ -36,6 +39,8 @@ type Issue struct {
 	AcceptanceCriteria string `json:"acceptance_criteria"`
 	// IsTemplate — шаблон-молекула bd: такие задачи bd list отдаёт только с --include-templates.
 	IsTemplate bool `json:"is_template"`
+	// Metadata — свои поля задачи (bd update --set-metadata); bdv читает из них прогресс.
+	Metadata map[string]json.RawMessage `json:"metadata"`
 }
 
 // Related — связанная задача в bd show.

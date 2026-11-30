@@ -31,6 +31,7 @@ type fakeAgents struct {
 	lists       int
 	sent        []string // «сессия: текст»
 	launches    []string // «аккаунт|папка|имя|текст»
+	systems     []string // правило сессии каждого запуска ("" — без правила)
 	opened      []string // OpenCmd: «аккаунт|id» или «аккаунт|hc:терминал»
 	saved       []agent.Config
 	accountSets []string // SetAccount: «папка|имя|скрыт»
@@ -135,8 +136,9 @@ func (f *fakeAgents) Send(_ context.Context, s agent.Session, text string) error
 	f.sent = append(f.sent, s.Name+": "+text)
 	return f.sendErr
 }
-func (f *fakeAgents) Launch(_ context.Context, acc agent.Account, dir, name, text string) (agent.Launched, error) {
+func (f *fakeAgents) Launch(_ context.Context, acc agent.Account, dir, name, text, system string) (agent.Launched, error) {
 	f.launches = append(f.launches, acc.Dir+"|"+dir+"|"+name+"|"+text)
+	f.systems = append(f.systems, system)
 	return f.launched, f.launchErr
 }
 func (f *fakeAgents) OpenCmd(s agent.Session) *exec.Cmd {
@@ -326,6 +328,9 @@ func TestAgentLaunchNewSession(t *testing.T) {
 		t.Fatalf("launches = %v", f.launches)
 	}
 	h.wantStatus("✓ new session ep.1 (office) · o open")
+	if !slices.Equal(f.systems, []string{agent.ProgressPrompt("ep.1")}) {
+		t.Fatalf("session rule = %q", f.systems)
+	}
 	if f.cfg.LastAccount != "/h/.claude-office" {
 		t.Fatalf("last account not saved: %+v", f.cfg)
 	}
@@ -333,6 +338,22 @@ func TestAgentLaunchNewSession(t *testing.T) {
 	h.keys("o")
 	if !slices.Equal(f.opened, []string{"/h/.claude-office|claude attach d85d"}) {
 		t.Fatalf("attached = %v", f.opened)
+	}
+}
+
+// Правило прогресса — только у задачи без своих тикетов: эпику (/implement-spec) его не
+// дают, прогресс эпика — его тикеты. Выключено в настройках — не дают никому.
+func TestAgentLaunchProgressRule(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("k", "a", "g", "j", "enter") // эпик ep: над «New session» — очередь тикетов
+	if len(f.systems) != 1 || f.systems[0] != "" || !strings.HasSuffix(f.launches[0], "|/implement-spec ep") {
+		t.Fatalf("epic: launches %q rules %q", f.launches, f.systems)
+	}
+	f.cfg.NoProgress, f.cfg.LastAccount = true, "/h/.claude-office"
+	h.keys("j", "A") // ep.1, сразу новая сессия
+	if len(f.systems) != 2 || f.systems[1] != "" || !strings.HasSuffix(f.launches[1], "|/implement ep.1") {
+		t.Fatalf("progress off: launches %q rules %q", f.launches, f.systems)
 	}
 }
 
@@ -550,11 +571,30 @@ func TestAgentSettingsTemplate(t *testing.T) {
 	h.wantView("❯ /go ep.1")
 }
 
+// Пункт «progress» под шаблонами: Enter и Space переключают правило прогресса новых
+// сессий; значение сохраняется сразу.
+func TestAgentSettingsProgress(t *testing.T) {
+	f := newFakeAgents()
+	h := agentHarness(t, f)
+	h.keys("a", "s", "j", "j")
+	h.wantView("▸ progress", "on", "task sessions plan 3-6 steps, bdv shows %")
+	h.keys("enter")
+	if len(f.saved) != 1 || !f.saved[0].NoProgress {
+		t.Fatalf("saved = %+v", f.saved)
+	}
+	h.wantView("▸ progress", "off", "saved")
+	h.keys(" ")
+	if len(f.saved) != 2 || f.saved[1].NoProgress {
+		t.Fatalf("saved = %+v", f.saved)
+	}
+	h.wantView("▸ progress", "on")
+}
+
 func TestAgentSettingsRenameAndHide(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	lists := f.lists
-	h.keys("a", "s", "j", "j", "j")
+	h.keys("a", "s", "j", "j", "j", "j")
 	h.wantView("office", "shown", "/h/.claude-office")
 	h.keys("enter")
 	h.wantView("new name · empty — the folder name")
@@ -583,7 +623,7 @@ func TestAgentSettingsKeepsOneAccount(t *testing.T) {
 	f := newFakeAgents()
 	f.accs = []agent.Account{accMain}
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", "j", " ")
+	h.keys("a", "s", "j", "j", "j", " ")
 	if len(f.accountSets) != 0 {
 		t.Fatalf("the last account was hidden: %v", f.accountSets)
 	}
@@ -648,7 +688,7 @@ func TestAgentSettingsCloseDropsOldRows(t *testing.T) {
 	// Пока список собирается заново, строк скрытого аккаунта нет: по ним уже не отправить.
 	f := newFakeAgents()
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", "j", "j", " ")
+	h.keys("a", "s", "j", "j", "j", "j", " ")
 	h.holdAg = true
 	h.keys("esc")
 	h.wantView("looking for sessions…")
@@ -699,7 +739,7 @@ func TestAgentSettingsRefusesUnsafeTemplate(t *testing.T) {
 func TestAgentSettingsRefusesDuplicateName(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", "j", "j", "enter", "ctrl+u")
+	h.keys("a", "s", "j", "j", "j", "j", "enter", "ctrl+u")
 	h.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("main"), Paste: true})
 	h.keys("enter")
 	if len(f.accountSets) != 0 {
@@ -735,7 +775,7 @@ func TestAgentResetNameKeepsUnique(t *testing.T) {
 	f.accs = append(f.accs, agent.Account{Name: "office", Dir: "/h/.claude-other"})
 	f.accs[1].Name = "rh"
 	h := agentHarness(t, f)
-	h.keys("a", "s", "j", "j", "j", "enter", "ctrl+u", "enter")
+	h.keys("a", "s", "j", "j", "j", "j", "enter", "ctrl+u", "enter")
 	if len(f.accountSets) != 0 {
 		t.Fatalf("reset to a taken folder name saved: %v", f.accountSets)
 	}
@@ -746,7 +786,7 @@ func TestAgentResetNameKeepsUnique(t *testing.T) {
 
 func TestAgentRenameMainStartsWithItsName(t *testing.T) {
 	h := agentHarness(t, newFakeAgents())
-	h.keys("a", "s", "j", "j", "enter")
+	h.keys("a", "s", "j", "j", "j", "enter")
 	h.wantView("▸ main", "new name")
 }
 

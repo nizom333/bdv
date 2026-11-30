@@ -223,6 +223,9 @@ type Catalog struct {
 	AgentNameHint        string // подсказка при правке имени аккаунта
 	AgentDefaultTemplate string
 	AgentSpecTemplate    string // шаблон для эпиков (спек)
+	AgentProgress        string // пункт настроек: правило прогресса новых сессий
+	AgentProgressHint    string
+	AgentOn, AgentOff    string
 	// Вкладка «Сессии».
 	TabSessions          string
 	SessionsTitleFmt     string // заголовок панели: число сессий

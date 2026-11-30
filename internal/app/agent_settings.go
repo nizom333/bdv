@@ -13,8 +13,8 @@ import (
 
 // --- Настройки агента: s в окне отправки ---
 //
-// Пункты: 0 — шаблон команды по умолчанию, 1 — шаблон для эпиков, дальше — аккаунты
-// (со скрытыми) под заголовком. Всё
+// Пункты: 0 — шаблон команды по умолчанию, 1 — шаблон для эпиков, 2 — правило прогресса
+// новых сессий (вкл/выкл), дальше — аккаунты (со скрытыми) под заголовком. Всё
 // сохраняется сразу в настройки bdv; Esc возвращает к списку сессий, он собирается
 // заново: имена и скрытие уже новые.
 
@@ -31,7 +31,7 @@ const (
 // agentSettings — экран настроек в окне агента.
 type agentSettings struct {
 	open    bool
-	cur     int             // 0 — шаблон, 1 — шаблон эпиков, 2… — аккаунты
+	cur     int             // 0 — шаблон, 1 — шаблон эпиков, 2 — прогресс, 3… — аккаунты
 	off     int             // прокрутка строк
 	accs    []agent.Account // все аккаунты, со скрытыми
 	editAcc agent.Account   // аккаунт, имя которого правится
@@ -40,18 +40,21 @@ type agentSettings struct {
 // stateW — ширина колонки «показан/скрыт» в настройках.
 const stateW = 8
 
-// tplItems — пунктов-шаблонов над аккаунтами: по умолчанию и для эпиков.
-const tplItems = 2
+// Пункты раздела «Команды» над аккаунтами: шаблоны по умолчанию и для эпиков, прогресс.
+const (
+	itemProgress = 2 // правило прогресса новых сессий (agent.Config.NoProgress)
+	cmdItems     = 3
+)
 
-// Строки списка настроек: разделитель «Команды», шаблоны, разделитель «Аккаунты»,
+// Строки списка настроек: разделитель «Команды», его пункты, разделитель «Аккаунты»,
 // аккаунты.
 
 // lines — число строк списка настроек.
-func (s agentSettings) lines() int { return 2 + tplItems + len(s.accs) }
+func (s agentSettings) lines() int { return 2 + cmdItems + len(s.accs) }
 
 // rowOfItem — строка списка пункта i.
 func rowOfItem(i int) int {
-	if i < tplItems {
+	if i < cmdItems {
 		return i + 1
 	}
 	return i + 2
@@ -60,16 +63,16 @@ func rowOfItem(i int) int {
 // itemOfRow — пункт строки списка; -1 — разделитель или мимо.
 func (s agentSettings) itemOfRow(r int) int {
 	switch {
-	case r >= 1 && r <= tplItems:
+	case r >= 1 && r <= cmdItems:
 		return r - 1
-	case r >= tplItems+2 && r-2 < tplItems+len(s.accs):
+	case r >= cmdItems+2 && r-2 < cmdItems+len(s.accs):
 		return r - 2
 	}
 	return -1
 }
 
-// acc — аккаунт пункта i (i ≥ tplItems).
-func (s agentSettings) acc(i int) agent.Account { return s.accs[i-tplItems] }
+// acc — аккаунт пункта i (i ≥ cmdItems).
+func (s agentSettings) acc(i int) agent.Account { return s.accs[i-cmdItems] }
 
 // openAgentSettings — s в окне: экран настроек с курсором на шаблоне.
 func (m *Model) openAgentSettings() {
@@ -91,7 +94,7 @@ func (m *Model) closeAgentSettings() tea.Cmd {
 // agentSettingsKey — клавиши экрана настроек (поле ввода обрабатывает agentEditKey).
 func (m *Model) agentSettingsKey(k string) tea.Cmd {
 	c := &m.ag.conf
-	n := tplItems + len(c.accs)
+	n := cmdItems + len(c.accs)
 	switch k {
 	case "esc", "q":
 		return m.closeAgentSettings()
@@ -112,11 +115,17 @@ func (m *Model) agentSettingsKey(k string) tea.Cmd {
 			return m.startEdit(editDefault, m.o.Agents.Config().Template())
 		case 1:
 			return m.startEdit(editSpec, m.o.Agents.Config().SpecTemplate())
+		case itemProgress:
+			m.toggleProgress()
+			return nil
 		}
 		c.editAcc = c.acc(c.cur)
 		return m.startEdit(editName, m.accName(c.editAcc))
 	case " ":
-		if c.cur >= tplItems {
+		switch {
+		case c.cur == itemProgress:
+			m.toggleProgress()
+		case c.cur >= cmdItems:
 			m.toggleAccount(c.acc(c.cur))
 		}
 		return nil
@@ -133,7 +142,7 @@ func (m *Model) agentSettingsScroll() {
 	c := &m.ag.conf
 	_, h := m.agentBox()
 	r := rowOfItem(c.cur)
-	if c.cur == 0 || c.cur == tplItems {
+	if c.cur == 0 || c.cur == cmdItems {
 		r-- // первый пункт секции — вместе с её разделителем
 	}
 	if r < c.off {
@@ -151,6 +160,17 @@ func (m *Model) startEdit(k editKind, v string) tea.Cmd {
 	m.ag.input.SetValue(v)
 	m.ag.input.CursorEnd()
 	return m.ag.input.Focus()
+}
+
+// toggleProgress включает или выключает правило прогресса новых сессий задач.
+func (m *Model) toggleProgress() {
+	cfg := m.o.Agents.Config()
+	cfg.NoProgress = !cfg.NoProgress
+	if err := m.o.Agents.SaveConfig(cfg); err != nil {
+		m.ag.note = m.configFailed(err)
+		return
+	}
+	m.ag.note = m.t.AgentSaved
 }
 
 // toggleAccount скрывает или показывает аккаунт; последний видимый не скрывается:
@@ -270,7 +290,7 @@ func (m Model) agentSettingsLines(iw, tw, h int, air bool) []string {
 			cur = " ▸ "
 		}
 		base := rowBase(i == c.cur, true)
-		if i >= tplItems && c.acc(i).Hidden && i != c.cur {
+		if i >= cmdItems && c.acc(i).Hidden && i != c.cur {
 			base = base.Faint(true)
 		}
 		return row(base, iw, append([]seg{{cur, plain}}, segs...)...)
@@ -289,10 +309,11 @@ func (m Model) agentSettingsLines(iw, tw, h int, air bool) []string {
 		sep(m.t.AgentCommandsSection),
 		item(0, seg{pad(m.t.AgentDefaultTemplate, nw) + "  ", faintSt}, val(0, card.CleanLine(cfg.Template()), boldSt)),
 		item(1, seg{pad(m.t.AgentSpecTemplate, nw) + "  ", faintSt}, val(1, card.CleanLine(cfg.SpecTemplate()), boldSt)),
+		item(itemProgress, seg{pad(m.t.AgentProgress, nw) + "  ", faintSt}, seg{m.onOff(!cfg.NoProgress), boldSt}),
 		sep(m.t.AgentAccounts),
 	}
 	for i, a := range c.accs {
-		it := tplItems + i
+		it := cmdItems + i
 		state := m.t.AgentShown
 		if a.Hidden {
 			state = m.t.AgentHiddenState
@@ -320,7 +341,7 @@ func (m Model) agentSettingsLines(iw, tw, h int, air bool) []string {
 
 // settingsNameW — ширина колонки имени в настройках.
 func (m Model) settingsNameW() int {
-	w := max(ansi.StringWidth(m.t.AgentDefaultTemplate), ansi.StringWidth(m.t.AgentSpecTemplate))
+	w := max(ansi.StringWidth(m.t.AgentDefaultTemplate), ansi.StringWidth(m.t.AgentSpecTemplate), ansi.StringWidth(m.t.AgentProgress))
 	for _, a := range m.ag.conf.accs {
 		w = max(w, ansi.StringWidth(m.accName(a)))
 	}
@@ -344,7 +365,9 @@ func (m Model) agentSettingsHint() string {
 	switch {
 	case m.ag.note != "":
 		return m.ag.note
-	case m.ag.conf.cur < tplItems:
+	case m.ag.conf.cur == itemProgress:
+		return faintSt.Render(m.t.AgentProgressHint)
+	case m.ag.conf.cur < cmdItems:
 		return faintSt.Render(m.t.AgentTemplateHint)
 	case m.ag.editing:
 		return faintSt.Render(m.t.AgentNameHint)
@@ -364,4 +387,12 @@ func (m *Model) settingsClick(r int) tea.Cmd {
 	}
 	c.cur, m.ag.note = i, ""
 	return nil
+}
+
+// onOff — «вкл» или «выкл» на языке интерфейса.
+func (m Model) onOff(on bool) string {
+	if on {
+		return m.t.AgentOn
+	}
+	return m.t.AgentOff
 }

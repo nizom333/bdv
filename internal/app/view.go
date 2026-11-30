@@ -349,7 +349,8 @@ func row(base lipgloss.Style, w int, segs ...seg) string {
 
 // treeLine — строка дерева шириной w: отступ, маркер, цветная иконка статуса,
 // приоритет (при группах — только если он не равен приоритету группы), короткий ID,
-// у ждущей задачи (tree.Forest.Waiting) красный blockedMark, и заголовок. Заголовок группы жирный: маркер, P<n> в цвете приоритета и число
+// у ждущей задачи (tree.Forest.Waiting) красный blockedMark, заголовок и справа процент
+// плана агента. Заголовок группы жирный: маркер, P<n> в цвете приоритета и число
 // видимых задач группы. Выбранная строка — на фоне во всю ширину, контекст приглушён.
 func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 	base := rowBase(selected, focused)
@@ -393,7 +394,8 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 		// Ждущая задача (не закрыта, есть открытый блокер): красный ⊘ между ID и заголовком.
 		segs = append(segs, seg{" " + blockedMark, card.StatusStyle("blocked")})
 	}
-	return row(base, w, append(segs, seg{" " + title, plain})...)
+	// Справа — процент задачи по плану агента (card.TaskPercent), если план есть.
+	return withRight(base, w, append(segs, seg{" " + title, plain}), card.TaskPercent(r.Issue))
 }
 
 // topBar — верхняя строка: имя проекта, вкладки и справа ход очереди. Числа задач по

@@ -122,11 +122,11 @@ func (m *Model) queueLaunch(is *bd.Issue, acc agent.Account) tea.Cmd {
 	id := card.CleanLine(is.ID)
 	text := agent.Config{Command: m.qe.Queue().Command}.Expand(id, card.CleanLine(strings.TrimPrefix(is.ID, m.prefix)), card.CleanLine(is.Title))
 	save := m.queueSaved()
-	dir, root, ag := m.projectDir(), m.ctx, m.o.Agents
+	dir, root, ag, rule := m.projectDir(), m.ctx, m.o.Agents, m.sessionRule(id, isSpec(is))
 	return tea.Batch(save, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, agentLaunchTimeout)
 		defer cancel()
-		l, err := ag.Launch(ctx, acc, dir, id, text)
+		l, err := ag.Launch(ctx, acc, dir, id, text, rule)
 		return queueLaunchedMsg{issue: id, acc: acc, l: l, err: err}
 	})
 }
@@ -491,6 +491,11 @@ func (m Model) queueLines() []string {
 			now := card.CleanLine(strings.TrimPrefix(q.Current, m.prefix))
 			if q.Name != "" {
 				now = m.t.QueueNow(now, card.CleanLine(q.Name))
+			}
+			if is, ok := m.forest.Issue(q.Current); ok {
+				if p := card.TaskPercent(is); p != "" {
+					now += " · " + p
+				}
 			}
 			if s, seen, _ := m.qe.Session(); seen && s.Blocked {
 				now += " · " + card.StatusStyle("blocked").Render(m.t.QueueWaitsYou)

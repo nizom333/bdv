@@ -752,6 +752,34 @@ func ProgressBar(done, total int) string {
 		ruleSt.Render(strings.Repeat("░", progressCells-n)) + " " + fmt.Sprintf("%d/%d", done, total)
 }
 
+// TaskProgress — прогресс задачи по плану агента (bd.Issue.Progress): полоса,
+// «сделано/всего», процент и текущий шаг — «█████░░░ 3/5 · 60% · тесты». Плана нет — "".
+func TaskProgress(is *bd.Issue) string {
+	p, ok := is.Progress()
+	if !ok {
+		return ""
+	}
+	s := ProgressBar(p.Done, p.Total) + faint.Render(" · ") + percent(p)
+	if step := CleanLine(p.Step); step != "" {
+		s += faint.Render(" · ") + step
+	}
+	return s
+}
+
+// TaskPercent — процент задачи для строки списка, «60%»; плана нет — "".
+func TaskPercent(is *bd.Issue) string {
+	p, ok := is.Progress()
+	if !ok {
+		return ""
+	}
+	return percent(p)
+}
+
+// percent — «60%» цветом задачи в работе (цвета темы берутся при отрисовке).
+func percent(p bd.Progress) string {
+	return StatusStyle("in_progress").Render(fmt.Sprintf("%d%%", p.Percent()))
+}
+
 // Doc — карточка записи, которая не задача (память bd, формула, шаблон на вкладке
 // Templates): заголовок жирным с переносом, приглушённая строка meta (если есть) и текст
 // как markdown. Текст bd очищается (Clean, CleanLine, safeANSI); строки не шире width.
@@ -1011,6 +1039,8 @@ func headerFields(in Input, t *i18n.Catalog) [][]field {
 	}
 	if in.Progress != "" {
 		rows = append(rows, []field{{t.FieldProgress, in.Progress}})
+	} else if p := TaskProgress(is); p != "" {
+		rows = append(rows, []field{{t.FieldProgress, p}})
 	}
 	rows = append(rows, []field{{t.FieldCreated, date(is.CreatedAt.Local())}, {t.FieldUpdated, date(is.UpdatedAt.Local())}})
 	if is.ClosedAt != nil {
