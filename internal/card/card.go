@@ -689,8 +689,6 @@ func (b *builder) issueLine(is *bd.Issue) {
 	b.link(id, ref(is.Status, is.Priority, id, CleanLine(is.Title)))
 }
 
-// ticketLine — «[n] └→ ◐ P1 id  Заголовок  ⊘ waits a, b»: справа то, чего тикет ждёт,
-// или «▶ ready»; заголовок укорачивается, чтобы правая часть была видна.
 // waitLine — строка «⊘ text» под полями карточки шириной w: перенос по простому тексту,
 // затем знак в начале красится цветом blocked.
 func (b *builder) waitLine(text string, w int) {
@@ -699,6 +697,8 @@ func (b *builder) waitLine(text string, w int) {
 	b.sb.WriteString(line + "\n")
 }
 
+// ticketLine — «[n] └→ ◐ P1 id  Заголовок  ⊘ waits a, b»: справа то, чего тикет ждёт,
+// или «▶ ready»; заголовок укорачивается, чтобы правая часть была видна.
 func (b *builder) ticketLine(tl TicketLine, t *i18n.Catalog) {
 	is := tl.Issue
 	id := CleanLine(is.ID)

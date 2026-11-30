@@ -158,27 +158,16 @@ func (f *Forest) BlockedBy(id string) []string {
 }
 
 // Waiting — задача id ждёт: она не закрыта и у неё есть хотя бы один открытый блокер
-// (как в BlockedBy) или ждёт её родитель — как в bd: задача в ждущем эпике
+// (как в BlockedBy) или её держит предок (WaitCause) — как в bd: задача в ждущем эпике
 // заблокирована (bd blocked, bd ready). Закрытой задаче ждать нечего. Единый признак
 // для ⊘ в дереве, счётчика наверху, строки карточки, фильтра ReadyOnly, Ready и окна
 // «Сначала». Без выделения памяти: останавливается на первом открытом блокере.
 func (f *Forest) Waiting(id string) bool {
-	if f.ownWaiting(id) {
-		return true
-	}
-	is, ok := f.byID[id]
-	if !ok || is.Status == "closed" {
-		return false
-	}
-	// Цепочка родителей без циклов (breakCycles): рекурсия кончается у корня.
-	if p := f.parent[id]; p != "" {
-		return f.Waiting(p)
-	}
-	return false
+	return f.ownWaiting(id) || f.WaitCause(id) != ""
 }
 
 // ownWaiting — у незакрытой задачи id есть свой открытый блокер (связь blocks), без
-// учёта родителей. Без выделения памяти.
+// учёта предков. Без выделения памяти.
 func (f *Forest) ownWaiting(id string) bool {
 	is, ok := f.byID[id]
 	if !ok || is.Status == "closed" {
@@ -195,14 +184,19 @@ func (f *Forest) ownWaiting(id string) bool {
 	return false
 }
 
-// WaitCause — предок, из-за которого ждёт задача id: ближайший со своими открытыми
-// блокерами (ownWaiting), если она ждёт из-за родителя (WaitingParent); "" — нет.
-// Подэпик между ними сам ничего не ждёт — причина выше.
+// WaitCause — предок, из-за которого ждёт незакрытая задача id: ближайший вверх по
+// дереву со своими открытыми блокерами (ownWaiting), пока цепочку не оборвал закрытый
+// или неизвестный предок; "" — из-за предков задача не ждёт. Подэпик между ними сам
+// ничего не ждёт — причина выше. Цепочка родителей без циклов (breakCycles). Без
+// выделения памяти.
 func (f *Forest) WaitCause(id string) string {
-	if f.WaitingParent(id) == "" {
+	if is, ok := f.byID[id]; !ok || is.Status == "closed" {
 		return ""
 	}
 	for p := f.parent[id]; p != ""; p = f.parent[p] {
+		if q, ok := f.byID[p]; !ok || q.Status == "closed" {
+			return ""
+		}
 		if f.ownWaiting(p) {
 			return p
 		}
@@ -210,29 +204,16 @@ func (f *Forest) WaitCause(id string) string {
 	return ""
 }
 
-// WaitingParent — родитель незакрытой задачи id, если он ждёт сам (Waiting): из-за него
-// ждёт и она; "" — нет.
-func (f *Forest) WaitingParent(id string) string {
-	is, ok := f.byID[id]
-	if !ok || is.Status == "closed" {
-		return ""
-	}
-	if p := f.parent[id]; p != "" && f.Waiting(p) {
-		return p
-	}
-	return ""
-}
-
-// Waits — чего ждёт незакрытая задача id: её открытые блокеры (BlockedBy) и ждущий
-// родитель (WaitingParent). Непусто ровно тогда, когда Waiting; у закрытой — nil.
+// Waits — чего ждёт незакрытая задача id: её открытые блокеры (BlockedBy) и предок, из-за
+// которого она ждёт (WaitCause). Непусто ровно тогда, когда Waiting; у закрытой — nil.
 func (f *Forest) Waits(id string) []string {
 	is, ok := f.byID[id]
 	if !ok || is.Status == "closed" {
 		return nil
 	}
 	out := f.BlockedBy(id)
-	if p := f.WaitingParent(id); p != "" && !slices.Contains(out, p) {
-		out = append(out, p)
+	if c := f.WaitCause(id); c != "" && !slices.Contains(out, c) {
+		out = append(out, c)
 	}
 	return out
 }

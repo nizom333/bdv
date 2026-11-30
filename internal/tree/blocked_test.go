@@ -251,8 +251,8 @@ func TestStartFirstParentAndInProgress(t *testing.T) {
 	}
 }
 
-// Waiting и Waits согласованы: задача ждёт ровно тогда, когда Waits непуст. WaitingParent
-// называет ждущего родителя; у закрытой задачи и у корня — "".
+// Waiting и Waits согласованы: задача ждёт ровно тогда, когда Waits непуст. WaitCause
+// называет предка, из-за которого она ждёт; у закрытой задачи и у корня — "".
 func TestWaitsMatchesWaiting(t *testing.T) {
 	closed := blocks(iss("c", "ep", "closed", "task", 2, "08"), "open")
 	f := Build(append(fixtureBlocked(), closed))
@@ -262,8 +262,8 @@ func TestWaitsMatchesWaiting(t *testing.T) {
 		}
 	}
 	for id, want := range map[string]string{"ep.1": "ep", "ep.2": "ep", "ep": "", "c": "", "solo": ""} {
-		if got := f.WaitingParent(id); got != want {
-			t.Errorf("WaitingParent(%q) = %q, want %q", id, got, want)
+		if got := f.WaitCause(id); got != want {
+			t.Errorf("WaitCause(%q) = %q, want %q", id, got, want)
 		}
 	}
 }
@@ -303,8 +303,9 @@ func TestWaitCause(t *testing.T) {
 			t.Errorf("WaitCause(%q) = %q, want %q", id, got, want)
 		}
 	}
-	if got := f.WaitingParent("T"); got != "S" {
-		t.Errorf("WaitingParent(T) = %q, want S", got)
+	// Везде одна причина: и Waits (тикеты, bdv list, group show) называет E, а не S.
+	if got := f.Waits("T"); !reflect.DeepEqual(got, []string{"E"}) {
+		t.Errorf("Waits(T) = %v, want [E]", got)
 	}
 }
 

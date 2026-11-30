@@ -308,3 +308,23 @@ func TestBlockedCardParentIsOwnBlocker(t *testing.T) {
 	h.wantCard("waiting on 1")
 	h.wantNoCard("waits together with")
 }
+
+// Тикет подэпика внутри ждущего эпика: карточка, окно и bdv list называют эпик ep —
+// настоящую причину, — а не подэпик, который сам ничего не ждёт.
+func TestBlockedSubEpicNamesRealCause(t *testing.T) {
+	fx := strings.Replace(fixtureFree(), `{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",`,
+		`{"id":"sub","title":"Подэпик","status":"open","priority":1,"issue_type":"epic","parent":"ep",
+ "created_at":"2026-11-02T09:00:00Z","updated_at":"2026-11-02T09:00:00Z"},
+{"id":"sub.1","title":"Тикет подэпика","status":"open","priority":1,"issue_type":"task","parent":"sub",
+ "created_at":"2026-11-02T09:30:00Z","updated_at":"2026-11-02T09:30:00Z"},
+{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",
+ "dependencies":[{"issue_id":"ep","depends_on_id":"bl","type":"blocks"}],`, 1)
+	h := projHarness(t, fx, newFakeAgents(), "sub.1")
+	h.wantCard("waits together with ep: it waits for other tasks")
+	h.wantNoCard("together with sub")
+	if got := h.m.forest.Waits("sub.1"); !slices.Equal(got, []string{"ep"}) {
+		t.Fatalf("Waits(sub.1) = %v", got)
+	}
+	h.keys("a")
+	h.wantView("▶ P0 bl  Блокер")
+}
