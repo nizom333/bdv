@@ -36,11 +36,11 @@ func TestHelpV12Fits80x24(t *testing.T) {
 	}{
 		{i18n.EN, "Help · any key closes", [][2]string{
 			{"y", "copy ID"}, {"Y", "copy title"}, {"D", "copy description"}, {"M", "copy card"},
-			{"S", "capture on / off"}, {"R", "ready: not blocked"}, {"wheel", "scroll the pane"}, {"i", "bd init, then y"}, {"c", "IDs: hash or 1, 2, 3"},
+			{"S", "capture on / off"}, {"R", "ready: not blocked"}, {"wheel", "selection or scroll"}, {"click", "select, twice: Enter"}, {"i", "bd init, then y"}, {"c", "IDs: hash or 1, 2, 3"},
 		}, "Select text:", "Shift+drag (Ghostty, iTerm2)", "Fn+drag (Terminal.app)", "back to tree"},
 		{i18n.RU, "Справка · любая клавиша закрывает", [][2]string{
 			{"y", "копировать ID"}, {"Y", "заголовок"}, {"D", "описание"}, {"M", "карточку"},
-			{"S", "перехват вкл / выкл"}, {"R", "готовые (без блока)"}, {"колесо", "прокрутка панели"}, {"i", "bd init, затем y"}, {"c", "ID: хеш или 1, 2, 3"},
+			{"S", "перехват вкл / выкл"}, {"R", "готовые (без блока)"}, {"колесо", "выбор или прокрутка"}, {"клик", "выбрать, дважды: Enter"}, {"i", "bd init, затем y"}, {"c", "ID: хеш или 1, 2, 3"},
 		}, "Выделить текст:", "Shift+мышь (Ghostty, iTerm2)", "Fn+мышь (Terminal.app)", "назад к дереву"},
 	} {
 		h := newHarness(t, fixtureMain, func(o *Options) { o.Lang = c.lang })

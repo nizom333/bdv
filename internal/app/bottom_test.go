@@ -48,9 +48,19 @@ func TestCardBottom(t *testing.T) {
 	}
 }
 
-// Колесо над списком листает список, над карточкой — карточку.
+// Колесо над списком двигает выбор (с настройкой «листает список» — листает его), над
+// карточкой — прокручивает карточку.
 func TestCardBottomWheel(t *testing.T) {
 	h := bottomHarness(t, fixtureMany(40))
+	first := h.m.SelectedID()
+	h.send(tea.MouseMsg{X: 10, Y: 38, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	h.wantSelected(first)
+	h.send(tea.MouseMsg{X: 10, Y: h.frameTop() + 2, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	h.wantSelected(h.m.rows[1].Key())
+
+	h = newFlatHarness(t, fixtureMany(40), func(o *Options) {
+		o.Prefs = prefs.Prefs{Card: prefs.CardBottom, Wheel: prefs.WheelScroll}
+	})
 	h.send(tea.MouseMsg{X: 10, Y: h.frameTop() + 2, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
 	if h.m.offset != wheelStep {
 		t.Fatalf("колесо над списком: offset %d", h.m.offset)
@@ -59,6 +69,15 @@ func TestCardBottomWheel(t *testing.T) {
 	if h.m.offset != wheelStep {
 		t.Fatalf("колесо над карточкой сдвинуло список: offset %d", h.m.offset)
 	}
+}
+
+// Карточка снизу: клик по строке списка выбирает задачу, клик по карточке — ничего.
+func TestCardBottomClick(t *testing.T) {
+	h := bottomHarness(t, fixtureMany(40))
+	h.send(click(10, h.frameTop()+1+2))
+	h.wantSelected(h.m.rows[2].Key())
+	h.send(click(10, 38))
+	h.wantSelected(h.m.rows[2].Key())
 }
 
 // Поле комментария не перекидывает карточку снизу вправо: раскладка та же, экран ровно

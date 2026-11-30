@@ -107,8 +107,11 @@ type Catalog struct {
 	// Страница «bdv»: разделы и настройки интерфейса (prefs).
 	SecInterface, SecKeys           string
 	PrefLang, PrefCard, PrefTheme   string
+	PrefWheel                       string
 	LangAutoFmt                     string // «по системе (%s)»
 	CardRightLabel, CardBottomLabel string
+	WheelSelectLabel                string
+	WheelScrollLabel                string
 	PickHint                        string // клавиши списка вариантов
 	LangLocked                      string // BDV_LANG задан: он главнее настройки
 	PrefsSaveFailedFmt              string

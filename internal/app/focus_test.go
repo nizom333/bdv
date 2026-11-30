@@ -8,6 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/nizom333/bdv/internal/prefs"
 )
 
 // fixtureLong — ep с двумя детьми, у каждого описание из 60 абзацев.
@@ -89,10 +91,37 @@ func TestDetailScrollResetsOnSelect(t *testing.T) {
 	h.wantCard("Абзац 01")
 }
 
-// Колесо над деревом листает список, а выбор и карточку не трогает: карточка не
-// мелькает от каждого щелчка колеса. Клавиша возвращает список к выбранной строке.
-func TestWheelOverTree(t *testing.T) {
+// Колесо над деревом двигает выбор, карточка — за ним; фокус остаётся на дереве.
+// Дальше концов списка выбор не уходит, выбранная строка всегда видна.
+func TestWheelOverTreeMovesSelection(t *testing.T) {
 	h := newFlatHarness(t, fixtureMany(40))
+	h.send(tea.WindowSizeMsg{Width: 120, Height: 20})
+	h.send(wheel(5, tea.MouseButtonWheelDown))
+	h.send(wheel(5, tea.MouseButtonWheelDown))
+	h.wantSelected(h.m.rows[2].Key())
+	h.wantCardOf(h.m.rows[2].Key(), h.m.rows[2].Issue.Title)
+	h.send(wheel(5, tea.MouseButtonWheelUp))
+	h.wantSelected(h.m.rows[1].Key())
+	h.wantFocus("tree")
+	for range 60 {
+		h.send(wheel(5, tea.MouseButtonWheelDown))
+	}
+	h.wantSelected(h.m.rows[len(h.m.rows)-1].Key())
+	h.wantCursorVisible(strings.TrimPrefix(h.m.SelectedID(), "proj-"))
+	for range 60 {
+		h.send(wheel(5, tea.MouseButtonWheelUp))
+	}
+	h.wantSelected(h.m.rows[0].Key())
+}
+
+// scrollWheel — настройка «колесо листает список» (prefs.WheelScroll).
+func scrollWheel(o *Options) { o.Prefs.Wheel = prefs.WheelScroll }
+
+// С настройкой «листает список» колесо над деревом листает список, а выбор и карточку
+// не трогает: карточка не мелькает от каждого щелчка колеса. Клавиша возвращает список
+// к выбранной строке.
+func TestWheelOverTreeScrollsList(t *testing.T) {
+	h := newFlatHarness(t, fixtureMany(40), scrollWheel)
 	h.send(tea.WindowSizeMsg{Width: 120, Height: 20})
 	sel := h.m.SelectedID()
 	h.send(wheel(5, tea.MouseButtonWheelDown))
@@ -129,10 +158,12 @@ func TestWheelOverDetailDoesNotMoveCursor(t *testing.T) {
 	h.wantCardOf("ep.1", "Карточка Записи")
 }
 
-func TestMouseClickIgnored(t *testing.T) {
+// Отпускание кнопки и прочие кнопки, кроме левой и колеса, ничего не делают.
+func TestMouseReleaseIgnored(t *testing.T) {
 	h := newFlatHarness(t, fixtureMain)
-	h.send(tea.MouseMsg{X: 5, Y: 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
-	h.send(tea.MouseMsg{X: 5, Y: 3, Button: tea.MouseButtonWheelDown, Action: tea.MouseActionRelease})
+	h.send(tea.MouseMsg{X: 5, Y: h.frameTop() + 3, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
+	h.send(tea.MouseMsg{X: 5, Y: h.frameTop() + 3, Button: tea.MouseButtonWheelDown, Action: tea.MouseActionRelease})
+	h.send(tea.MouseMsg{X: 5, Y: h.frameTop() + 3, Button: tea.MouseButtonRight, Action: tea.MouseActionPress})
 	h.wantSelected("ep")
 }
 
@@ -169,10 +200,10 @@ func TestNarrowExpandWithoutEnter(t *testing.T) {
 func TestNarrowWheelActsOnShownPane(t *testing.T) {
 	h := newHarness(t, fixtureLong())
 	h.send(tea.WindowSizeMsg{Width: 70, Height: 20})
-	// Дерево на всю ширину: колесо листает его при любом X, выбор на месте.
+	// Дерево на всю ширину: колесо двигает выбор при любом X.
 	h.send(wheel(50, tea.MouseButtonWheelDown))
-	h.wantSelected("ep")
-	h.keys("j", "enter")
+	h.wantSelected("ep.1")
+	h.keys("enter")
 	h.wantCardOf("ep.1", "Карточка Записи")
 	// Карточка на всю ширину: колесо прокручивает её даже при малом X.
 	h.send(wheel(5, tea.MouseButtonWheelDown))
@@ -271,10 +302,10 @@ func TestHelpScrollsWhenShort(t *testing.T) {
 	h.wantView("Tasks (6)")
 }
 
-// Прокрутка колесом держится до первой клавиши: обновление списка и новый размер окна
+// Прокрутка колесом («листает список») держится до первой клавиши: обновление списка и новый размер окна
 // не возвращают его к выбору.
 func TestWheelOffsetSurvivesRefresh(t *testing.T) {
-	h := newFlatHarness(t, fixtureMany(40))
+	h := newFlatHarness(t, fixtureMany(40), scrollWheel)
 	h.send(tea.WindowSizeMsg{Width: 120, Height: 20})
 	h.send(wheel(5, tea.MouseButtonWheelDown))
 	h.send(wheel(5, tea.MouseButtonWheelDown))

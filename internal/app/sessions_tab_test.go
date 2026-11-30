@@ -117,11 +117,13 @@ func containsAll(s string, subs ...string) bool {
 	return true
 }
 
-// Колесо после x выбор не двигает: вопрос остаётся о той же сессии, y её останавливает.
+// Колесо и клик после x выбор не двигают: вопрос остаётся о той же сессии, y её
+// останавливает.
 func TestSessionsTabWheelKeepsConfirm(t *testing.T) {
 	h, f := sessionsHarness(t)
 	h.keys("x")
 	h.send(tea.MouseMsg{X: 5, Y: 6, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	h.send(click(5, h.rowY(1)))
 	h.wantSelectedName(t, "proj-free")
 	h.keys("y")
 	if !slices.Equal(f.stopped, []string{"proj-free"}) {

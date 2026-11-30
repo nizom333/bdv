@@ -10,7 +10,7 @@ import (
 	"github.com/nizom333/bdv/internal/theme"
 )
 
-// --- Раздел «Интерфейс» страницы «bdv» (keyspage.go): язык, карточка, цвета ---
+// --- Раздел «Интерфейс» страницы «bdv» (keyspage.go): язык, карточка, цвета, колесо ---
 
 // prefChoice — вариант настройки интерфейса: значение и подпись в списке.
 type prefChoice struct{ value, label string }
@@ -83,6 +83,20 @@ var prefItems = []prefItem{
 		set:      func(p *prefs.Prefs, v string) { p.Theme = v },
 		def:      theme.Terminal,
 		rowLabel: func(v string) string { return theme.Lookup(v).Title }, // образцы — только в списке
+	},
+	{
+		icon: "↕", name: func(t *i18n.Catalog) string { return t.PrefWheel },
+		choices: func(m Model) []prefChoice {
+			return []prefChoice{{prefs.WheelSelect, m.t.WheelSelectLabel}, {prefs.WheelScroll, m.t.WheelScrollLabel}}
+		},
+		get: func(p prefs.Prefs) string {
+			if p.Wheel == "" {
+				return prefs.WheelSelect
+			}
+			return p.Wheel
+		},
+		set: func(p *prefs.Prefs, v string) { p.Wheel = v },
+		def: prefs.WheelSelect,
 	},
 }
 

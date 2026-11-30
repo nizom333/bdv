@@ -304,6 +304,9 @@ type Model struct {
 	// wheeled — список пролистан колесом мыши: scrollTree не возвращает его к выбору,
 	// пока не нажата клавиша (handleKey).
 	wheeled bool
+	// clicked — строка списка (Row.Key), по которой только что кликнули: второй клик по
+	// ней — как Enter (treeClick). Клавиша и колесо его сбрасывают.
+	clicked string
 
 	// savedView — вид, отданный в Options.SaveView последним (viewstate.go).
 	savedView view.State

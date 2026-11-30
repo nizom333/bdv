@@ -10,6 +10,7 @@ import (
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/keymap"
+	"github.com/nizom333/bdv/internal/prefs"
 	"github.com/nizom333/bdv/internal/tree"
 )
 
@@ -18,6 +19,7 @@ import (
 // затем клавиши панели в фокусе.
 func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	m.wheeled = false // клавиша возвращает список к выбору (scrollTree)
+	m.clicked = ""    // клик после клавиши — снова первый
 	// Открытое поверх экрана (overlay.go) забирает все клавиши, кроме Ctrl+C; клавиши
 	// дерева не действуют. Поверх окон очереди и агента бывает справка.
 	if o := m.overlay(); o != noOverlay {
@@ -399,9 +401,11 @@ func (m *Model) detailKey(k string) {
 	}
 }
 
-// handleMouse — колесо: над деревом листает список (выбор на месте, до первой клавиши —
-// wheeled), над карточкой прокручивает её; карточка снизу — по строке Y. В узком режиме
-// колесо действует на показанную панель. Фокус не меняется.
+// handleMouse — колесо и клик левой кнопкой. Колесо над деревом двигает выбор, а с
+// настройкой «листает список» (prefs.WheelScroll) листает список, не трогая выбор и
+// карточку (до первой клавиши — wheeled); над карточкой оно прокручивает её; карточка
+// снизу — по строке Y. В узком режиме колесо действует на показанную панель. Клик — по
+// строке списка (treeClick).
 // Открытое окно агента забирает мышь целиком (agentMouse: колесо и клики по строкам).
 // Остальное поверх экрана (overlay.go: поле комментария, строка имени группы, настройки,
 // окно очереди) и выключенный перехват (S) мышь не пускают — она ничего не делает:
@@ -423,6 +427,8 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 	}
 	var d int
 	switch msg.Button {
+	case tea.MouseButtonLeft:
+		return m.treeClick(msg)
 	case tea.MouseButtonWheelUp:
 		d = -1
 	case tea.MouseButtonWheelDown:
@@ -430,6 +436,7 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 	default:
 		return nil
 	}
+	m.clicked = ""
 	overTree := msg.X < m.treeWidth()
 	switch {
 	case m.narrow():
@@ -438,21 +445,52 @@ func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
 		// Список — от верхней границы своей рамки до нижней.
 		overTree = msg.Y <= 1+m.tabGap()+m.treeRows()+1
 	}
-	if overTree {
+	switch {
+	case overTree && m.o.Prefs.Wheel == prefs.WheelScroll:
 		// Колесо листает список, не двигая выбор: от каждого щелчка колеса (тачпад шлёт
 		// их десятками) карточка не перерисовывается. Клавиша вернёт список к выбору
 		// (selectIndex → scrollTree).
 		h := m.treeRows()
 		m.offset = max(0, min(m.offset+d*wheelStep, len(m.rows)-h))
 		m.wheeled = true
-		return nil
-	}
-	if d > 0 {
+	case overTree:
+		if m.sessConfirm != "" {
+			return nil // вопрос x — о выбранной сессии: выбор не уходит из-под него
+		}
+		m.wheeled = false
+		return m.selectIndex(m.cursor+d, false)
+	case d > 0:
 		m.vp.ScrollDown(3)
-	} else {
+	default:
 		m.vp.ScrollUp(3)
 	}
 	return nil
+}
+
+// treeClick — клик по строке списка выбирает её: карточка показывает эту задачу, фокус —
+// на списке. Второй клик подряд по выбранной строке — как Enter (раскрыть или свернуть,
+// в узком режиме — открыть карточку); первый только запоминается, даже если выбор уже
+// стоял там. Клик мимо строк (рамка, карточка, пустое место под списком) и, пока ждёт
+// ответа вопрос x вкладки «Сессии», клик ничего не делает.
+func (m *Model) treeClick(msg tea.MouseMsg) tea.Cmd {
+	if m.narrow() && m.focus == focusDetail || m.sessConfirm != "" {
+		return nil
+	}
+	// Строки списка — под верхней строкой, пустой строкой под вкладками и рамкой.
+	line := msg.Y - 2 - m.tabGap()
+	if msg.X <= 0 || msg.X >= m.treeWidth()-1 || line < 0 || line >= m.treeRows() {
+		return nil
+	}
+	i := m.offset + line
+	if i >= len(m.rows) {
+		return nil
+	}
+	m.focus, m.wheeled = focusTree, false
+	if key := m.rows[i].Key(); i != m.cursor || m.clicked != key {
+		m.clicked = key
+		return m.selectIndex(i, false)
+	}
+	return m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
 }
 
 // wheelStep — на сколько строк листает дерево один щелчок колеса.

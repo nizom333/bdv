@@ -1,5 +1,6 @@
 // Package prefs — настройки интерфейса bdv (раздел "ui" файла ~/.config/bdv/config.json):
-// язык, где показывать карточку задачи и цветовая тема. Меняются на странице «bdv» экрана настроек.
+// язык, где показывать карточку задачи, цветовая тема и что делает колесо мыши. Меняются
+// на странице «bdv» экрана настроек.
 package prefs
 
 import (
@@ -13,6 +14,13 @@ const (
 	CardBottom = "bottom"
 )
 
+// Что делает колесо мыши над списком: двигает выбор (по умолчанию) или листает список,
+// не трогая выбор и карточку.
+const (
+	WheelSelect = "select"
+	WheelScroll = "scroll"
+)
+
 // Prefs — настройки интерфейса; пустое поле — по умолчанию.
 type Prefs struct {
 	// Lang — "en", "ru" или "" — по системе (LC_ALL, LC_MESSAGES, LANG).
@@ -21,6 +29,8 @@ type Prefs struct {
 	Card string `json:"card,omitempty"`
 	// Theme — имя цветовой темы (internal/theme); "" — цвета терминала.
 	Theme string `json:"theme,omitempty"`
+	// Wheel — WheelSelect, WheelScroll или "" — двигает выбор.
+	Wheel string `json:"wheel,omitempty"`
 }
 
 // Language — язык интерфейса: BDV_LANG из окружения главнее всего, затем Lang, затем

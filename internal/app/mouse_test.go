@@ -2,6 +2,7 @@ package app
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -100,10 +101,10 @@ func TestMouseIgnoredWhileOff(t *testing.T) {
 	h.wantOffset(wheelStep)
 }
 
-// longTreeHarness — дерево длиннее окна: колесо его листает (offset).
+// longTreeHarness — дерево длиннее окна, колесо его листает (offset; scrollWheel).
 func longTreeHarness(t *testing.T) *harness {
 	t.Helper()
-	h := newFlatHarness(t, fixtureMany(40))
+	h := newFlatHarness(t, fixtureMany(40), scrollWheel)
 	h.send(tea.WindowSizeMsg{Width: 120, Height: 20})
 	return h
 }
@@ -149,6 +150,108 @@ func TestOverlaysTakeTheWheel(t *testing.T) {
 	h.keys("t")
 	h.wantStatus("group")
 	h.send(wheelDown(5))
+	h.keys("esc")
+	h.wantSelected("ep")
+}
+
+func click(x, y int) tea.MouseMsg {
+	return tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: x, Y: y}
+}
+
+// rowY — строка экрана с i-й видимой строкой списка: под верхней рамкой.
+func (h *harness) rowY(i int) int { return h.frameTop() + 1 + i }
+
+// Клик по строке выбирает задачу, и карточка показывает её. Второй клик по выбранной
+// строке — как Enter (эпик сворачивается и раскрывается); первый клик по строке, где
+// выбор уже стоял, только запоминается.
+func TestClickSelectsTask(t *testing.T) {
+	h := newFlatHarness(t, fixtureMain)
+	h.wantIDs("ep", "ep.1", "bl", "lone", "old", "old.1")
+	h.send(click(5, h.rowY(2)))
+	h.wantSelected("bl")
+	h.wantCardOf("bl", "Блокер")
+	h.send(click(5, h.rowY(0)))
+	h.wantSelected("ep")
+	h.wantIDs("ep", "ep.1", "bl", "lone", "old", "old.1")
+	h.send(click(5, h.rowY(0)))
+	h.wantIDs("ep", "bl", "lone", "old", "old.1")
+	// После Enter следующий клик — снова первый.
+	h.send(click(5, h.rowY(0)))
+	h.wantIDs("ep", "bl", "lone", "old", "old.1")
+	h.send(click(5, h.rowY(0)))
+	h.wantIDs("ep", "ep.1", "bl", "lone", "old", "old.1")
+	// Клавиша между кликами сбрасывает первый: клик после неё снова только выбирает.
+	h.send(click(5, h.rowY(2)))
+	h.keys("j", "k")
+	h.send(click(5, h.rowY(2)))
+	h.wantSelected("bl")
+	h.wantIDs("ep", "ep.1", "bl", "lone", "old", "old.1")
+}
+
+// Клик мимо строк ничего не делает: рамка, верхняя строка, пустое место под списком,
+// карточка.
+func TestClickOutsideRows(t *testing.T) {
+	h := newFlatHarness(t, fixtureMain)
+	tw := h.m.treeWidth()
+	for _, c := range []tea.MouseMsg{
+		click(0, h.rowY(2)),              // левая граница
+		click(tw-1, h.rowY(2)),           // правая граница
+		click(5, 0),                      // верхняя строка
+		click(5, h.frameTop()),           // верхняя рамка
+		click(5, h.rowY(10)),             // под последней строкой
+		click(tw+5, h.rowY(2)),           // карточка
+		click(5, h.rowY(h.m.treeRows())), // нижняя рамка
+	} {
+		h.send(c)
+		h.wantSelected("ep")
+	}
+}
+
+// Клик по списку, пока в фокусе карточка, переводит фокус на список.
+func TestClickFocusesTree(t *testing.T) {
+	h := newFlatHarness(t, fixtureMain)
+	h.keys("tab")
+	h.wantFocus("detail")
+	h.send(click(5, h.rowY(3)))
+	h.wantFocus("tree")
+	h.wantSelected("lone")
+}
+
+// Пролистанный колесом список («листает список»): клик выбирает строку под курсором,
+// а не строку с тем же номером от начала списка.
+func TestClickAfterWheelScroll(t *testing.T) {
+	h := longTreeHarness(t)
+	h.send(wheelDown(5))
+	h.send(click(5, h.rowY(1)))
+	h.wantSelected(h.m.rows[wheelStep+1].Key())
+	h.wantCursorVisible(strings.TrimPrefix(h.m.SelectedID(), "proj-"))
+}
+
+// Узкий режим: клик выбирает задачу, второй клик открывает карточку; по открытой
+// карточке клик ничего не выбирает.
+func TestClickNarrow(t *testing.T) {
+	h := newFlatHarness(t, fixtureMain)
+	h.send(tea.WindowSizeMsg{Width: 70, Height: 30})
+	h.send(click(5, h.rowY(2)))
+	h.wantSelected("bl")
+	h.wantFocus("tree")
+	h.send(click(5, h.rowY(2)))
+	h.wantFocus("detail")
+	h.wantCardOf("bl", "Блокер")
+	h.send(click(5, h.rowY(0)))
+	h.wantSelected("bl")
+	h.wantFocus("detail")
+}
+
+// Поверх экрана (справка, поле комментария) клик дерево не трогает.
+func TestClickBlockedByOverlays(t *testing.T) {
+	h := newFlatHarness(t, fixtureMain)
+	h.keys("?")
+	h.send(click(5, h.rowY(2)))
+	h.keys("esc")
+	h.wantSelected("ep")
+	h.keys("m")
+	h.send(click(5, h.rowY(2)))
 	h.keys("esc")
 	h.wantSelected("ep")
 }

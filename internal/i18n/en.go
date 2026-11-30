@@ -49,9 +49,12 @@ var en = &Catalog{
 	PrefLang:              "Language",
 	PrefCard:              "Task card",
 	PrefTheme:             "Colors",
+	PrefWheel:             "Mouse wheel",
 	LangAutoFmt:           "system (%s)",
 	CardRightLabel:        "right of the list",
 	CardBottomLabel:       "below the list",
+	WheelSelectLabel:      "moves the selection",
+	WheelScrollLabel:      "scrolls the list",
 	PickHint:              "j k choose · Enter set · Esc cancel",
 	PrefsSaveFailedFmt:    "⚠ settings not saved: %s",
 	LangLocked:            "BDV_LANG is set — it wins",
@@ -400,7 +403,8 @@ var en = &Catalog{
 			{"1–9", "go to its task"},
 		}},
 		{"Mouse", []HelpKey{
-			{"wheel", "scroll the pane"},
+			{"wheel", "selection or scroll"},
+			{"click", "select, twice: Enter"},
 			{"{k:S}", "capture on / off"},
 		}},
 		{"Narrow mode", []HelpKey{
@@ -524,7 +528,8 @@ Groups:      {k:v} mark · Shift+↑↓ mark a range · {k:t} add to group · {k
 Queue:       {k:a} on a group (or "Queue of tickets" for an epic) · Enter start · Space pause · x then y stop · o session
 Sessions:    {k:o} open here or copy the command · c copy claude --resume · x stop (y confirms) · 1-9 the task
 Copy:        {k:y} copy ID · {k:Y} title · {k:D} description · {k:M} card as markdown · {k:C} command for the agent
-Mouse:       wheel scrolls the pane (the selection stays) · {k:S} mouse capture on/off
+Mouse:       wheel moves the selection, over the card scrolls it (settings: or scrolls the list) · {k:S} mouse capture on/off
+             click selects a task, a second click on it is Enter
              select text: Shift+drag (Ghostty, iTerm2), Fn+drag (Terminal.app)
 Card hidden: {k:z} hide or show the card (also below 80 columns) · Enter open card · Esc back to tree
 Settings:    s open settings (Tab: bd / bdv: interface and keys) · j k move · Enter change · u reset to default · y confirm · Esc back

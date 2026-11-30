@@ -25,7 +25,8 @@ func TestBdvPageSections(t *testing.T) {
 	h := prefsHarness(t, &saved)
 	h.openSettings()
 	h.keys("tab")
-	h.wantView("bdv · all projects", "Interface", "Language", "system (English)", "Task card", "right of the list", "Keys", "copy agent command")
+	h.wantView("bdv · all projects", "Interface", "Language", "system (English)", "Task card", "right of the list",
+		"Mouse wheel", "moves the selection", "Keys", "copy agent command")
 }
 
 // Где карточка — выбор из списка: Enter раскрывает варианты, j и Enter выбирают,
@@ -48,6 +49,36 @@ func TestBdvPageCardBottom(t *testing.T) {
 	h.keys("enter", "j", "enter", "esc")
 	if !h.m.bottom() {
 		t.Fatalf("карточка не снизу:\n%s", h.view())
+	}
+}
+
+// Колесо мыши — выбор из списка: «двигает выбор» по умолчанию, «листает список»
+// сохраняется сразу, и колесо над деревом начинает листать список, не трогая выбор.
+func TestBdvPageWheel(t *testing.T) {
+	var saved []prefs.Prefs
+	h := prefsHarness(t, &saved)
+	h.openSettings()
+	h.keys("tab")
+	h.wantView("Mouse wheel", "moves the selection")
+	h.keys("j", "j", "j", "enter")
+	h.wantView("● moves the selection", "○ scrolls the list")
+	h.keys("j", "enter")
+	if want := []prefs.Prefs{{Wheel: prefs.WheelScroll}}; !reflect.DeepEqual(saved, want) {
+		t.Fatalf("saved %+v", saved)
+	}
+	h.wantView("Mouse wheel", "scrolls the list")
+	h.keys("esc")
+	sel := h.m.SelectedID()
+	h.send(wheelDown(5))
+	h.wantSelected(sel)
+	h.keys("s", "tab", "j", "j", "j", "u")
+	if len(saved) != 2 || saved[1] != (prefs.Prefs{}) {
+		t.Fatalf("u: saved %+v", saved)
+	}
+	h.keys("esc")
+	h.send(wheelDown(5))
+	if h.m.SelectedID() == sel {
+		t.Fatal("после u колесо не двигает выбор")
 	}
 }
 
