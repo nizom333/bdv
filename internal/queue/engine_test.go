@@ -210,6 +210,23 @@ func TestStepPausesWhenNothingReady(t *testing.T) {
 	}
 }
 
+// Пауза «нечего брать» сама не снимается: блокер закрылся — очередь стоит, пока Space
+// её не продолжит; тогда она берёт освободившуюся задачу.
+func TestNoReadyResumesBySpace(t *testing.T) {
+	e := started(t)
+	e.Step(view(group("in_progress", "open"), t0)) // b ждёт a — пауза
+	free := group("closed", "open")
+	if d := e.Step(view(free, t0.Add(time.Minute))); d.Kind != Wait || e.Queue().Reason != agent.PauseNoReady {
+		t.Fatalf("resumed by itself: %+v %+v", d, e.Queue())
+	}
+	if got := e.Toggle(); got != Resumed {
+		t.Fatalf("toggle = %v", got)
+	}
+	if d := e.Step(view(free, t0.Add(2*time.Minute))); d.Kind != Launch || d.Issue.ID != "b" {
+		t.Fatalf("after Space: %+v", d)
+	}
+}
+
 // Всё закрыто — очередь закончена: движок её забывает, решение несёт её итог.
 func TestStepFinishesWhenAllClosed(t *testing.T) {
 	e := launched(t)

@@ -20,6 +20,14 @@ import (
 	"github.com/nizom333/bdv/internal/theme"
 )
 
+// Wait — почему задача ждёт: число её открытых блокеров (tree.Forest.BlockedBy, как
+// раздел Blocked by) и предок, из-за которого она ждёт (tree.Forest.WaitCause), если он
+// не среди них. Нулевое — не ждёт.
+type Wait struct {
+	Blockers int    // > 0 — строка «⊘ waiting on N…»
+	Cause    string // "" — нет; иначе строка «⊘ waits together with X…»
+}
+
 // Input — всё, что нужно для рендера карточки.
 type Input struct {
 	Issue    *bd.Issue
@@ -28,14 +36,11 @@ type Input struct {
 	Children []*bd.Issue  // из tree.Forest.Children (все, отсортированы)
 	Lookup   func(id string) (*bd.Issue, bool)
 	Notice   string // предупреждение под шапкой; пусто — нет
-	Blockers int    // открытые блокеры ждущей задачи (tree.Forest.BlockedBy, как раздел Blocked by); > 0 — строка «⊘ waiting on N…»
-	// WaitCause — предок, из-за которого ждёт задача (tree.Forest.WaitCause: ближайший со
-	// своими открытыми блокерами); "" — нет. Строка «⊘ waits together with X…».
-	WaitCause string
-	Session   string // готовая строка сессии Claude Code, куда bdv отправил задачу; "" — нет
-	Width     int
-	Style     string        // стиль glamour: "dark" | "light" | "notty" ("auto" опрашивает терминал)
-	Text      *i18n.Catalog // тексты интерфейса; nil — английский
+	Wait     Wait   // почему задача ждёт; нулевое — не ждёт
+	Session  string // готовая строка сессии Claude Code, куда bdv отправил задачу; "" — нет
+	Width    int
+	Style    string        // стиль glamour: "dark" | "light" | "notty" ("auto" опрашивает терминал)
+	Text     *i18n.Catalog // тексты интерфейса; nil — английский
 	// Карточка спеки (вкладка Specs): Progress — готовая полоса ProgressBar в чипах,
 	// ChildrenTitle — название секции детей («Tickets»); "" — «Children».
 	Progress      string
@@ -814,11 +819,11 @@ func Render(in Input) (string, []string) {
 	b.sb.WriteString(wrap(CleanLine(is.Title), w, &bold) + "\n")
 	b.sb.WriteString(faint.Render(strings.Repeat("─", max(0, w))) + "\n")
 	b.sb.WriteString(fieldTable(headerFields(in, t), w) + "\n")
-	if in.Blockers > 0 {
-		b.waitLine(t.WaitingOn(in.Blockers), w)
+	if in.Wait.Blockers > 0 {
+		b.waitLine(t.WaitingOn(in.Wait.Blockers), w)
 	}
-	if in.WaitCause != "" {
-		b.waitLine(t.WaitsWith(CleanLine(in.WaitCause)), w)
+	if in.Wait.Cause != "" {
+		b.waitLine(t.WaitsWith(CleanLine(in.Wait.Cause)), w)
 	}
 	if in.Session != "" {
 		b.sb.WriteString(ansi.Truncate(in.Session, w, "…") + "\n")

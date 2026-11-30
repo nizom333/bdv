@@ -195,7 +195,7 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 			}
 			out = append(out, listJSON{ID: is.ID, Title: is.Title, Status: is.Status, Priority: is.Priority,
 				Type: is.IssueType, Parent: f.ParentID(is.ID), Groups: groups, Ready: f.Ready(is.ID),
-				Waits: waitsOrEmpty(f, is)})
+				Waits: jsonWaits(f, is.ID)})
 		}
 		return writeJSON(stdout, out)
 	}
@@ -210,7 +210,7 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 		if g := tree.LabelGroupsOf(is); len(g) > 0 {
 			extra = "# " + strings.Join(g, ", ")
 		}
-		if w := waitsOrEmpty(f, is); len(w) > 0 {
+		if w := f.Waits(is.ID); len(w) > 0 {
 			extra = strings.TrimSpace(extra + "  " + card.BlockedMark + " " + card.CleanLine(strings.Join(w, ", ")))
 		}
 		fmt.Fprintf(tw, "%s P%d\t%s\t%s\t%s\n", card.StatusIcon(is.Status), is.Priority,
@@ -220,10 +220,9 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 	return 0
 }
 
-// waitsOrEmpty — чего ждёт задача (Forest.Waits); пустое — [], а не nil (в --json — [],
-// а не null).
-func waitsOrEmpty(f *tree.Forest, is *bd.Issue) []string {
-	if w := f.Waits(is.ID); w != nil {
+// jsonWaits — чего ждёт задача id (Forest.Waits) для --json: пустое — [], а не null.
+func jsonWaits(f *tree.Forest, id string) []string {
+	if w := f.Waits(id); w != nil {
 		return w
 	}
 	return []string{}

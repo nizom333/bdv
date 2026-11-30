@@ -161,37 +161,26 @@ func (m *Model) refreshCard() {
 	id, w := iss.ID, m.cardText()
 	detail, hasDetail := m.details[id]
 	comments, hasComments := m.comments[id]
-	// Число открытых блокеров и причина выше по дереву меняются без updated_at задачи:
-	// закрылся блокер. Строка «waiting on» — только у ждущей задачи: закрытой ждать
-	// нечего; её число — связи blocks, как раздел Blocked by. Предок, из-за которого
-	// задача ждёт (WaitCause), — своей строкой, если он уже не среди её блокеров.
-	var own []string
-	if m.forest.Waiting(id) {
-		own = m.forest.BlockedBy(id)
-	}
-	blockers, cause := len(own), m.forest.WaitCause(id)
-	if slices.Contains(own, cause) {
-		cause = ""
-	}
+	// Почему задача ждёт, меняется без updated_at задачи: закрылся блокер.
+	wait := m.waitOf(id)
 	// Вкладка в ключе: у спеки своя карточка (Tickets, прогресс), а прогресс меняется
 	// без updated_at эпика, когда закрывается тикет; список при этом сбрасывает кеш.
 	// Строка сессии меняется без updated_at: отправка из bdv, сессия занялась или закрылась.
 	sess := m.sessionLine(id)
 	key := fmt.Sprintf("%s|%s|%s|%d|%s|%s|%d|%s|%s", m.tab, id, iss.UpdatedAt.Format(time.RFC3339Nano), w,
-		loadState(hasDetail, m.showNotice[id]), loadState(hasComments, m.commentsNotice[id]), blockers, cause, sess)
+		loadState(hasDetail, m.showNotice[id]), loadState(hasComments, m.commentsNotice[id]), wait.Blockers, wait.Cause, sess)
 	r, ok := m.renders[key]
 	if !ok {
 		in := card.Input{
-			Issue:     iss,
-			Children:  m.forest.Children(id),
-			Lookup:    m.forest.Issue,
-			Notice:    joinNotices(m.showNotice[id], m.commentsNotice[id]),
-			Blockers:  blockers,
-			WaitCause: cause,
-			Session:   sess,
-			Width:     w,
-			Style:     m.o.MarkdownStyle,
-			Text:      m.t,
+			Issue:    iss,
+			Children: m.forest.Children(id),
+			Lookup:   m.forest.Issue,
+			Notice:   joinNotices(m.showNotice[id], m.commentsNotice[id]),
+			Wait:     wait,
+			Session:  sess,
+			Width:    w,
+			Style:    m.o.MarkdownStyle,
+			Text:     m.t,
 		}
 		if m.tab == tabSpecs {
 			m.specInput(&in)
@@ -216,6 +205,21 @@ func (m *Model) refreshCard() {
 	// SetContent сдвигает окно, только если оно целиком ниже текста; дожимаем до maxYOffset,
 	// чтобы после обновления укоротившаяся карточка не показывала пустоту.
 	m.vp.SetYOffset(m.vp.YOffset)
+}
+
+// waitOf — почему задача id ждёт, для карточки. Строка «waiting on» — только у ждущей
+// задачи: закрытой ждать нечего; её число — связи blocks, как раздел Blocked by. Предок,
+// из-за которого задача ждёт (WaitCause), — своей строкой, если он не среди её блокеров.
+func (m Model) waitOf(id string) card.Wait {
+	var ownBlockers []string
+	if m.forest.Waiting(id) {
+		ownBlockers = m.forest.BlockedBy(id)
+	}
+	w := card.Wait{Blockers: len(ownBlockers), Cause: m.forest.WaitCause(id)}
+	if slices.Contains(ownBlockers, w.Cause) {
+		w.Cause = ""
+	}
+	return w
 }
 
 // statusOrder — порядок статусов в сводках; неизвестные идут после, по алфавиту.

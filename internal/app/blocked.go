@@ -111,16 +111,10 @@ func (m *Model) blockedKey(msg tea.KeyMsg) tea.Cmd {
 	case "enter":
 		return m.blockedEnter()
 	case "o":
-		id, ok := m.blockedCur()
-		if !ok {
-			return nil
+		if id, ok := m.blockedCur(); ok {
+			cmd, _ := m.blockedOpenSession(id)
+			return cmd
 		}
-		if k, _ := m.blockedKind(id); k != kindInWork {
-			win.note = m.t.BlockedNoSession // сессия бывает только у задачи в работе
-			return nil
-		}
-		cmd, _ := m.blockedOpenSession(id)
-		return cmd
 	case "esc":
 		m.blocked = blockedWin{}
 	}
@@ -169,9 +163,14 @@ func (m *Model) blockedEnter() tea.Cmd {
 }
 
 // blockedOpenSession открывает сессию задачи id, куда её отправлял bdv, и закрывает окно
-// «Сначала». cmd == nil — открыть нечего, и в окне сказано почему: список сессий ещё
-// не пришёл (sessPending) или живой сессии нет (её и не открыть).
+// «Сначала». Сессия бывает только у задачи в работе. cmd == nil — открыть нечего, и в
+// окне сказано почему: список сессий ещё не пришёл (sessPending) или живой сессии нет
+// (её и не открыть).
 func (m *Model) blockedOpenSession(id string) (tea.Cmd, sessState) {
+	if k, _ := m.blockedKind(id); k != kindInWork {
+		m.blocked.note = m.t.BlockedNoSession
+		return nil, sessNone
+	}
 	s, state := m.liveSession(id)
 	switch state {
 	case sessLive:
