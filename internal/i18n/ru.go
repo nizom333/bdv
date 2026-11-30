@@ -245,6 +245,7 @@ var ru = &Catalog{
 	FieldUpdated:      "Обновлена",
 	FieldClosed:       "Закрыта",
 	WaitingOnFmt:      "ждёт %d %s",
+	ParentWaitsFmt:    "родитель %s ждёт других задач — ждёт и эта",
 	TicketWaitsFmt:    "ждёт %s",
 	TicketReady:       "готова",
 	BlockerForms:      []string{"открытого блокера", "открытых блокеров", "открытых блокеров"},

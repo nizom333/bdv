@@ -250,3 +250,39 @@ func TestStartFirstParentAndInProgress(t *testing.T) {
 		}
 	}
 }
+
+// Waiting и Waits согласованы: задача ждёт ровно тогда, когда Waits непуст. WaitingParent
+// называет ждущего родителя; у закрытой задачи и у корня — "".
+func TestWaitsMatchesWaiting(t *testing.T) {
+	closed := blocks(iss("c", "ep", "closed", "task", 2, "08"), "open")
+	f := Build(append(fixtureBlocked(), closed))
+	for _, id := range []string{"ep", "ep.1", "ep.2", "open", "done", "solo", "rel", "c", "nope"} {
+		if got, want := len(f.Waits(id)) > 0, f.Waiting(id); got != want {
+			t.Errorf("%s: Waits %v, Waiting %v", id, f.Waits(id), want)
+		}
+	}
+	for id, want := range map[string]string{"ep.1": "ep", "ep.2": "ep", "ep": "", "c": "", "solo": ""} {
+		if got := f.WaitingParent(id); got != want {
+			t.Errorf("WaitingParent(%q) = %q, want %q", id, got, want)
+		}
+	}
+}
+
+// Тикет ждущего эпика в дереве тикетов ждёт эпика (⊘), а не стоит без пометки.
+func TestTicketTreeWaitingEpic(t *testing.T) {
+	f := Build([]bd.Issue{
+		blocks(iss("ep", "", "open", "epic", 1, "01"), "base"),
+		iss("base", "", "open", "epic", 1, "02"),
+		iss("ep.1", "ep", "open", "task", 1, "03"),
+		blocks(iss("ep.2", "ep", "open", "task", 1, "04"), "ep.1"),
+	})
+	rows := f.TicketTree("ep")
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v", rows)
+	}
+	for _, r := range rows {
+		if r.Ready || !reflect.DeepEqual(r.Waits, []string{"ep"}) {
+			t.Errorf("%s: Ready %v Waits %v, want ждёт ep", r.Issue.ID, r.Ready, r.Waits)
+		}
+	}
+}

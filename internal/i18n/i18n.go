@@ -300,6 +300,7 @@ type Catalog struct {
 	// Строка заблокированной задачи под полями карточки: число и форма «открытый блокер»; знак ⊘ — снаружи.
 	WaitingOnFmt   string
 	TicketWaitsFmt string // тикет спеки ждёт открытых блокеров: их id
+	ParentWaitsFmt string // карточка: родитель %s ждёт сам — ждёт и задача
 	TicketReady    string // тикет спеки можно брать
 	BlockerForms   []string
 
@@ -628,6 +629,9 @@ func (c *Catalog) Waiting(n int) string { return fmt.Sprintf(c.WaitingFmt, n) }
 
 // TicketWaits — чего ждёт тикет спеки.
 func (c *Catalog) TicketWaits(ids string) string { return fmt.Sprintf(c.TicketWaitsFmt, ids) }
+
+// ParentWaits — строка карточки задачи, чей родитель id ждёт сам.
+func (c *Catalog) ParentWaits(id string) string { return fmt.Sprintf(c.ParentWaitsFmt, id) }
 
 // WaitingOn — строка карточки задачи, которую держат n открытых блокеров.
 func (c *Catalog) WaitingOn(n int) string {

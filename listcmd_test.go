@@ -118,6 +118,15 @@ func TestListWaitingEpicChild(t *testing.T) {
 	if code, out, _ := runG(f, "next", "bdv-10"); code != 1 {
 		t.Fatalf("group next bdv-10: code %d out %q", code, out)
 	}
+	// group show говорит то же, что list: тикет ждёт эпика.
+	_, out, _ = runG(f, "show", "bdv-10", "--json")
+	var show struct{ Tickets []ticketJSON }
+	if err := json.Unmarshal([]byte(out), &show); err != nil || len(show.Tickets) != 1 {
+		t.Fatalf("group show %v: %s", err, out)
+	}
+	if tk := show.Tickets[0]; tk.ID != "bdv-11" || tk.Ready || strings.Join(tk.Waits, ",") != "bdv-10" {
+		t.Fatalf("group show ticket %+v", tk)
+	}
 }
 
 // Текст: статус, приоритет, ID, заголовок и группы; пусто — подсказка, код 0.

@@ -235,14 +235,17 @@ func TestBlockedDeferredAndMissing(t *testing.T) {
 }
 
 // Задача в ждущем эпике ждёт вместе с ним, как в bd: свой блокер у ep.1 не задан, но
-// эпик ep ждёт bl — окно предлагает эпик (он в работе) и bl, курсор на готовой bl.
+// эпик ep ждёт bl — карточка называет родителя, окно предлагает эпик (он в работе) и
+// bl, курсор на готовой bl.
 func TestBlockedByWaitingEpic(t *testing.T) {
 	fx := strings.Replace(fixtureFree(), `{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",`,
 		`{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",
  "dependencies":[{"issue_id":"ep","depends_on_id":"bl","type":"blocks"}],`, 1)
 	f := newFakeAgents()
 	h := projHarness(t, fx, f, "ep.1")
-	h.wantCard("waiting on 1")
+	// Своих связей blocks у ep.1 нет: строка не «waiting on N», а про родителя.
+	h.wantCard("parent ep waits for other tasks, so this one waits too")
+	h.wantNoCard("waiting on")
 	h.keys("a")
 	h.wantView("▶ P0 bl  Блокер", "P1 ep  Команды и таблица · in progress", "Enter start it")
 	h.keys("enter")
@@ -267,4 +270,29 @@ func TestBlockedSessionPending(t *testing.T) {
 	if len(f.opened) != 0 {
 		t.Fatalf("opened %v", f.opened)
 	}
+}
+
+// o бывает только у задачи в работе: на готовой окно отвечает, что сессии нет. Сессия
+// задачи в работе жива, но открыть её здесь нельзя (Claude Desktop): Enter ведёт к
+// задаче, а не замирает с сообщением.
+func TestBlockedOpenOnlyInWork(t *testing.T) {
+	f := newFakeAgents()
+	h := blockedHarness(t, f)
+	h.keys("a", "o")
+	h.wantView("Do these first", "no live session for this task")
+	if len(f.opened) != 0 {
+		t.Fatalf("opened %v", f.opened)
+	}
+
+	fx := strings.Replace(fixtureMain, `{"id":"bl","title":"Блокер","status":"open"`, `{"id":"bl","title":"Блокер","status":"in_progress"`, 1)
+	f = newFakeAgents()
+	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "bl", Account: accOffice.Dir, SessionID: "ghost", Name: "ghost"}}
+	h = projHarness(t, fx, f, "ep.1")
+	h.keys("a")
+	if _, st := h.m.liveSession("bl"); st != sessLive {
+		t.Fatalf("сессия ghost: %v", st)
+	}
+	h.keys("enter")
+	h.wantSelected("bl")
+	h.wantNoView("Do these first")
 }

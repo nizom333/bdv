@@ -244,6 +244,7 @@ var en = &Catalog{
 	FieldUpdated:      "Updated",
 	FieldClosed:       "Closed",
 	WaitingOnFmt:      "waiting on %d %s",
+	ParentWaitsFmt:    "parent %s waits for other tasks, so this one waits too",
 	TicketWaitsFmt:    "waits %s",
 	TicketReady:       "ready",
 	BlockerForms:      []string{"open blocker", "open blockers", "open blockers"},

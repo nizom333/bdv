@@ -182,21 +182,35 @@ func (f *Forest) Waiting(id string) bool {
 	return false
 }
 
-// Waits — чего ждёт незакрытая задача id: её открытые блокеры (BlockedBy) и родитель,
-// если он ждёт сам (Waiting). Пусто — задача не ждёт; у закрытой — nil.
+// WaitingParent — родитель незакрытой задачи id, если он ждёт сам (Waiting): из-за него
+// ждёт и она; "" — нет.
+func (f *Forest) WaitingParent(id string) string {
+	is, ok := f.byID[id]
+	if !ok || is.Status == "closed" {
+		return ""
+	}
+	if p := f.parent[id]; p != "" && f.Waiting(p) {
+		return p
+	}
+	return ""
+}
+
+// Waits — чего ждёт незакрытая задача id: её открытые блокеры (BlockedBy) и ждущий
+// родитель (WaitingParent). Непусто ровно тогда, когда Waiting; у закрытой — nil.
 func (f *Forest) Waits(id string) []string {
 	is, ok := f.byID[id]
 	if !ok || is.Status == "closed" {
 		return nil
 	}
 	out := f.BlockedBy(id)
-	if p := f.parent[id]; p != "" && f.Waiting(p) && !slices.Contains(out, p) {
+	if p := f.WaitingParent(id); p != "" && !slices.Contains(out, p) {
 		out = append(out, p)
 	}
 	return out
 }
 
-// Ready — задачу id можно брать: она открыта (не начата) и открытых блокеров нет.
+// Ready — задачу id можно брать: она открыта (не начата) и не ждёт (Waiting: ни открытых
+// блокеров, ни ждущего родителя).
 // Единый признак для ▶ у тикетов, bdv group next и bdv list --ready.
 func (f *Forest) Ready(id string) bool {
 	is, ok := f.byID[id]

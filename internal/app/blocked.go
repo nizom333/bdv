@@ -10,6 +10,7 @@ import (
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/bd"
 	"github.com/nizom333/bdv/internal/card"
+	"github.com/nizom333/bdv/internal/i18n"
 )
 
 // --- Окно «Сначала — обязательные задачи» (a и A на задаче, которая ждёт других) ---
@@ -51,6 +52,17 @@ const (
 	kindInWork
 	kindOther
 )
+
+// keys — строка клавиш окна, когда курсор на задаче этого вида.
+func (k taskKind) keys(t *i18n.Catalog) string {
+	switch k {
+	case kindReady:
+		return t.BlockedKeysStart
+	case kindInWork:
+		return t.BlockedKeysOpen
+	}
+	return t.BlockedKeysGo
+}
 
 // blockedKind — вид задачи id для окна и сама задача (nil — её нет в списке).
 func (m Model) blockedKind(id string) (taskKind, *bd.Issue) {
@@ -99,11 +111,16 @@ func (m *Model) blockedKey(msg tea.KeyMsg) tea.Cmd {
 	case "enter":
 		return m.blockedEnter()
 	case "o":
-		if id, ok := m.blockedCur(); ok {
-			if cmd, ok := m.openTaskSession(id); ok {
-				return cmd
-			}
+		id, ok := m.blockedCur()
+		if !ok {
+			return nil
 		}
+		if k, _ := m.blockedKind(id); k != kindInWork {
+			win.note = m.t.BlockedNoSession // сессия бывает только у задачи в работе
+			return nil
+		}
+		cmd, _ := m.blockedOpenSession(id)
+		return cmd
 	case "esc":
 		m.blocked = blockedWin{}
 	}
@@ -131,12 +148,13 @@ func (m *Model) blockedEnter() tea.Cmd {
 		m.blocked.note = m.t.NotFound(card.CleanLine(id))
 		return nil
 	case kindInWork:
-		// Сессия жива — открыть; список ещё в пути — подождать его («ищу сессии»);
-		// сессии нет — к задаче.
-		if _, st := m.liveSession(id); st != sessNone {
-			cmd, _ := m.openTaskSession(id)
+		// Сессия открылась — всё; список ещё в пути — подождать его («ищу сессии»);
+		// сессии нет или её не открыть — к задаче.
+		cmd, st := m.blockedOpenSession(id)
+		if cmd != nil || st == sessPending {
 			return cmd
 		}
+		m.blocked.note = ""
 	}
 	mode := m.blocked.mode
 	m.blocked = blockedWin{}
@@ -150,23 +168,23 @@ func (m *Model) blockedEnter() tea.Cmd {
 	return tea.Batch(cmd, m.openAgent())
 }
 
-// openTaskSession открывает сессию задачи id, куда её отправлял bdv, и закрывает окно;
-// ok=false — открыть нечего, и в окне сказано почему: список сессий ещё не пришёл или
-// живой сессии нет.
-func (m *Model) openTaskSession(id string) (tea.Cmd, bool) {
+// blockedOpenSession открывает сессию задачи id, куда её отправлял bdv, и закрывает окно
+// «Сначала». cmd == nil — открыть нечего, и в окне сказано почему: список сессий ещё
+// не пришёл (sessPending) или живой сессии нет (её и не открыть).
+func (m *Model) blockedOpenSession(id string) (tea.Cmd, sessState) {
 	s, state := m.liveSession(id)
 	switch state {
 	case sessLive:
 		if cmd := m.agentOpen(s, false); cmd != nil {
 			m.blocked = blockedWin{}
-			return cmd, true
+			return cmd, state
 		}
 	case sessPending:
 		m.blocked.note = m.t.AgentLoading
-		return nil, false
+		return nil, state
 	}
 	m.blocked.note = m.t.BlockedNoSession
-	return nil, false
+	return nil, state
 }
 
 // sessState — что известно о сессии задачи (liveSession).
@@ -227,14 +245,8 @@ func (m Model) blockedLines() []string {
 			body = append(body, indent+fit(line, tw))
 		}
 		id, _ := m.blockedCur()
-		switch k, _ := m.blockedKind(id); k {
-		case kindReady:
-			keys = m.t.BlockedKeysStart
-		case kindInWork:
-			keys = m.t.BlockedKeysOpen
-		default:
-			keys = m.t.BlockedKeysGo
-		}
+		k, _ := m.blockedKind(id)
+		keys = k.keys(m.t)
 	}
 	body = append(body, "")
 	if m.blocked.note != "" {

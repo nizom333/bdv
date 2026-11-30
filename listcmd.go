@@ -112,7 +112,7 @@ type listJSON struct {
 	Type     string   `json:"type"`
 	Parent   string   `json:"parent"` // "" — корень
 	Groups   []string `json:"groups"`
-	// Ready — задача открыта и открытых блокеров нет: её можно брать.
+	// Ready — задача открыта и не ждёт (Forest.Ready): её можно брать.
 	Ready bool `json:"ready"`
 	// Waits — чего ждёт задача (Forest.Waits): открытые блокеры и ждущий родитель; у
 	// закрытой задачи и без блокеров — [].
@@ -195,7 +195,7 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 			}
 			out = append(out, listJSON{ID: is.ID, Title: is.Title, Status: is.Status, Priority: is.Priority,
 				Type: is.IssueType, Parent: f.ParentID(is.ID), Groups: groups, Ready: f.Ready(is.ID),
-				Waits: openBlockers(f, is)})
+				Waits: waitsJSON(f, is)})
 		}
 		return writeJSON(stdout, out)
 	}
@@ -210,7 +210,7 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 		if g := tree.LabelGroupsOf(is); len(g) > 0 {
 			extra = "# " + strings.Join(g, ", ")
 		}
-		if w := openBlockers(f, is); len(w) > 0 {
+		if w := waitsJSON(f, is); len(w) > 0 {
 			extra = strings.TrimSpace(extra + "  " + card.BlockedMark + " " + card.CleanLine(strings.Join(w, ", ")))
 		}
 		fmt.Fprintf(tw, "%s P%d\t%s\t%s\t%s\n", card.StatusIcon(is.Status), is.Priority,
@@ -220,9 +220,8 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 	return 0
 }
 
-// openBlockers — чего ждёт незакрытая задача (Forest.Waits): открытые блокеры и ждущий
-// родитель, как в bd blocked; у закрытой ждать нечего: [].
-func openBlockers(f *tree.Forest, is *bd.Issue) []string {
+// waitsJSON — waits задачи для --json: Forest.Waits, пустое — [], а не null.
+func waitsJSON(f *tree.Forest, is *bd.Issue) []string {
 	if w := f.Waits(is.ID); w != nil {
 		return w
 	}

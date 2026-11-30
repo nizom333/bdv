@@ -12,9 +12,10 @@ type TicketRow struct {
 	Issue *bd.Issue
 	// Prefix — линии дерева перед тикетом: «├→ », «│  └→ »…; "" — верхний уровень.
 	Prefix string
-	// Waits — открытые блокеры, кроме того, под которым тикет стоит.
+	// Waits — чего ждёт тикет (Forest.Waits: открытые блокеры и ждущий эпик), кроме
+	// блокера, под которым он стоит.
 	Waits []string
-	// Ready — тикет ещё не начат и открытых блокеров нет: его можно брать.
+	// Ready — тикет ещё не начат и не ждёт (Forest.Ready): его можно брать.
 	Ready bool
 }
 
@@ -120,7 +121,9 @@ func (f *Forest) ticketTreeOf(tickets []*bd.Issue) []TicketRow {
 		done[t.ID] = true
 		r := TicketRow{Issue: t, Prefix: lead + branch}
 		if t.Status != "closed" {
-			for _, b := range f.BlockedBy(t.ID) {
+			// Чего ждёт тикет (Waits: блокеры и ждущий эпик), кроме блокера, под которым он
+			// стоит: так у тикета ждущего эпика ⊘, а не пустое место.
+			for _, b := range f.Waits(t.ID) {
 				if b != parent[t.ID] {
 					r.Waits = append(r.Waits, b)
 				}

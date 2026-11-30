@@ -28,11 +28,14 @@ type Input struct {
 	Children []*bd.Issue  // из tree.Forest.Children (все, отсортированы)
 	Lookup   func(id string) (*bd.Issue, bool)
 	Notice   string // предупреждение под шапкой; пусто — нет
-	Blockers int    // открытые блокеры ждущей задачи (tree.Forest.Waiting/BlockedBy); > 0 — строка «⊘ waiting on N…»
-	Session  string // готовая строка сессии Claude Code, куда bdv отправил задачу; "" — нет
-	Width    int
-	Style    string        // стиль glamour: "dark" | "light" | "notty" ("auto" опрашивает терминал)
-	Text     *i18n.Catalog // тексты интерфейса; nil — английский
+	Blockers int    // открытые блокеры ждущей задачи (tree.Forest.BlockedBy, как раздел Blocked by); > 0 — строка «⊘ waiting on N…»
+	// WaitingParent — родитель, который ждёт сам (tree.Forest.WaitingParent): из-за него
+	// ждёт и задача; "" — нет. Строка «⊘ parent X waits for other tasks».
+	WaitingParent string
+	Session       string // готовая строка сессии Claude Code, куда bdv отправил задачу; "" — нет
+	Width         int
+	Style         string        // стиль glamour: "dark" | "light" | "notty" ("auto" опрашивает терминал)
+	Text          *i18n.Catalog // тексты интерфейса; nil — английский
 	// Карточка спеки (вкладка Specs): Progress — готовая полоса ProgressBar в чипах,
 	// ChildrenTitle — название секции детей («Tickets»); "" — «Children».
 	Progress      string
@@ -806,6 +809,11 @@ func Render(in Input) (string, []string) {
 	if in.Blockers > 0 {
 		// Перенос по простому тексту, затем знак в начале красится цветом blocked.
 		line := wrap(BlockedMark+" "+t.WaitingOn(in.Blockers), w, nil)
+		line = strings.Replace(line, BlockedMark, StatusStyle("blocked").Render(BlockedMark), 1)
+		b.sb.WriteString(line + "\n")
+	}
+	if in.WaitingParent != "" {
+		line := wrap(BlockedMark+" "+t.ParentWaits(CleanLine(in.WaitingParent)), w, nil)
 		line = strings.Replace(line, BlockedMark, StatusStyle("blocked").Render(BlockedMark), 1)
 		b.sb.WriteString(line + "\n")
 	}
