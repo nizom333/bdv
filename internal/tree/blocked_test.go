@@ -286,3 +286,51 @@ func TestTicketTreeWaitingEpic(t *testing.T) {
 		}
 	}
 }
+
+// WaitCause — предок, из-за которого задача ждёт: ближайший со своими открытыми
+// блокерами, а не просто родитель (подэпик S сам ничего не ждёт — ждёт эпик E над ним).
+func TestWaitCause(t *testing.T) {
+	f := Build([]bd.Issue{
+		blocks(iss("E", "", "open", "epic", 1, "01"), "base"),
+		iss("base", "", "open", "epic", 1, "02"),
+		iss("S", "E", "open", "epic", 1, "03"),
+		iss("T", "S", "open", "task", 1, "04"),
+		iss("D", "E", "open", "task", 1, "05"),
+		iss("free", "", "open", "task", 1, "06"),
+	})
+	for id, want := range map[string]string{"T": "E", "D": "E", "S": "E", "E": "", "free": "", "base": ""} {
+		if got := f.WaitCause(id); got != want {
+			t.Errorf("WaitCause(%q) = %q, want %q", id, got, want)
+		}
+	}
+	if got := f.WaitingParent("T"); got != "S" {
+		t.Errorf("WaitingParent(T) = %q, want S", got)
+	}
+}
+
+// Очередь группы берёт готовые задачи, пропуская тикеты ждущего эпика; когда остались
+// только они — следующей нет (очередь встаёт на паузу).
+func TestGroupNextSkipsWaitingEpic(t *testing.T) {
+	g := []string{GroupLabel("g")}
+	waiting := iss("a", "E", "open", "task", 0, "03")
+	waiting.Labels = g
+	ready := iss("b", "", "open", "task", 2, "04")
+	ready.Labels = g
+	issues := []bd.Issue{
+		blocks(iss("E", "", "open", "epic", 1, "01"), "base"),
+		iss("base", "", "open", "epic", 1, "02"),
+		waiting, ready,
+	}
+	s, ok := Build(issues).Set(GroupSet, "g")
+	if !ok {
+		t.Fatal("нет группы g")
+	}
+	if n := s.Next(); n == nil || n.ID != "b" {
+		t.Fatalf("Next = %v, want b (a ждёт эпика E)", n)
+	}
+	issues[3].Status = "closed"
+	s, _ = Build(issues).Set(GroupSet, "g")
+	if n := s.Next(); n != nil {
+		t.Fatalf("Next = %v, want nil: остался только ждущий a", n.ID)
+	}
+}

@@ -29,13 +29,13 @@ type Input struct {
 	Lookup   func(id string) (*bd.Issue, bool)
 	Notice   string // предупреждение под шапкой; пусто — нет
 	Blockers int    // открытые блокеры ждущей задачи (tree.Forest.BlockedBy, как раздел Blocked by); > 0 — строка «⊘ waiting on N…»
-	// WaitingParent — родитель, который ждёт сам (tree.Forest.WaitingParent): из-за него
-	// ждёт и задача; "" — нет. Строка «⊘ parent X waits for other tasks».
-	WaitingParent string
-	Session       string // готовая строка сессии Claude Code, куда bdv отправил задачу; "" — нет
-	Width         int
-	Style         string        // стиль glamour: "dark" | "light" | "notty" ("auto" опрашивает терминал)
-	Text          *i18n.Catalog // тексты интерфейса; nil — английский
+	// WaitCause — предок, из-за которого ждёт задача (tree.Forest.WaitCause: ближайший со
+	// своими открытыми блокерами); "" — нет. Строка «⊘ waits together with X…».
+	WaitCause string
+	Session   string // готовая строка сессии Claude Code, куда bdv отправил задачу; "" — нет
+	Width     int
+	Style     string        // стиль glamour: "dark" | "light" | "notty" ("auto" опрашивает терминал)
+	Text      *i18n.Catalog // тексты интерфейса; nil — английский
 	// Карточка спеки (вкладка Specs): Progress — готовая полоса ProgressBar в чипах,
 	// ChildrenTitle — название секции детей («Tickets»); "" — «Children».
 	Progress      string
@@ -691,6 +691,14 @@ func (b *builder) issueLine(is *bd.Issue) {
 
 // ticketLine — «[n] └→ ◐ P1 id  Заголовок  ⊘ waits a, b»: справа то, чего тикет ждёт,
 // или «▶ ready»; заголовок укорачивается, чтобы правая часть была видна.
+// waitLine — строка «⊘ text» под полями карточки шириной w: перенос по простому тексту,
+// затем знак в начале красится цветом blocked.
+func (b *builder) waitLine(text string, w int) {
+	line := wrap(BlockedMark+" "+text, w, nil)
+	line = strings.Replace(line, BlockedMark, StatusStyle("blocked").Render(BlockedMark), 1)
+	b.sb.WriteString(line + "\n")
+}
+
 func (b *builder) ticketLine(tl TicketLine, t *i18n.Catalog) {
 	is := tl.Issue
 	id := CleanLine(is.ID)
@@ -807,15 +815,10 @@ func Render(in Input) (string, []string) {
 	b.sb.WriteString(faint.Render(strings.Repeat("─", max(0, w))) + "\n")
 	b.sb.WriteString(fieldTable(headerFields(in, t), w) + "\n")
 	if in.Blockers > 0 {
-		// Перенос по простому тексту, затем знак в начале красится цветом blocked.
-		line := wrap(BlockedMark+" "+t.WaitingOn(in.Blockers), w, nil)
-		line = strings.Replace(line, BlockedMark, StatusStyle("blocked").Render(BlockedMark), 1)
-		b.sb.WriteString(line + "\n")
+		b.waitLine(t.WaitingOn(in.Blockers), w)
 	}
-	if in.WaitingParent != "" {
-		line := wrap(BlockedMark+" "+t.ParentWaits(CleanLine(in.WaitingParent)), w, nil)
-		line = strings.Replace(line, BlockedMark, StatusStyle("blocked").Render(BlockedMark), 1)
-		b.sb.WriteString(line + "\n")
+	if in.WaitCause != "" {
+		b.waitLine(t.WaitsWith(CleanLine(in.WaitCause)), w)
 	}
 	if in.Session != "" {
 		b.sb.WriteString(ansi.Truncate(in.Session, w, "…") + "\n")

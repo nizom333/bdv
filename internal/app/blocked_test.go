@@ -243,8 +243,8 @@ func TestBlockedByWaitingEpic(t *testing.T) {
  "dependencies":[{"issue_id":"ep","depends_on_id":"bl","type":"blocks"}],`, 1)
 	f := newFakeAgents()
 	h := projHarness(t, fx, f, "ep.1")
-	// Своих связей blocks у ep.1 нет: строка не «waiting on N», а про родителя.
-	h.wantCard("parent ep waits for other tasks, so this one waits too")
+	// Своих связей blocks у ep.1 нет: строка не «waiting on N», а про эпик.
+	h.wantCard("waits together with ep: it waits for other tasks")
 	h.wantNoCard("waiting on")
 	h.keys("a")
 	h.wantView("▶ P0 bl  Блокер", "P1 ep  Команды и таблица · in progress", "Enter start it")
@@ -295,4 +295,16 @@ func TestBlockedOpenOnlyInWork(t *testing.T) {
 	h.keys("enter")
 	h.wantSelected("bl")
 	h.wantNoView("Do these first")
+}
+
+// Задача ждёт своего же родителя (связь blocks на ждущий эпик): эпик уже в «waiting on»
+// и в Blocked by, второй строкой про него карточка не повторяет.
+func TestBlockedCardParentIsOwnBlocker(t *testing.T) {
+	fx := strings.Replace(fixtureMain, `"depends_on_id":"bl","type":"blocks"`, `"depends_on_id":"ep","type":"blocks"`, 1)
+	fx = strings.Replace(fx, `{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",`,
+		`{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",
+ "dependencies":[{"issue_id":"ep","depends_on_id":"bl","type":"blocks"}],`, 1)
+	h := projHarness(t, fx, newFakeAgents(), "ep.1")
+	h.wantCard("waiting on 1")
+	h.wantNoCard("waits together with")
 }

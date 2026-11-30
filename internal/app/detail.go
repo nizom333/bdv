@@ -161,33 +161,37 @@ func (m *Model) refreshCard() {
 	id, w := iss.ID, m.cardText()
 	detail, hasDetail := m.details[id]
 	comments, hasComments := m.comments[id]
-	// Число открытых блокеров и ждущий родитель меняются без updated_at задачи: закрылся
-	// блокер. Строка «waiting on» — только у ждущей задачи: закрытой ждать нечего; её
-	// число — связи blocks, как раздел Blocked by. Ждущий родитель — своей строкой.
-	blockers := 0
+	// Число открытых блокеров и причина выше по дереву меняются без updated_at задачи:
+	// закрылся блокер. Строка «waiting on» — только у ждущей задачи: закрытой ждать
+	// нечего; её число — связи blocks, как раздел Blocked by. Предок, из-за которого
+	// задача ждёт (WaitCause), — своей строкой, если он уже не среди её блокеров.
+	var own []string
 	if m.forest.Waiting(id) {
-		blockers = len(m.forest.BlockedBy(id))
+		own = m.forest.BlockedBy(id)
 	}
-	parentWaits := m.forest.WaitingParent(id)
+	blockers, cause := len(own), m.forest.WaitCause(id)
+	if slices.Contains(own, cause) {
+		cause = ""
+	}
 	// Вкладка в ключе: у спеки своя карточка (Tickets, прогресс), а прогресс меняется
 	// без updated_at эпика, когда закрывается тикет; список при этом сбрасывает кеш.
 	// Строка сессии меняется без updated_at: отправка из bdv, сессия занялась или закрылась.
 	sess := m.sessionLine(id)
 	key := fmt.Sprintf("%s|%s|%s|%d|%s|%s|%d|%s|%s", m.tab, id, iss.UpdatedAt.Format(time.RFC3339Nano), w,
-		loadState(hasDetail, m.showNotice[id]), loadState(hasComments, m.commentsNotice[id]), blockers, parentWaits, sess)
+		loadState(hasDetail, m.showNotice[id]), loadState(hasComments, m.commentsNotice[id]), blockers, cause, sess)
 	r, ok := m.renders[key]
 	if !ok {
 		in := card.Input{
-			Issue:         iss,
-			Children:      m.forest.Children(id),
-			Lookup:        m.forest.Issue,
-			Notice:        joinNotices(m.showNotice[id], m.commentsNotice[id]),
-			Blockers:      blockers,
-			WaitingParent: parentWaits,
-			Session:       sess,
-			Width:         w,
-			Style:         m.o.MarkdownStyle,
-			Text:          m.t,
+			Issue:     iss,
+			Children:  m.forest.Children(id),
+			Lookup:    m.forest.Issue,
+			Notice:    joinNotices(m.showNotice[id], m.commentsNotice[id]),
+			Blockers:  blockers,
+			WaitCause: cause,
+			Session:   sess,
+			Width:     w,
+			Style:     m.o.MarkdownStyle,
+			Text:      m.t,
 		}
 		if m.tab == tabSpecs {
 			m.specInput(&in)
