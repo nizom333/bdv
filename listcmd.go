@@ -114,7 +114,8 @@ type listJSON struct {
 	Groups   []string `json:"groups"`
 	// Ready — задача открыта и открытых блокеров нет: её можно брать.
 	Ready bool `json:"ready"`
-	// Waits — открытые блокеры (Forest.BlockedBy); у закрытой задачи и без блокеров — [].
+	// Waits — чего ждёт задача (Forest.Waits): открытые блокеры и ждущий родитель; у
+	// закрытой задачи и без блокеров — [].
 	Waits []string `json:"waits"`
 }
 
@@ -219,12 +220,10 @@ func runList(args []string, src listSource, stdout, stderr io.Writer, t *i18n.Ca
 	return 0
 }
 
-// openBlockers — открытые блокеры незакрытой задачи; у закрытой ждать нечего: [].
+// openBlockers — чего ждёт незакрытая задача (Forest.Waits): открытые блокеры и ждущий
+// родитель, как в bd blocked; у закрытой ждать нечего: [].
 func openBlockers(f *tree.Forest, is *bd.Issue) []string {
-	if is.Status == "closed" {
-		return []string{}
-	}
-	if w := f.BlockedBy(is.ID); w != nil {
+	if w := f.Waits(is.ID); w != nil {
 		return w
 	}
 	return []string{}

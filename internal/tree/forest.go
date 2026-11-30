@@ -158,9 +158,10 @@ func (f *Forest) BlockedBy(id string) []string {
 }
 
 // Waiting — задача id ждёт: она не закрыта и у неё есть хотя бы один открытый блокер
-// (как в BlockedBy). Закрытой задаче ждать нечего. Единый признак для ⊘ в дереве,
-// счётчика наверху, строки карточки, фильтра ReadyOnly и reveal. Без выделения памяти:
-// останавливается на первом открытом блокере.
+// (как в BlockedBy) или ждёт её родитель — как в bd: задача в ждущем эпике
+// заблокирована (bd blocked, bd ready). Закрытой задаче ждать нечего. Единый признак
+// для ⊘ в дереве, счётчика наверху, строки карточки, фильтра ReadyOnly, Ready и окна
+// «Сначала». Без выделения памяти: останавливается на первом открытом блокере.
 func (f *Forest) Waiting(id string) bool {
 	is, ok := f.byID[id]
 	if !ok || is.Status == "closed" {
@@ -174,7 +175,25 @@ func (f *Forest) Waiting(id string) bool {
 			return true
 		}
 	}
+	// Цепочка родителей без циклов (breakCycles): рекурсия кончается у корня.
+	if p := f.parent[id]; p != "" {
+		return f.Waiting(p)
+	}
 	return false
+}
+
+// Waits — чего ждёт незакрытая задача id: её открытые блокеры (BlockedBy) и родитель,
+// если он ждёт сам (Waiting). Пусто — задача не ждёт; у закрытой — nil.
+func (f *Forest) Waits(id string) []string {
+	is, ok := f.byID[id]
+	if !ok || is.Status == "closed" {
+		return nil
+	}
+	out := f.BlockedBy(id)
+	if p := f.parent[id]; p != "" && f.Waiting(p) && !slices.Contains(out, p) {
+		out = append(out, p)
+	}
+	return out
 }
 
 // Ready — задачу id можно брать: она открыта (не начата) и открытых блокеров нет.
@@ -184,11 +203,13 @@ func (f *Forest) Ready(id string) bool {
 	return ok && is.Status == "open" && !f.Waiting(id)
 }
 
-// StartFirst — с чего начать, чтобы взяться за задачу id: её открытые блокеры
-// (BlockedBy), а вместо блокера, который сам ждёт, — его блокеры, и так по цепочке до
-// задач, которые уже ничего не ждут, или которых нет в лесу (их тоже надо сделать
-// сначала). Без повторов; по приоритету, затем по дате создания и id; задачи вне леса —
-// в конце. Пусто — id ничего не ждёт или блокеры ждут друг друга по кругу.
+// StartFirst — с чего начать, чтобы взяться за задачу id: то, чего она ждёт (Waits:
+// блокеры и ждущий родитель), а вместо задачи, которая ждёт сама, — то, чего ждёт она,
+// и так по цепочке до задач, которые уже ничего не ждут, или которых нет в лесу (их тоже
+// надо сделать сначала). Ждущая задача в работе (in_progress) остаётся в списке — за неё
+// уже взялись, — и цепочка идёт дальше. Без повторов; по приоритету, затем по дате
+// создания и id; задачи вне леса — в конце, по id. Пусто — id ничего не ждёт или задачи
+// ждут друг друга по кругу.
 func (f *Forest) StartFirst(id string) []string {
 	if !f.Waiting(id) {
 		return nil
@@ -197,15 +218,17 @@ func (f *Forest) StartFirst(id string) []string {
 	var out []string
 	var walk func(id string)
 	walk = func(id string) {
-		for _, b := range f.BlockedBy(id) {
+		for _, b := range f.Waits(id) {
 			if seen[b] {
 				continue
 			}
 			seen[b] = true
-			if f.Waiting(b) {
-				walk(b)
-			} else {
+			waits := f.Waiting(b)
+			if !waits || f.byID[b].Status == "in_progress" {
 				out = append(out, b)
+			}
+			if waits {
+				walk(b)
 			}
 		}
 	}
@@ -214,6 +237,8 @@ func (f *Forest) StartFirst(id string) []string {
 		x, okx := f.byID[a]
 		y, oky := f.byID[b]
 		switch {
+		case !okx && !oky:
+			return cmp.Compare(a, b)
 		case !okx || !oky:
 			return cmp.Compare(boolInt(!okx), boolInt(!oky))
 		case x.Priority != y.Priority:

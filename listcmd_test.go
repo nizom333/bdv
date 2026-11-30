@@ -96,6 +96,30 @@ func TestListJSONReady(t *testing.T) {
 	}
 }
 
+// Тикет ждущего эпика ждёт вместе с ним, как в bd: ready=false, waits — эпик; --ready
+// его не показывает, bdv group next эпика — тоже (код 1: готовых нет).
+func TestListWaitingEpicChild(t *testing.T) {
+	f := groupFake()
+	f.issues[3].Dependencies = []bd.Dep{{IssueID: "bdv-10", DependsOnID: "bdv-3", Type: "blocks"}}
+	_, out, _ := runL(f, "--json")
+	var got []listJSON
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("json %v: %s", err, out)
+	}
+	for _, g := range got {
+		if g.ID == "bdv-11" && (g.Ready || strings.Join(g.Waits, ",") != "bdv-10") {
+			t.Fatalf("bdv-11 %+v", g)
+		}
+	}
+	_, out, _ = runL(f, "--ready", "--json")
+	if ids := strings.Join(listIDs(t, out), " "); ids != "bdv-2 bdv-3" {
+		t.Fatalf("--ready ids = %s", ids)
+	}
+	if code, out, _ := runG(f, "next", "bdv-10"); code != 1 {
+		t.Fatalf("group next bdv-10: code %d out %q", code, out)
+	}
+}
+
 // Текст: статус, приоритет, ID, заголовок и группы; пусто — подсказка, код 0.
 func TestListText(t *testing.T) {
 	_, out, _ := runL(groupFake(), "--group", "rel")

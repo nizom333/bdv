@@ -38,7 +38,7 @@ func (m Model) overlay() overlay {
 		return ovAgent
 	case m.statusWin.open:
 		return ovStatusWin
-	case m.bw.open:
+	case m.blocked.open:
 		return ovBlocked
 	}
 	return noOverlay

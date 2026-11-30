@@ -162,11 +162,9 @@ func (m *Model) refreshCard() {
 	detail, hasDetail := m.details[id]
 	comments, hasComments := m.comments[id]
 	// Число открытых блокеров меняется без updated_at задачи: закрылся блокер. Строка
-	// «waiting on» — только у ждущей задачи: закрытой ждать нечего.
-	blockers := 0
-	if m.forest.Waiting(id) {
-		blockers = len(m.forest.BlockedBy(id))
-	}
+	// «waiting on» — только у ждущей задачи: закрытой ждать нечего. Ждущий родитель
+	// считается за блокер (Forest.Waits), как в bd blocked.
+	blockers := len(m.forest.Waits(id))
 	// Вкладка в ключе: у спеки своя карточка (Tickets, прогресс), а прогресс меняется
 	// без updated_at эпика, когда закрывается тикет; список при этом сбрасывает кеш.
 	// Строка сессии меняется без updated_at: отправка из bdv, сессия занялась или закрылась.

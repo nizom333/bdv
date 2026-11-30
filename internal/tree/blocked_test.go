@@ -63,17 +63,17 @@ func TestBlockedBy(t *testing.T) {
 	}
 }
 
-// ReadyOnly: остаются незаблокированные задачи; заблокированный предок готовой задачи —
-// строка-контекст; заблокированная задача без готовых потомков скрыта.
+// ReadyOnly: остаются незаблокированные задачи. Дети ждущего эпика ждут вместе с ним
+// (как в bd), даже если их собственный блокер закрыт: ep.1 скрыта.
 func TestReadyOnlyFlat(t *testing.T) {
 	f := Build(fixtureBlocked())
 	o := Options{ReadyOnly: true}
 	rows := Rows(f, o, Expansion{})
-	if got, want := ids(rows), []string{"ep", "ep.1", "open", "rel"}; !reflect.DeepEqual(got, want) {
+	if got, want := ids(rows), []string{"open", "rel"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("ids = %v, want %v", got, want)
 	}
-	if !rows[0].Context || rows[1].Context || rows[2].Context {
-		t.Fatalf("контекст: ep=%v ep.1=%v open=%v", rows[0].Context, rows[1].Context, rows[2].Context)
+	if rows[0].Context || rows[1].Context {
+		t.Fatalf("контекст: open=%v rel=%v", rows[0].Context, rows[1].Context)
 	}
 	if got := ids(Rows(f, Options{}, Expansion{})); !reflect.DeepEqual(got, []string{"ep", "ep.1", "ep.2", "open", "rel", "solo"}) {
 		t.Fatalf("без фильтра = %v", got)
@@ -85,11 +85,11 @@ func TestReadyOnlyGroups(t *testing.T) {
 	f := Build(fixtureBlocked())
 	o := Options{ReadyOnly: true, GroupByPriority: true}
 	rows := Rows(f, o, Expansion{})
-	if got, want := ids(rows), []string{"#P0", "open", "#P1", "ep", "ep.1", "#P2", "rel"}; !reflect.DeepEqual(got, want) {
+	if got, want := ids(rows), []string{"#P0", "open", "#P2", "rel"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("ids = %v, want %v", got, want)
 	}
-	if rows[2].GroupCount != 2 || rows[5].GroupCount != 1 {
-		t.Fatalf("счётчики групп: P1=%d P2=%d", rows[2].GroupCount, rows[5].GroupCount)
+	if rows[0].GroupCount != 1 || rows[2].GroupCount != 1 {
+		t.Fatalf("счётчики групп: P0=%d P2=%d", rows[0].GroupCount, rows[2].GroupCount)
 	}
 	if got := GroupMembers(f, o, 2); len(got) != 1 || got[0].ID != "rel" {
 		t.Fatalf("GroupMembers P2 = %v", got)
@@ -99,7 +99,10 @@ func TestReadyOnlyGroups(t *testing.T) {
 // С поиском: задача проходит, если готова и совпадает с запросом.
 func TestReadyOnlyWithQuery(t *testing.T) {
 	f := Build(fixtureBlocked())
-	if got := ids(Rows(f, Options{ReadyOnly: true, Query: "ep."}, Expansion{})); !reflect.DeepEqual(got, []string{"ep", "ep.1"}) {
+	if got := ids(Rows(f, Options{ReadyOnly: true, Query: "re"}, Expansion{})); !reflect.DeepEqual(got, []string{"rel"}) {
+		t.Fatalf("re = %v", got)
+	}
+	if got := ids(Rows(f, Options{ReadyOnly: true, Query: "ep."}, Expansion{})); len(got) != 0 {
 		t.Fatalf("ep. = %v", got)
 	}
 	if got := ids(Rows(f, Options{ReadyOnly: true, Query: "solo"}, Expansion{})); len(got) != 0 {
@@ -111,7 +114,7 @@ func TestReadyOnlyWithQuery(t *testing.T) {
 func TestReadyOnlyWithClosed(t *testing.T) {
 	f := Build(fixtureBlocked())
 	got := ids(Rows(f, Options{ReadyOnly: true, ShowClosed: true}, Expansion{}))
-	if want := []string{"ep", "ep.1", "open", "rel", "done"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"open", "rel", "done"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("ids = %v, want %v", got, want)
 	}
 }
@@ -120,26 +123,27 @@ func TestReadyOnlyWithClosed(t *testing.T) {
 // запрос и ReadyOnly не учитываются. Закрытая задача не ждёт, даже с открытым блокером.
 func TestWaitingCount(t *testing.T) {
 	f := Build(fixtureBlocked())
-	if got := WaitingCount(f, Options{}); got != 3 {
-		t.Fatalf("WaitingCount = %d, want 3 (ep, ep.2, solo)", got)
+	if got := WaitingCount(f, Options{}); got != 4 {
+		t.Fatalf("WaitingCount = %d, want 4 (ep, ep.1, ep.2, solo)", got)
 	}
-	if got := WaitingCount(f, Options{ReadyOnly: true, Query: "zzz"}); got != 3 {
-		t.Fatalf("WaitingCount с фильтрами = %d, want 3", got)
+	if got := WaitingCount(f, Options{ReadyOnly: true, Query: "zzz"}); got != 4 {
+		t.Fatalf("WaitingCount с фильтрами = %d, want 4", got)
 	}
 	closed := blocks(iss("c", "", "closed", "task", 2, "08"), "open")
 	f = Build(append(fixtureBlocked(), closed))
-	if WaitingCount(f, Options{}) != 3 || WaitingCount(f, Options{ShowClosed: true}) != 3 {
+	if WaitingCount(f, Options{}) != 4 || WaitingCount(f, Options{ShowClosed: true}) != 4 {
 		t.Fatalf("закрытая с открытым блокером: %d / %d", WaitingCount(f, Options{}), WaitingCount(f, Options{ShowClosed: true}))
 	}
 }
 
-// Waiting: задача не закрыта и у неё есть открытый блокер. Закрытая задача с открытым
-// блокером не ждёт; BlockedBy по-прежнему перечисляет её блокеры (для карточки).
+// Waiting: задача не закрыта и у неё есть открытый блокер или ждёт её родитель (ep.1:
+// свой блокер закрыт, но ждёт эпик ep). Закрытая задача с открытым блокером не ждёт;
+// BlockedBy по-прежнему перечисляет её блокеры (для карточки).
 func TestWaitingPredicate(t *testing.T) {
 	closed := blocks(iss("c", "", "closed", "task", 2, "08"), "open")
 	f := Build(append(fixtureBlocked(), closed))
 	for id, want := range map[string]bool{
-		"ep": true, "ep.1": false, "ep.2": true, "solo": true, "rel": false, "open": false,
+		"ep": true, "ep.1": true, "ep.2": true, "solo": true, "rel": false, "open": false,
 		"c": false, "nope": false,
 	} {
 		if got := f.Waiting(id); got != want {
@@ -156,7 +160,7 @@ func TestReadyOnlyKeepsClosedWithOpenBlocker(t *testing.T) {
 	closed := blocks(iss("c", "", "closed", "task", 2, "08"), "open")
 	f := Build(append(fixtureBlocked(), closed))
 	got := ids(Rows(f, Options{ReadyOnly: true, ShowClosed: true}, Expansion{}))
-	if want := []string{"ep", "ep.1", "open", "rel", "done", "c"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"open", "rel", "done", "c"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("ids = %v, want %v", got, want)
 	}
 }
@@ -203,6 +207,43 @@ func TestStartFirst(t *testing.T) {
 		{"mix", []string{"old", "db", "fresh"}}, // равный приоритет — по дате создания
 		{"nope", nil},                           // задачи нет
 		{"done", nil},                           // закрытой ждать нечего
+	} {
+		if got := f.StartFirst(c.id); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("StartFirst(%q) = %v, want %v", c.id, got, c.want)
+		}
+	}
+}
+
+// Задача в ждущем эпике ждёт вместе с ним (как в bd): Waits называет эпик, StartFirst
+// ведёт к тому, чего ждёт эпик. Ждущий блокер в работе остаётся в списке — за него уже
+// взялись, — и цепочка идёт дальше. Задачи вне выборки — в конце, по id.
+func TestStartFirstParentAndInProgress(t *testing.T) {
+	f := Build([]bd.Issue{
+		blocks(iss("epic", "", "in_progress", "epic", 1, "01"), "base"),
+		iss("base", "", "open", "epic", 2, "02"),
+		iss("child", "epic", "open", "task", 2, "03"),
+		blocks(iss("app", "", "open", "task", 2, "04"), "work", "zz", "aa"),
+		blocks(iss("work", "", "in_progress", "task", 1, "05"), "db"),
+		iss("db", "", "open", "task", 2, "06"),
+	})
+	if !f.Waiting("child") || f.Ready("child") {
+		t.Fatal("задача ждущего эпика не ждёт")
+	}
+	if got := f.Waits("child"); !reflect.DeepEqual(got, []string{"epic"}) {
+		t.Fatalf("Waits(child) = %v", got)
+	}
+	if got := f.Waits("epic"); !reflect.DeepEqual(got, []string{"base"}) {
+		t.Fatalf("Waits(epic) = %v", got)
+	}
+	if got := f.BlockedBy("child"); got != nil {
+		t.Fatalf("BlockedBy(child) = %v: родитель — не связь blocks", got)
+	}
+	for _, c := range []struct {
+		id   string
+		want []string
+	}{
+		{"child", []string{"epic", "base"}},         // эпик в работе, а начинать с base
+		{"app", []string{"work", "db", "aa", "zz"}}, // work в работе и ждёт db; вне выборки — по id
 	} {
 		if got := f.StartFirst(c.id); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("StartFirst(%q) = %v, want %v", c.id, got, c.want)

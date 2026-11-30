@@ -197,3 +197,74 @@ func TestBlockedCycle(t *testing.T) {
 		t.Fatalf("launches %v opened %v", f.launches, f.opened)
 	}
 }
+
+// projHarness — bdv с подменой сессий на данных fx, выбрана задача id.
+func projHarness(t *testing.T, fx string, f *fakeAgents, id string) *harness {
+	t.Helper()
+	h := newFlatHarness(t, fx, func(o *Options) {
+		o.Agents = f
+		o.ProjectDir = "/p/proj"
+		o.Project = "proj"
+	})
+	h.selectID(id)
+	return h
+}
+
+// Блокер отложен (не готов, не в работе): Enter ведёт к нему, ничего не запуская.
+// Блокера нет в списке: Enter пишет об этом и остаётся в окне.
+func TestBlockedDeferredAndMissing(t *testing.T) {
+	fx := strings.Replace(fixtureMain, `{"id":"bl","title":"Блокер","status":"open"`, `{"id":"bl","title":"Блокер","status":"deferred"`, 1)
+	f := newFakeAgents()
+	h := projHarness(t, fx, f, "ep.1")
+	h.keys("a")
+	h.wantView("P0 bl  Блокер", "Enter go to the task")
+	h.keys("enter")
+	h.wantSelected("bl")
+	h.wantNoView("Do these first", "Claude Code")
+
+	fx = strings.Replace(fixtureMain, `"depends_on_id":"bl","type":"blocks"`, `"depends_on_id":"proj-gone","type":"blocks"`, 1)
+	h = projHarness(t, fx, f, "ep.1")
+	h.keys("a")
+	h.wantView("? proj-gone  not in the list")
+	h.keys("enter")
+	h.wantView("Do these first", "task proj-gone not found")
+	h.wantSelected("ep.1")
+	if len(f.launches)+len(f.opened) != 0 {
+		t.Fatalf("launches %v opened %v", f.launches, f.opened)
+	}
+}
+
+// Задача в ждущем эпике ждёт вместе с ним, как в bd: свой блокер у ep.1 не задан, но
+// эпик ep ждёт bl — окно предлагает эпик (он в работе) и bl, курсор на готовой bl.
+func TestBlockedByWaitingEpic(t *testing.T) {
+	fx := strings.Replace(fixtureFree(), `{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",`,
+		`{"id":"ep","title":"Команды и таблица","status":"in_progress","priority":1,"issue_type":"epic",
+ "dependencies":[{"issue_id":"ep","depends_on_id":"bl","type":"blocks"}],`, 1)
+	f := newFakeAgents()
+	h := projHarness(t, fx, f, "ep.1")
+	h.wantCard("waiting on 1")
+	h.keys("a")
+	h.wantView("▶ P0 bl  Блокер", "P1 ep  Команды и таблица · in progress", "Enter start it")
+	h.keys("enter")
+	h.wantSelected("bl")
+	h.wantView("Claude Code", "❯ /implement bl")
+}
+
+// Пока список сессий в пути, o и Enter на задаче в работе ждут его («ищу сессии»), а не
+// отказывают и не уходят к задаче.
+func TestBlockedSessionPending(t *testing.T) {
+	fx := strings.Replace(fixtureMain, `{"id":"bl","title":"Блокер","status":"open"`, `{"id":"bl","title":"Блокер","status":"in_progress"`, 1)
+	f := newFakeAgents()
+	f.records = []agent.Dispatch{{Project: "/p/proj", Issue: "bl", Account: accMain.Dir, SessionID: "proj-free", Name: "proj-free"}}
+	h := projHarness(t, fx, f, "ep.1")
+	h.keys("a")
+	h.m.live[accMain.Dir] = liveList{pending: true}
+	h.keys("o")
+	h.wantView("Do these first", "looking for sessions…")
+	h.keys("enter")
+	h.wantView("Do these first", "looking for sessions…")
+	h.wantSelected("ep.1")
+	if len(f.opened) != 0 {
+		t.Fatalf("opened %v", f.opened)
+	}
+}
