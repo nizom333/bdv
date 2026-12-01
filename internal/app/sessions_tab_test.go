@@ -50,6 +50,12 @@ func TestSessionsTabCopyAndOpen(t *testing.T) {
 	if !slices.Equal(h.copied, []string{"cd '/p/proj/sub' && claude --resume proj-free"}) {
 		t.Fatalf("copied = %v", h.copied)
 	}
+	// Длинный текст окошко переносит: оно не шире половины экрана.
+	h.wantCopyBox("copied: cd '/p/proj/sub' && claude --resume proj-free — paste it in a new terminal")
+	if _, bw := h.copyBoxText(); bw > h.m.width/2+2 {
+		t.Fatalf("copy box %d wide on a %d screen", bw, h.m.width)
+	}
+	h.tick() // окошко закрывает правый край верхних строк списка
 	h.keys("o")
 	if !slices.Equal(f.opened, []string{"/h/.claude|hc attach x"}) {
 		t.Fatalf("opened = %v", f.opened)

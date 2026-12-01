@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/nizom333/bdv/internal/bd"
@@ -56,9 +55,7 @@ func TestKeysPageChange(t *testing.T) {
 	if !slices.Equal(h.copied, []string{"/implement ep.1"}) {
 		t.Fatalf("K не копирует команду: %q", h.copied)
 	}
-	if !strings.Contains(h.statusLine(), "copied: /implement") {
-		t.Fatalf("статус %q", h.statusLine())
-	}
+	h.wantCopyBox("copied: /implement")
 }
 
 // Занятая и неменяемая клавиши — отказ с причиной; u возвращает умолчание.

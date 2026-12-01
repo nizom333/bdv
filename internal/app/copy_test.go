@@ -4,7 +4,10 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/nizom333/bdv/internal/clip"
 	"github.com/nizom333/bdv/internal/i18n"
@@ -124,7 +127,7 @@ func TestCopyIDToastNamesWhat(t *testing.T) {
 	h := copyHarness(t)
 	h.keys("y")
 	h.wantCopied("cp-1")
-	h.wantStatus("copied ID: cp-1")
+	h.wantCopyBox("copied ID: cp-1")
 }
 
 // Y — заголовок как есть, без управляющих символов (card.Clean).
@@ -132,8 +135,8 @@ func TestCopyTitle(t *testing.T) {
 	h := copyHarness(t)
 	h.keys("Y")
 	h.wantCopied("Заголовок [31mкрасный")
-	h.wantStatus("copied title")
-	h.wantNoStatus("copied ID")
+	h.wantCopyBox("copied title")
+	h.wantNoView("copied ID")
 }
 
 // D — исходный markdown описания из списка: разметка цела, управляющие символы убраны.
@@ -141,7 +144,7 @@ func TestCopyDescription(t *testing.T) {
 	h := copyHarness(t)
 	h.keys("D")
 	h.wantCopied("# Шаг\n\n**жирно** и `код`\n- пункт")
-	h.wantStatus("copied description")
+	h.wantCopyBox("copied description")
 }
 
 // D при пустом (из пробелов) описании — «nothing to copy», буфер не трогается.
@@ -162,7 +165,7 @@ func TestCopyCardMarkdown(t *testing.T) {
 		"`cp-1` · in_progress · P1 · feature\n\n" +
 		"## Description\n\n# Шаг\n\n**жирно** и `код`\n- пункт\n\n" +
 		"## Notes\n\nзаметка]0;x _курсив_")
-	h.wantStatus("copied card")
+	h.wantCopyBox("copied card")
 }
 
 // M без пустых секций; пустой тип в строке метаданных не пишется.
@@ -216,7 +219,7 @@ func TestCopyToastsRU(t *testing.T) {
 		{"D", "скопировано описание"}, {"M", "скопирована карточка"},
 	} {
 		h.keys(c.key)
-		h.wantStatus(c.want)
+		h.wantCopyBox(c.want)
 	}
 	h.keys("G", "D")
 	h.wantStatus("нечего копировать")
@@ -228,5 +231,76 @@ func TestCopyTitleSingleLine(t *testing.T) {
 	h := newFlatHarness(t, `[{"id":"t1","title":"Первая\nвторая\tтретья\u0007","status":"open","priority":2,"issue_type":"task"}]`)
 	h.keys("Y")
 	h.wantCopied("Первая вторая третья")
-	h.wantStatus("copied title")
+	h.wantCopyBox("copied title")
+}
+
+// copyBoxText — текст окошка «скопировано» (строки через пробел) и его ширина; "" —
+// окошка нет. Окошко начинается со второй строки экрана, «╭» — его левый край.
+func (h *harness) copyBoxText() (string, int) {
+	ls := h.viewLines()
+	top := ansi.Strip(ls[1])
+	at := strings.Index(top, "╭")
+	if at < 0 {
+		return "", 0
+	}
+	x0, bw := ansi.StringWidth(top[:at]), ansi.StringWidth(strings.TrimRight(top[at:], " "))
+	var parts []string
+	for _, l := range ls[2:] {
+		seg := ansi.Cut(ansi.Strip(l), x0, x0+bw)
+		if strings.HasPrefix(seg, "╰") {
+			break
+		}
+		parts = append(parts, strings.TrimSpace(strings.Trim(seg, "│")))
+	}
+	return strings.Join(parts, " "), bw
+}
+
+// wantCopyBox — окошко «скопировано» справа вверху: ✓ и все subs в его тексте.
+func (h *harness) wantCopyBox(subs ...string) {
+	h.t.Helper()
+	text, _ := h.copyBoxText()
+	if !strings.HasPrefix(text, "✓ ") {
+		h.t.Fatalf("no copy box:\n%s", ansi.Strip(h.view()))
+	}
+	for _, s := range subs {
+		if !strings.Contains(text, s) {
+			h.t.Fatalf("copy box %q lacks %q", text, s)
+		}
+	}
+}
+
+// Удачное копирование — окошко с зелёной рамкой справа вверху: ✓ и что скопировано;
+// в строке статуса его нет. Клавиши оно не забирает и через toastFor исчезает.
+func TestCopyShowsBox(t *testing.T) {
+	h := copyHarness(t)
+	h.keys("y")
+	h.wantCopied("cp-1")
+	h.wantNoStatus("copied")
+	// Окошко — под верхней строкой, правым краем за колонку до края экрана.
+	const mid = "│ ✓ copied ID: cp-1 │"
+	p := ansi.Strip(h.viewLines()[2])
+	at := strings.Index(p, mid)
+	if at < 0 || ansi.StringWidth(p[:at])+ansi.StringWidth(mid) != h.m.width-1 {
+		t.Fatalf("no copy box at the top right:\n%s", ansi.Strip(h.view()))
+	}
+	for _, r := range []int{1, 3} {
+		if l := ansi.Strip(h.viewLines()[r]); !strings.Contains(l, "╭") && !strings.Contains(l, "╰") {
+			t.Fatalf("copy box border missing on row %d: %q", r, l)
+		}
+	}
+	h.keys("j")
+	h.wantSelected("cp-3")
+	h.wantView("✓ copied ID: cp-1")
+	h.tick()
+	h.wantNoView("copied")
+}
+
+// Ошибка копирования и «нечего копировать» — в строке статуса, ошибка красным; окошка нет.
+func TestCopyFailureInStatus(t *testing.T) {
+	h := copyHarness(t, func(o *Options) { o.Copy = func(string) error { return errors.New("nope") } })
+	h.keys("y")
+	h.wantStatus("⚠ copy failed: nope")
+	if text, _ := h.copyBoxText(); text != "" {
+		t.Fatalf("copy box on a failure: %q", text)
+	}
 }

@@ -229,8 +229,8 @@ const (
 	copyCommand = 'C' // команда агенту, как её отправило бы окно агента (a)
 )
 
-// copySelected копирует из выбранной задачи то, что задаёт what (copyID…copyCard),
-// и показывает тост на toastFor: что скопировано или ошибку. Текст bd идёт как есть,
+// copySelected копирует из выбранной задачи то, что задаёт what (copyID…copyCard):
+// что скопировано — в зелёном окошке на copiedFor, ошибка — красным в строке статуса. Текст bd идёт как есть,
 // без управляющих символов (card.Clean; заголовок — одной строкой, card.CleanLine);
 // описание — исходный markdown из списка.
 // Заголовок группы, пустой выбор, пустой заголовок или описание — «нечего копировать».
@@ -257,18 +257,13 @@ func (m *Model) copySelected(what rune) tea.Cmd {
 			done = m.t.CopiedCommand(card.CleanLine(text))
 		}
 	}
-	switch {
-	case strings.TrimSpace(text) == "":
-		m.toast = m.t.NothingToCopy
-	default:
-		if err := m.o.Copy(text); err != nil {
-			m.toast = m.t.CopyFailed(card.CleanLine(err.Error()))
-		} else {
-			m.toast = done
-		}
+	if strings.TrimSpace(text) == "" {
+		return m.showToast(m.t.NothingToCopy, toastFor)
 	}
-	m.toastSeq++
-	return m.o.After(toastFor, toastClearMsg{seq: m.toastSeq})
+	if err := m.o.Copy(text); err != nil {
+		return m.showToast(warn(m.t.CopyFailed(card.CleanLine(err.Error()))), toastFor)
+	}
+	return m.showCopied(done, copiedFor)
 }
 
 // Последовательности alternate scroll (DECSET 1007): при нём терминал в alt screen

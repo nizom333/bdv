@@ -10,8 +10,8 @@ import (
 func TestCopyCommand(t *testing.T) {
 	h := newHarness(t, fixtureMain, func(o *Options) { o.InitialID = "ep.1" })
 	h.keys("C")
-	h.wantStatus("copied: /implement ep.1")
-	h.wantNoStatus("copied ID")
+	h.wantCopyBox("copied: /implement ep.1")
+	h.wantNoView("copied ID")
 	h.keys("k") // эпик ep над ep.1
 	h.wantSelected("ep")
 	h.keys("C")

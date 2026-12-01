@@ -247,14 +247,11 @@ func (m *Model) onGroupDone(msg groupDoneMsg) tea.Cmd {
 	}
 	m.gp = groupPrompt{}
 	clear(m.marked)
+	s := m.t.GroupAdded(msg.n, msg.name)
 	if msg.remove {
-		m.toast = m.t.GroupRemoved(msg.n, msg.name)
-	} else {
-		m.toast = m.t.GroupAdded(msg.n, msg.name)
+		s = m.t.GroupRemoved(msg.n, msg.name)
 	}
-	m.toast = "✓ " + m.toast
-	m.toastSeq++
-	return tea.Batch(m.o.After(toastFor, toastClearMsg{seq: m.toastSeq}), m.reloadFresh())
+	return tea.Batch(m.showToast("✓ "+s, toastFor), m.reloadFresh())
 }
 
 // groupPromptView — строка ввода группы в статус-строке: «В группу ▸ имя_  rel · ui».

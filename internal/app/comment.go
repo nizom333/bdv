@@ -178,9 +178,7 @@ func (m *Model) onAddComment(msg addCommentMsg) tea.Cmd {
 		return tea.Batch(m.ta.Focus(), m.ensureDetail(), m.reloadFresh())
 	}
 	m.closeComment(false) // layout перерисует карточку без старого рендера
-	m.toast = m.t.CommentAdded
-	m.toastSeq++
-	return tea.Batch(m.o.After(toastFor, toastClearMsg{seq: m.toastSeq}), m.ensureDetail(), m.reloadFresh())
+	return tea.Batch(m.showToast(m.t.CommentAdded, toastFor), m.ensureDetail(), m.reloadFresh())
 }
 
 // refetchComments сбрасывает кеш комментариев задачи id после отправки, чтобы

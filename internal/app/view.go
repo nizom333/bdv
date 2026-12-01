@@ -24,8 +24,8 @@ const blockedMark = card.BlockedMark
 var (
 	faintSt = lipgloss.NewStyle().Faint(true)
 	boldSt  = lipgloss.NewStyle().Bold(true)
-	// Цветные стили — из текущей темы (setTheme).
-	accentSt, errorSt, warnSt lipgloss.Style
+	// Цветные стили — из текущей темы (setTheme); okSt — удача (цвет закрытой задачи).
+	accentSt, errorSt, warnSt, okSt lipgloss.Style
 	// Рамки: активная акцентного цвета, неактивная приглушённая.
 	borderOn, borderOff lipgloss.Style
 	// Выбранная строка дерева: цветной фон в активной панели, серый — в неактивной.
@@ -45,6 +45,7 @@ func setTheme(th theme.Theme) {
 	accentSt = lipgloss.NewStyle().Foreground(th.Accent)
 	errorSt = lipgloss.NewStyle().Foreground(th.Error)
 	warnSt = lipgloss.NewStyle().Foreground(th.Warn)
+	okSt = lipgloss.NewStyle().Foreground(th.Status["closed"])
 	borderOn = lipgloss.NewStyle().Foreground(th.Accent)
 	borderOff = lipgloss.NewStyle().Foreground(th.Muted)
 	selOn = lipgloss.NewStyle().Background(th.SelBg).Foreground(th.SelFg)
@@ -118,6 +119,16 @@ func (m Model) View() string {
 		}
 		return m.loadingView()
 	}
+	v := m.screenView()
+	if box := m.copiedBox(); box != nil {
+		v = overLines(v, m.width-ansi.StringWidth(box[0])-1, 1, box)
+	}
+	return v
+}
+
+// screenView — экран при загруженных задачах: настройки, справка, окно поверх главного
+// экрана или он сам.
+func (m Model) screenView() string {
 	o := m.overlay()
 	if o == ovSettings {
 		return m.settingsView()
@@ -138,6 +149,38 @@ func (m Model) View() string {
 	// Поле комментария и строка имени группы — внизу главного экрана.
 	return m.mainView()
 }
+
+// copiedBox — окошко удачного копирования (тост с toastCopied): зелёная рамка, ✓ и что
+// скопировано. Стоит справа вверху поверх любого экрана и клавиш не забирает; nil —
+// показывать нечего. Шире половины экрана (но не уже copiedBoxMinW) не бывает: длинный
+// текст переносится, до copiedBoxLines строк, остальное — «…».
+func (m Model) copiedBox() []string {
+	if !m.toastCopied || m.toast == "" || m.width < minWidth {
+		return nil
+	}
+	text := okSt.Render("✓") + " " + m.toast
+	maxInner := min(m.width-4, max(m.width/2, copiedBoxMinW))
+	inner := min(ansi.StringWidth(text)+2, maxInner) // по пробелу с боков
+	tw := inner - 2
+	rows := strings.Split(ansi.Wrap(text, tw, ""), "\n")
+	if len(rows) > copiedBoxLines {
+		rows = rows[:copiedBoxLines]
+		rows[len(rows)-1] = ansi.Truncate(rows[len(rows)-1], tw-1, "") + "…"
+	}
+	b := lipgloss.RoundedBorder()
+	box := []string{okSt.Render(b.TopLeft + strings.Repeat(b.Top, inner) + b.TopRight)}
+	for _, r := range rows {
+		box = append(box, okSt.Render(b.Left)+" "+fit(r, tw)+" "+okSt.Render(b.Right))
+	}
+	return append(box, okSt.Render(b.BottomLeft+strings.Repeat(b.Bottom, inner)+b.BottomRight))
+}
+
+// Окошко копирования: не уже copiedBoxMinW колонок внутри рамки, текст — до
+// copiedBoxLines строк.
+const (
+	copiedBoxMinW  = 32
+	copiedBoxLines = 3
+)
 
 func (m Model) loadingView() string {
 	if m.width <= 0 || m.height <= 0 {
@@ -452,8 +495,8 @@ func (m Model) statusLine() string {
 	if n := len(m.marks()); n > 0 && m.forest != nil {
 		parts = append(parts, accentSt.Render(markGlyph+" "+m.t.Marked(n)))
 	}
-	if m.toast != "" {
-		parts = append(parts, m.toast)
+	if m.toast != "" && !m.toastCopied {
+		parts = append(parts, m.toast) // удачное копирование — в окошке (copiedBox)
 	}
 	switch {
 	case m.refreshErr != "":

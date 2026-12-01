@@ -152,8 +152,13 @@ type (
 	toastClearMsg struct{ seq int }
 )
 
-// toastFor — сколько держится тост копирования.
-const toastFor = 2 * time.Second
+// toastFor — сколько держится тост; copiedFor — окошко удачного копирования клавишами
+// y Y D M C и напоминание «команда в буфере» после фоновой сессии (у копирования из
+// окна агента и вкладки «Сессии» — agentToastFor: там ещё и куда вставить).
+const (
+	toastFor  = 2 * time.Second
+	copiedFor = 3 * time.Second
+)
 
 const (
 	focusTree   = "tree"
@@ -197,9 +202,12 @@ type Model struct {
 	// Живёт до следующего успешного списка; смена выбора её не снимает.
 	refreshErr string
 
-	// Подтверждение копирования; снимается toastClearMsg с тем же seq.
-	toast    string
-	toastSeq int
+	// Тост — короткое сообщение в строке статуса; снимается toastClearMsg с тем же seq.
+	// toastCopied — это удачное копирование: оно не в строке статуса, а в зелёном окошке
+	// справа вверху (copiedBox).
+	toast       string
+	toastSeq    int
+	toastCopied bool
 
 	// Дерево.
 	forest   *tree.Forest
@@ -498,7 +506,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 	case toastClearMsg:
 		// Устаревший таймер не снимает более новое подтверждение.
 		if msg.seq == m.toastSeq {
-			m.toast = ""
+			m.toast, m.toastCopied = "", false
 		}
 		return nil
 	}

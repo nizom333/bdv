@@ -303,7 +303,23 @@ func TestAgentFallbackCopies(t *testing.T) {
 	if !slices.Equal(h.copied, []string{"/implement ep.1"}) {
 		t.Fatalf("copied = %v", h.copied)
 	}
-	h.wantStatus("⧉ /implement ep.1 copied · paste into proj-free (main) · its input has text")
+	h.wantCopyBox("/implement ep.1 copied · paste into proj-free (main) · its input has text")
+}
+
+// Терминал выдал ошибку — команда скопирована, но это не удача: красным в строке
+// статуса, без зелёного окошка.
+func TestAgentFallbackFailedIsWarning(t *testing.T) {
+	f := newFakeAgents()
+	f.sendErr = &agent.Fallback{Reason: agent.ReasonFailed, Err: errors.New("herdr: no pane")}
+	h := agentHarness(t, f)
+	h.keys("a", "enter")
+	if !slices.Equal(h.copied, []string{"/implement ep.1"}) {
+		t.Fatalf("copied = %v", h.copied)
+	}
+	h.wantStatus("⚠ /implement ep.1 copied", "herdr: no pane")
+	if text, _ := h.copyBoxText(); text != "" {
+		t.Fatalf("copy box on a failure: %q", text)
+	}
 }
 
 func TestAgentNotConfirmedDoesNotCopy(t *testing.T) {
@@ -425,7 +441,7 @@ func TestAgentBackgroundEnterCopiesAndOpens(t *testing.T) {
 		t.Fatalf("copied = %v, attached = %v", h.copied, f.opened)
 	}
 	// После выхода из сессии — напоминание, что команда в буфере.
-	h.wantStatus("the command is in the clipboard")
+	h.wantCopyBox("the command is in the clipboard")
 }
 
 func TestAgentOpenSessions(t *testing.T) {

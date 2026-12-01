@@ -259,7 +259,7 @@ func (m *Model) sessCopy(it sessItem) tea.Cmd {
 	if err := m.o.Copy(cmd); err != nil {
 		return m.showToast(warn(m.t.CopyFailed(oneLine(err))), toastFor)
 	}
-	return m.showToast(m.t.SessCopied(cmd), agentToastFor)
+	return m.showCopied(m.t.SessCopied(cmd), agentToastFor)
 }
 
 // sessStop — y после x: остановить живую сессию или забыть закрытую.

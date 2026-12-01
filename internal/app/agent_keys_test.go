@@ -23,14 +23,14 @@ func TestAgentCopyKey(t *testing.T) {
 		t.Fatalf("copied = %v, sent = %v", h.copied, f.sent)
 	}
 	h.wantNoView("Claude Code")
-	h.wantStatus("⧉ /implement ep.1 copied · paste into proj-free (main)")
+	h.wantCopyBox("/implement ep.1 copied · paste into proj-free (main)")
 
 	// На строке «новая сессия» — просто копия.
 	h.keys("a", "g", "c")
 	if len(h.copied) != 2 || len(f.launches) != 0 {
 		t.Fatalf("copied = %v, launches = %v", h.copied, f.launches)
 	}
-	h.wantStatus("⧉ /implement ep.1 copied")
+	h.wantCopyBox("/implement ep.1 copied")
 }
 
 // В русской раскладке «с» — та же клавиша, что c.

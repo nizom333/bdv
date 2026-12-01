@@ -233,9 +233,16 @@ func (m *Model) agentTarget(mode launchMode) (ok bool, cmd tea.Cmd) {
 	return true, nil
 }
 
-// showToast показывает тост на d; старый таймер его не снимет (seq).
-func (m *Model) showToast(s string, d time.Duration) tea.Cmd {
-	m.toast = s
+// showToast показывает тост в строке статуса на d; старый таймер его не снимет (seq).
+func (m *Model) showToast(s string, d time.Duration) tea.Cmd { return m.setToast(s, d, false) }
+
+// showCopied — удачное копирование: s (что скопировано) на d в зелёном окошке справа
+// вверху (copiedBox), а не в строке статуса.
+func (m *Model) showCopied(s string, d time.Duration) tea.Cmd { return m.setToast(s, d, true) }
+
+// setToast — общее у showToast и showCopied.
+func (m *Model) setToast(s string, d time.Duration, copied bool) tea.Cmd {
+	m.toast, m.toastCopied = s, copied
 	m.toastSeq++
 	return m.o.After(d, toastClearMsg{seq: m.toastSeq})
 }
@@ -559,7 +566,7 @@ func (m *Model) agentCopy() tea.Cmd {
 	if r.kind == rowSess {
 		toast = m.t.AgentCopied(card.CleanLine(text), card.CleanLine(r.s.Name)+" ("+m.accName(r.acc)+")")
 	}
-	return m.showToast(toast, agentToastFor)
+	return m.showCopied(toast, agentToastFor)
 }
 
 // agentNew — n: новая сессия в выбранном аккаунте, с любой строки.
@@ -715,6 +722,11 @@ func (m *Model) agentOpenRow() tea.Cmd {
 // выходу bdv возвращается (agentOpenedMsg).
 func (m *Model) agentOpen(s agent.Session, copied bool) tea.Cmd {
 	c := m.o.Agents.OpenCmd(s)
+	if c == nil && copied {
+		// Открыть отсюда нельзя, но команда уже в буфере: так и сказать.
+		m.ag.note = m.t.AgentNotOpenable
+		return m.showCopied(m.t.AgentPastedHint, copiedFor)
+	}
 	if c == nil {
 		return nil
 	}
@@ -758,7 +770,11 @@ func (m *Model) sentToast(msg agentSentMsg) tea.Cmd {
 		if why := m.agentWhy(fb); why != "" {
 			s += " · " + why
 		}
-		return m.showToast(s, agentToastFor)
+		if fb.Reason == agent.ReasonFailed {
+			// Скопировано, но терминал выдал ошибку — это не удача: красным в строке статуса.
+			return m.showToast(warn(s), agentToastFor)
+		}
+		return m.showCopied(s, agentToastFor)
 	case errors.Is(msg.err, agent.ErrUnsafeText):
 		return m.showToast(warn(m.t.AgentUnsafe), agentToastFor)
 	case errors.Is(msg.err, agent.ErrNoEnter):
@@ -819,7 +835,7 @@ func (m *Model) onAgentOpened(msg agentOpenedMsg) tea.Cmd {
 	case msg.err != nil:
 		return m.showToast(warn(m.t.AgentOpenFailed(oneLine(msg.err))), agentToastFor)
 	case msg.copied:
-		return m.showToast(m.t.AgentPastedHint, toastFor)
+		return m.showCopied(m.t.AgentPastedHint, copiedFor)
 	}
 	return nil
 }
@@ -830,7 +846,7 @@ func (m *Model) openLaunched() (tea.Cmd, bool) {
 		return nil, false
 	}
 	l := *m.last
-	m.toast = ""
+	m.toast, m.toastCopied = "", false
 	return m.agentOpen(l.s, false), true
 }
 

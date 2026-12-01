@@ -51,7 +51,13 @@ func (m Model) boxOrigin(box []string) (x0, y0 int) {
 
 // overMain — главный экран с рамкой box поверх, левым верхним углом в (x0, y0).
 func (m Model) overMain(x0, y0 int, box []string) string {
-	lines := strings.Split(m.mainView(), "\n")
+	return overLines(m.mainView(), x0, y0, box)
+}
+
+// overLines — экран v с рамкой box поверх, левым верхним углом в (x0, y0); строки
+// экрана справа от рамки остаются как были.
+func overLines(v string, x0, y0 int, box []string) string {
+	lines := strings.Split(v, "\n")
 	bw := ansi.StringWidth(box[0])
 	for i, bl := range box {
 		y := y0 + i
@@ -59,7 +65,8 @@ func (m Model) overMain(x0, y0 int, box []string) string {
 			break
 		}
 		l := lines[y]
-		lines[y] = pad(ansi.Cut(l, 0, x0), x0) + bl + ansi.Cut(l, x0+bw, m.width)
+		// Сброс стиля перед рамкой: жирный или фон строки слева на неё не переходят.
+		lines[y] = pad(ansi.Cut(l, 0, x0), x0) + "\x1b[m" + bl + ansi.Cut(l, x0+bw, ansi.StringWidth(l))
 	}
 	return strings.Join(lines, "\n")
 }
