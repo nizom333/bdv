@@ -48,3 +48,24 @@ func TestIssueProgress(t *testing.T) {
 		}
 	}
 }
+
+// metadata не объект (строка, массив, null) — список задач разбирается как обычно, у
+// такой задачи просто нет прогресса: одно чужое значение не прячет все задачи.
+func TestIssueMetadataNotObject(t *testing.T) {
+	src := `[{"id":"x-1","status":"open","metadata":"note"},` +
+		`{"id":"x-2","status":"open","metadata":[1,2]},` +
+		`{"id":"x-3","status":"open","metadata":null},` +
+		`{"id":"x-4","status":"open","metadata":{"progress_total":2,"progress_done":1}}]`
+	var issues []Issue
+	if err := json.Unmarshal([]byte(src), &issues); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	for _, is := range issues[:3] {
+		if p, ok := is.Progress(); ok {
+			t.Errorf("%s: progress %+v", is.ID, p)
+		}
+	}
+	if p, ok := issues[3].Progress(); !ok || p.Percent() != 50 {
+		t.Errorf("x-4: %+v %v", p, ok)
+	}
+}

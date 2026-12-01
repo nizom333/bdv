@@ -40,7 +40,9 @@ type Issue struct {
 	// IsTemplate — шаблон-молекула bd: такие задачи bd list отдаёт только с --include-templates.
 	IsTemplate bool `json:"is_template"`
 	// Metadata — свои поля задачи (bd update --set-metadata); bdv читает из них прогресс.
-	Metadata map[string]json.RawMessage `json:"metadata"`
+	// Как есть, без разбора: значение не того вида (не объект) не должно ломать разбор
+	// всего bd list — его разбирает Progress, только у своей задачи.
+	Metadata json.RawMessage `json:"metadata"`
 }
 
 // Related — связанная задача в bd show.

@@ -13,7 +13,7 @@ func TestLaunchInAccount(t *testing.T) {
 	// Настоящий вывод claude --bg (2026-11-26).
 	f.out["claude --bg -n nexus-app-rus /implement nexus-app-rus @/h/.claude-office"] = "Starting background service…\n" +
 		"backgrounded · d85dcc7a · nexus-app-rus\n  claude agents             list sessions\n  claude attach d85dcc7a    open in this terminal\n"
-	got, err := newService(f).Launch(context.Background(), office, "/p/nexus-app", "nexus-app-rus", "/implement nexus-app-rus", "")
+	got, err := newService(f).Launch(context.Background(), office, LaunchSpec{Dir: "/p/nexus-app", Name: "nexus-app-rus", Text: "/implement nexus-app-rus"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,31 +26,35 @@ func TestLaunchInAccount(t *testing.T) {
 	}
 }
 
-// Правило сессии (system) уходит флагом --append-system-prompt перед промптом: сам
+// Правило сессии (Rule) уходит флагом --append-system-prompt перед промптом: сам
 // промпт — та же команда, без приписок. Пустое правило — флага нет.
 func TestLaunchAppendsSystemPrompt(t *testing.T) {
 	f := newFakeRun()
-	rule := ProgressPrompt("x")
+	rule := ProgressRule("x")
 	f.out["claude --bg -n x --append-system-prompt "+rule+" /implement x"] = "backgrounded · aa11 · x\n"
-	got, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", "/implement x", rule)
+	got, err := newService(f).Launch(context.Background(), mainAcc, LaunchSpec{Dir: "/p", Name: "x", Text: "/implement x", Rule: rule})
 	if err != nil || got.ID != "aa11" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 	if args := f.calls[0].Args; args[len(args)-1] != "/implement x" {
 		t.Fatalf("prompt changed: %q", args)
 	}
-	if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", "/implement x", "line\nbreak"); err != ErrUnsafeText {
+	if _, err := newService(f).Launch(context.Background(), mainAcc, LaunchSpec{Dir: "/p", Name: "x", Text: "/implement x", Rule: "line\nbreak"}); err != ErrUnsafeText {
 		t.Fatalf("unsafe rule: %v", err)
 	}
 }
 
-// Правило прогресса называет задачу, поля metadata и просит не тратить на них ход.
-func TestProgressPrompt(t *testing.T) {
-	p := ProgressPrompt("bdv-12")
-	for _, want := range []string{"bd update bdv-12", "progress_total", "progress_done", "progress_step", "3-6 steps", "&&"} {
+// Правило прогресса называет задачу, поля metadata и просит не тратить на них ход. bd
+// ставится перед командой через «;», а не «&&»: сбой записи прогресса не отменяет работу.
+func TestProgressRule(t *testing.T) {
+	p := ProgressRule("bdv-12")
+	for _, want := range []string{"bd update bdv-12", "progress_total", "progress_done", "progress_step", "3-6 steps", "; <command>"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("rule lacks %q: %s", want, p)
 		}
+	}
+	if strings.Contains(p, "&&") {
+		t.Errorf("rule chains with &&: %s", p)
 	}
 	if CheckText(p) != nil || len(strings.Fields(p)) > 90 {
 		t.Fatalf("rule unsafe or long (%d words): %s", len(strings.Fields(p)), p)
@@ -60,7 +64,7 @@ func TestProgressPrompt(t *testing.T) {
 func TestLaunchMainHasNoConfigDir(t *testing.T) {
 	f := newFakeRun()
 	f.out["claude --bg -n x /implement x"] = "backgrounded · aa11 · x\n"
-	if _, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", "/implement x", ""); err != nil {
+	if _, err := newService(f).Launch(context.Background(), mainAcc, LaunchSpec{Dir: "/p", Name: "x", Text: "/implement x"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, kv := range f.calls[0].Env {
@@ -73,7 +77,7 @@ func TestLaunchMainHasNoConfigDir(t *testing.T) {
 func TestLaunchUntrustedWorkspace(t *testing.T) {
 	f := newFakeRun()
 	f.fail["claude --bg -n x /implement x"] = errors.New("Workspace not trusted. Run `claude` in /p once and accept the trust prompt, then retry.")
-	_, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", "/implement x", "")
+	_, err := newService(f).Launch(context.Background(), mainAcc, LaunchSpec{Dir: "/p", Name: "x", Text: "/implement x"})
 	if err == nil || !strings.Contains(err.Error(), "Workspace not trusted") {
 		t.Fatalf("err = %v", err)
 	}
@@ -86,7 +90,7 @@ func TestLaunchUnparsedOutputFindsByName(t *testing.T) {
 	f.out["claude agents --json"] = `[
 	 {"id":"bb22","cwd":"/p","kind":"background","sessionId":"bb22-1","name":"x","state":"working","startedAt":200},
 	 {"id":"old1","cwd":"/p","kind":"background","sessionId":"old1-1","name":"x","state":"blocked","startedAt":100}]`
-	got, err := newService(f).Launch(context.Background(), mainAcc, "/p", "x", "/implement x", "")
+	got, err := newService(f).Launch(context.Background(), mainAcc, LaunchSpec{Dir: "/p", Name: "x", Text: "/implement x"})
 	if err != nil || got.ID != "bb22" {
 		t.Fatalf("got %+v, %v", got, err)
 	}

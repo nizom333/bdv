@@ -76,10 +76,7 @@ func TestDoc(t *testing.T) {
 func TestTaskProgressField(t *testing.T) {
 	is := base()
 	is.IssueType = "task"
-	is.Metadata = map[string]json.RawMessage{
-		bd.MetaProgressTotal: json.RawMessage(`5`), bd.MetaProgressDone: json.RawMessage(`3`),
-		bd.MetaProgressStep: json.RawMessage(`"тесты\u001b[31m"`),
-	}
+	is.Metadata = json.RawMessage(`{"progress_total":5,"progress_done":3,"progress_step":"тесты\u001b[31m"}`)
 	out, _ := render(Input{Issue: is})
 	plain := ansi.Strip(out)
 	if !strings.Contains(plain, "Progress  █████░░░ 3/5 · 60% · тесты[31m") {
@@ -101,7 +98,7 @@ func TestTaskProgressField(t *testing.T) {
 // Процент задачи для строки списка: «60%»; без плана — пусто.
 func TestTaskPercent(t *testing.T) {
 	is := base()
-	is.Metadata = map[string]json.RawMessage{bd.MetaProgressTotal: json.RawMessage(`4`), bd.MetaProgressDone: json.RawMessage(`1`)}
+	is.Metadata = json.RawMessage(`{"progress_total":4,"progress_done":1}`)
 	if got := ansi.Strip(TaskPercent(is)); got != "25%" {
 		t.Errorf("TaskPercent = %q", got)
 	}

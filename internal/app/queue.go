@@ -122,11 +122,11 @@ func (m *Model) queueLaunch(is *bd.Issue, acc agent.Account) tea.Cmd {
 	id := card.CleanLine(is.ID)
 	text := agent.Config{Command: m.qe.Queue().Command}.Expand(id, card.CleanLine(strings.TrimPrefix(is.ID, m.prefix)), card.CleanLine(is.Title))
 	save := m.queueSaved()
-	dir, root, ag, rule := m.projectDir(), m.ctx, m.o.Agents, m.sessionRule(id, isSpec(is))
+	sp, root, ag := m.launchSpec(id, text, isSpec(is)), m.ctx, m.o.Agents
 	return tea.Batch(save, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, agentLaunchTimeout)
 		defer cancel()
-		l, err := ag.Launch(ctx, acc, dir, id, text, rule)
+		l, err := ag.Launch(ctx, acc, sp)
 		return queueLaunchedMsg{issue: id, acc: acc, l: l, err: err}
 	})
 }

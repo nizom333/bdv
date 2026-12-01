@@ -31,8 +31,7 @@ type Agents interface {
 	Accounts() []agent.Account
 	List(ctx context.Context, accs []agent.Account) agent.Listing
 	Send(ctx context.Context, s agent.Session, text string) error
-	// Launch: system — правило сессии (agent.ProgressPrompt), "" — без него.
-	Launch(ctx context.Context, acc agent.Account, dir, name, text, system string) (agent.Launched, error)
+	Launch(ctx context.Context, acc agent.Account, sp agent.LaunchSpec) (agent.Launched, error)
 	// OpenCmd — команда, открывающая сессию в этом терминале; nil — не открыть.
 	OpenCmd(s agent.Session) *exec.Cmd
 	// Настройки (s в окне): все аккаунты со скрытыми, имя и скрытие, файл настроек.
@@ -655,23 +654,24 @@ func (m *Model) agentEnter() tea.Cmd {
 // agentLaunch запускает фоновую сессию аккаунта acc с командой.
 func (m *Model) agentLaunch(acc agent.Account) tea.Cmd {
 	m.ag.busy = m.t.AgentLaunching
-	dir, name, text, root, ag := m.projectDir(), m.ag.issue, m.ag.cmd(), m.ctx, m.o.Agents
-	rule := m.sessionRule(name, m.ag.epic)
+	sp, root, ag := m.launchSpec(m.ag.issue, m.ag.cmd(), m.ag.epic), m.ctx, m.o.Agents
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, agentLaunchTimeout)
 		defer cancel()
-		l, err := ag.Launch(ctx, acc, dir, name, text, rule)
-		return agentLaunchedMsg{issue: name, acc: acc, cmd: text, l: l, err: err}
+		l, err := ag.Launch(ctx, acc, sp)
+		return agentLaunchedMsg{issue: sp.Name, acc: acc, cmd: sp.Text, l: l, err: err}
 	}
 }
 
-// sessionRule — правило новой сессии задачи id: прогресс по шагам (agent.ProgressPrompt).
-// Эпику его не дают — его прогресс считают тикеты; выключено в настройках — никому.
-func (m Model) sessionRule(id string, epic bool) string {
-	if epic || m.o.Agents.Config().NoProgress {
-		return ""
+// launchSpec — новая сессия задачи id с командой text в папке проекта. Правило сессии —
+// прогресс по шагам (agent.ProgressRule); эпику его не дают — его прогресс считают
+// тикеты; выключено в настройках — никому.
+func (m Model) launchSpec(id, text string, epic bool) agent.LaunchSpec {
+	sp := agent.LaunchSpec{Dir: m.projectDir(), Name: id, Text: text}
+	if !epic && !m.o.Agents.Config().NoProgress {
+		sp.Rule = agent.ProgressRule(id)
 	}
-	return agent.ProgressPrompt(id)
+	return sp
 }
 
 // quickLaunch — клавиша A: новая сессия в последнем аккаунте без выбора. Аккаунт

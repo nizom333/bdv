@@ -83,8 +83,8 @@ func TestQueueRunsGroupInOrder(t *testing.T) {
 	if len(f.launches) != 1 || !strings.HasPrefix(f.launches[0], "/h/.claude|/p/proj|a|/implement a — when done") {
 		t.Fatalf("launches = %q", f.launches)
 	}
-	if f.systems[0] != agent.ProgressPrompt("a") {
-		t.Fatalf("session rule = %q", f.systems[0])
+	if f.rules[0] != agent.ProgressRule("a") {
+		t.Fatalf("session rule = %q", f.rules[0])
 	}
 	if !strings.Contains(h.topBar(), "▶ queue # rel 0/2") {
 		t.Fatalf("top bar %q", h.topBar())

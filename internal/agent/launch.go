@@ -31,25 +31,32 @@ func SessionName(id string) string {
 // bgRe — строка claude --bg: «backgrounded · <id> · <name>».
 var bgRe = regexp.MustCompile(`backgrounded\s*·\s*(\S+)\s*·\s*(.+)`)
 
-// Launch запускает фоновую сессию аккаунта acc в папке dir с именем name и начальным
-// промптом text (слэш-команда в нём выполняется как команда). system — правило сессии
-// (ProgressPrompt): уходит в конец её системного промпта, а text остаётся как есть;
-// "" — без правила.
-func (s *Service) Launch(ctx context.Context, acc Account, dir, name, text, system string) (Launched, error) {
-	if err := CheckText(text); err != nil {
+// LaunchSpec — что запускать фоновой сессией.
+type LaunchSpec struct {
+	Dir  string // папка проекта
+	Name string // имя сессии (id задачи; SessionName делает его безопасным)
+	Text string // начальный промпт: слэш-команда в нём выполняется как команда
+	// Rule — правило сессии (ProgressRule): уходит в конец её системного промпта, а Text
+	// остаётся как есть; "" — без правила.
+	Rule string
+}
+
+// Launch запускает фоновую сессию sp аккаунта acc.
+func (s *Service) Launch(ctx context.Context, acc Account, sp LaunchSpec) (Launched, error) {
+	if err := CheckText(sp.Text); err != nil {
 		return Launched{}, err
 	}
-	name = SessionName(name)
+	name := SessionName(sp.Name)
 	args := []string{"--bg", "-n", name}
-	if system != "" {
-		if err := CheckText(system); err != nil {
+	if sp.Rule != "" {
+		if err := CheckText(sp.Rule); err != nil {
 			return Launched{}, err
 		}
-		args = append(args, "--append-system-prompt", system)
+		args = append(args, "--append-system-prompt", sp.Rule)
 	}
 	out, err := s.run(ctx, Command{
-		Name: "claude", Args: append(args, text),
-		Env: acc.Env(s.baseEnv()), Dir: dir,
+		Name: "claude", Args: append(args, sp.Text),
+		Env: acc.Env(s.baseEnv()), Dir: sp.Dir,
 	})
 	if err != nil {
 		return Launched{}, err

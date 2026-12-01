@@ -28,19 +28,24 @@ func (p Progress) Percent() int {
 }
 
 // Progress — прогресс задачи по плану агента в metadata. ok=false — показывать нечего:
-// задача закрыта (она и так сделана), плана нет или его total не целое > 0. Done вне
+// задача закрыта (она и так сделана), metadata нет или это не объект, плана нет или его
+// total не целое > 0. Done вне
 // 0..Total прижимается к краю, нечисловой — 0.
 func (is *Issue) Progress() (Progress, bool) {
 	if is.Status == "closed" {
 		return Progress{}, false
 	}
-	total, ok := metaInt(is.Metadata[MetaProgressTotal])
+	var meta map[string]json.RawMessage
+	if json.Unmarshal(is.Metadata, &meta) != nil {
+		return Progress{}, false
+	}
+	total, ok := metaInt(meta[MetaProgressTotal])
 	if !ok || total <= 0 {
 		return Progress{}, false
 	}
-	done, _ := metaInt(is.Metadata[MetaProgressDone])
+	done, _ := metaInt(meta[MetaProgressDone])
 	var step string
-	_ = json.Unmarshal(is.Metadata[MetaProgressStep], &step)
+	_ = json.Unmarshal(meta[MetaProgressStep], &step)
 	return Progress{Done: min(max(done, 0), total), Total: total, Step: step}, true
 }
 

@@ -9,12 +9,13 @@ import (
 
 	"github.com/nizom333/bdv/internal/agent"
 	"github.com/nizom333/bdv/internal/card"
+	"github.com/nizom333/bdv/internal/i18n"
 )
 
 // --- Настройки агента: s в окне отправки ---
 //
-// Пункты: 0 — шаблон команды по умолчанию, 1 — шаблон для эпиков, 2 — правило прогресса
-// новых сессий (вкл/выкл), дальше — аккаунты (со скрытыми) под заголовком. Всё
+// Пункты: раздел «Команды» (cmdTable: шаблоны по умолчанию и для эпиков, правило
+// прогресса новых сессий), дальше — аккаунты (со скрытыми) под заголовком. Всё
 // сохраняется сразу в настройки bdv; Esc возвращает к списку сессий, он собирается
 // заново: имена и скрытие уже новые.
 
@@ -31,7 +32,7 @@ const (
 // agentSettings — экран настроек в окне агента.
 type agentSettings struct {
 	open    bool
-	cur     int             // 0 — шаблон, 1 — шаблон эпиков, 2 — прогресс, 3… — аккаунты
+	cur     int             // < cmdItems — пункт cmdTable, дальше — аккаунты
 	off     int             // прокрутка строк
 	accs    []agent.Account // все аккаунты, со скрытыми
 	editAcc agent.Account   // аккаунт, имя которого правится
@@ -40,11 +41,41 @@ type agentSettings struct {
 // stateW — ширина колонки «показан/скрыт» в настройках.
 const stateW = 8
 
-// Пункты раздела «Команды» над аккаунтами: шаблоны по умолчанию и для эпиков, прогресс.
-const (
-	itemProgress = 2 // правило прогресса новых сессий (agent.Config.NoProgress)
-	cmdItems     = 3
-)
+// cmdItem — пункт раздела «Команды» над аккаунтами: подпись, значение, подсказка и что
+// делают Enter и Space. Новый пункт — новая строка cmdTable, остальное окно берёт оттуда.
+type cmdItem struct {
+	label func(t *i18n.Catalog) string
+	value func(m Model) string
+	hint  func(t *i18n.Catalog) string
+	enter func(m *Model) tea.Cmd
+	space func(m *Model) // nil — Space ничего не делает
+}
+
+// cmdTable — пункты раздела «Команды» по порядку.
+var cmdTable = [...]cmdItem{
+	{
+		label: func(t *i18n.Catalog) string { return t.AgentDefaultTemplate },
+		value: func(m Model) string { return m.o.Agents.Config().Template() },
+		hint:  func(t *i18n.Catalog) string { return t.AgentTemplateHint },
+		enter: func(m *Model) tea.Cmd { return m.startEdit(editDefault, m.o.Agents.Config().Template()) },
+	},
+	{
+		label: func(t *i18n.Catalog) string { return t.AgentSpecTemplate },
+		value: func(m Model) string { return m.o.Agents.Config().SpecTemplate() },
+		hint:  func(t *i18n.Catalog) string { return t.AgentTemplateHint },
+		enter: func(m *Model) tea.Cmd { return m.startEdit(editSpec, m.o.Agents.Config().SpecTemplate()) },
+	},
+	{ // правило прогресса новых сессий (agent.Config.NoProgress)
+		label: func(t *i18n.Catalog) string { return t.AgentProgress },
+		value: func(m Model) string { return m.onOff(!m.o.Agents.Config().NoProgress) },
+		hint:  func(t *i18n.Catalog) string { return t.AgentProgressHint },
+		enter: func(m *Model) tea.Cmd { m.toggleProgress(); return nil },
+		space: (*Model).toggleProgress,
+	},
+}
+
+// cmdItems — число пунктов раздела «Команды».
+const cmdItems = len(cmdTable)
 
 // Строки списка настроек: разделитель «Команды», его пункты, разделитель «Аккаунты»,
 // аккаунты.
@@ -110,23 +141,17 @@ func (m *Model) agentSettingsKey(k string) tea.Cmd {
 	case "G", "end":
 		c.cur = n - 1
 	case "enter":
-		switch c.cur {
-		case 0:
-			return m.startEdit(editDefault, m.o.Agents.Config().Template())
-		case 1:
-			return m.startEdit(editSpec, m.o.Agents.Config().SpecTemplate())
-		case itemProgress:
-			m.toggleProgress()
-			return nil
+		if c.cur < cmdItems {
+			return cmdTable[c.cur].enter(m)
 		}
 		c.editAcc = c.acc(c.cur)
 		return m.startEdit(editName, m.accName(c.editAcc))
 	case " ":
 		switch {
-		case c.cur == itemProgress:
-			m.toggleProgress()
 		case c.cur >= cmdItems:
 			m.toggleAccount(c.acc(c.cur))
+		case cmdTable[c.cur].space != nil:
+			cmdTable[c.cur].space(m)
 		}
 		return nil
 	default:
@@ -295,7 +320,6 @@ func (m Model) agentSettingsLines(iw, tw, h int, air bool) []string {
 		}
 		return row(base, iw, append([]seg{{cur, plain}}, segs...)...)
 	}
-	cfg := m.o.Agents.Config()
 	// Правка — прямо в строке: значение (или имя) заменяет поле ввода.
 	val := func(i int, v string, st lipgloss.Style) seg {
 		if m.ag.editing && i == c.cur {
@@ -305,13 +329,11 @@ func (m Model) agentSettingsLines(iw, tw, h int, air bool) []string {
 		}
 		return seg{v, st}
 	}
-	all := []string{
-		sep(m.t.AgentCommandsSection),
-		item(0, seg{pad(m.t.AgentDefaultTemplate, nw) + "  ", faintSt}, val(0, card.CleanLine(cfg.Template()), boldSt)),
-		item(1, seg{pad(m.t.AgentSpecTemplate, nw) + "  ", faintSt}, val(1, card.CleanLine(cfg.SpecTemplate()), boldSt)),
-		item(itemProgress, seg{pad(m.t.AgentProgress, nw) + "  ", faintSt}, seg{m.onOff(!cfg.NoProgress), boldSt}),
-		sep(m.t.AgentAccounts),
+	all := []string{sep(m.t.AgentCommandsSection)}
+	for i, it := range cmdTable {
+		all = append(all, item(i, seg{pad(it.label(m.t), nw) + "  ", faintSt}, val(i, card.CleanLine(it.value(m)), boldSt)))
 	}
+	all = append(all, sep(m.t.AgentAccounts))
 	for i, a := range c.accs {
 		it := cmdItems + i
 		state := m.t.AgentShown
@@ -341,7 +363,10 @@ func (m Model) agentSettingsLines(iw, tw, h int, air bool) []string {
 
 // settingsNameW — ширина колонки имени в настройках.
 func (m Model) settingsNameW() int {
-	w := max(ansi.StringWidth(m.t.AgentDefaultTemplate), ansi.StringWidth(m.t.AgentSpecTemplate), ansi.StringWidth(m.t.AgentProgress))
+	w := 0
+	for _, it := range cmdTable {
+		w = max(w, ansi.StringWidth(it.label(m.t)))
+	}
 	for _, a := range m.ag.conf.accs {
 		w = max(w, ansi.StringWidth(m.accName(a)))
 	}
@@ -351,9 +376,10 @@ func (m Model) settingsNameW() int {
 // settingsWidth — ширина текста окна настроек (без рамки) по содержимому.
 func (m Model) settingsWidth() int {
 	nw := m.settingsNameW()
-	cfg := m.o.Agents.Config()
 	want := len(indent) + ansi.StringWidth(m.t.AgentSettingsFile(m.tildePath(m.o.Agents.ConfigPath()))) + padR
-	want = max(want, len(indent)+nw+2+max(ansi.StringWidth(cfg.Template()), ansi.StringWidth(cfg.SpecTemplate()))+padR)
+	for _, it := range cmdTable {
+		want = max(want, len(indent)+nw+2+ansi.StringWidth(it.value(m))+padR)
+	}
 	for _, a := range m.ag.conf.accs {
 		want = max(want, len(indent)+nw+2+stateW+2+ansi.StringWidth(m.tildePath(a.Dir))+padR)
 	}
@@ -365,10 +391,8 @@ func (m Model) agentSettingsHint() string {
 	switch {
 	case m.ag.note != "":
 		return m.ag.note
-	case m.ag.conf.cur == itemProgress:
-		return faintSt.Render(m.t.AgentProgressHint)
 	case m.ag.conf.cur < cmdItems:
-		return faintSt.Render(m.t.AgentTemplateHint)
+		return faintSt.Render(cmdTable[m.ag.conf.cur].hint(m.t))
 	case m.ag.editing:
 		return faintSt.Render(m.t.AgentNameHint)
 	}

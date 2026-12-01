@@ -31,7 +31,7 @@ type fakeAgents struct {
 	lists       int
 	sent        []string // «сессия: текст»
 	launches    []string // «аккаунт|папка|имя|текст»
-	systems     []string // правило сессии каждого запуска ("" — без правила)
+	rules       []string // правило сессии каждого запуска ("" — без правила)
 	opened      []string // OpenCmd: «аккаунт|id» или «аккаунт|hc:терминал»
 	saved       []agent.Config
 	accountSets []string // SetAccount: «папка|имя|скрыт»
@@ -136,9 +136,9 @@ func (f *fakeAgents) Send(_ context.Context, s agent.Session, text string) error
 	f.sent = append(f.sent, s.Name+": "+text)
 	return f.sendErr
 }
-func (f *fakeAgents) Launch(_ context.Context, acc agent.Account, dir, name, text, system string) (agent.Launched, error) {
-	f.launches = append(f.launches, acc.Dir+"|"+dir+"|"+name+"|"+text)
-	f.systems = append(f.systems, system)
+func (f *fakeAgents) Launch(_ context.Context, acc agent.Account, sp agent.LaunchSpec) (agent.Launched, error) {
+	f.launches = append(f.launches, acc.Dir+"|"+sp.Dir+"|"+sp.Name+"|"+sp.Text)
+	f.rules = append(f.rules, sp.Rule)
 	return f.launched, f.launchErr
 }
 func (f *fakeAgents) OpenCmd(s agent.Session) *exec.Cmd {
@@ -328,8 +328,8 @@ func TestAgentLaunchNewSession(t *testing.T) {
 		t.Fatalf("launches = %v", f.launches)
 	}
 	h.wantStatus("✓ new session ep.1 (office) · o open")
-	if !slices.Equal(f.systems, []string{agent.ProgressPrompt("ep.1")}) {
-		t.Fatalf("session rule = %q", f.systems)
+	if !slices.Equal(f.rules, []string{agent.ProgressRule("ep.1")}) {
+		t.Fatalf("session rule = %q", f.rules)
 	}
 	if f.cfg.LastAccount != "/h/.claude-office" {
 		t.Fatalf("last account not saved: %+v", f.cfg)
@@ -347,13 +347,13 @@ func TestAgentLaunchProgressRule(t *testing.T) {
 	f := newFakeAgents()
 	h := agentHarness(t, f)
 	h.keys("k", "a", "g", "j", "enter") // эпик ep: над «New session» — очередь тикетов
-	if len(f.systems) != 1 || f.systems[0] != "" || !strings.HasSuffix(f.launches[0], "|/implement-spec ep") {
-		t.Fatalf("epic: launches %q rules %q", f.launches, f.systems)
+	if len(f.rules) != 1 || f.rules[0] != "" || !strings.HasSuffix(f.launches[0], "|/implement-spec ep") {
+		t.Fatalf("epic: launches %q rules %q", f.launches, f.rules)
 	}
 	f.cfg.NoProgress, f.cfg.LastAccount = true, "/h/.claude-office"
 	h.keys("j", "A") // ep.1, сразу новая сессия
-	if len(f.systems) != 2 || f.systems[1] != "" || !strings.HasSuffix(f.launches[1], "|/implement ep.1") {
-		t.Fatalf("progress off: launches %q rules %q", f.launches, f.systems)
+	if len(f.rules) != 2 || f.rules[1] != "" || !strings.HasSuffix(f.launches[1], "|/implement ep.1") {
+		t.Fatalf("progress off: launches %q rules %q", f.launches, f.rules)
 	}
 }
 
