@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,9 @@ type Input struct {
 	// Tickets — дети спеки деревом по порядку выполнения (tree.TicketTree); если есть,
 	// секция детей рисуется по ним, а не по Children.
 	Tickets []TicketLine
+	// Blocks — задачи, которые ждут эту, деревом (tree.BlocksTree); если есть, раздел
+	// Blocks рисуется по ним, а связи из Detail, которых в дереве нет, — ниже строками.
+	Blocks []TicketLine
 }
 
 // TicketLine — тикет спеки в дереве: линии перед ним, открытые блокеры (короткие id)
@@ -957,15 +961,27 @@ func Render(in Input) (string, []string) {
 			}
 		}
 	}
+	// Blocks деревом: связи из Detail, что уже в дереве, второй раз не пишутся.
+	var blocksTree []TicketLine
+	if len(in.Blocks) > 0 {
+		blocksTree = in.Blocks
+		blocks = slices.DeleteFunc(blocks, func(r bd.Related) bool {
+			return slices.ContainsFunc(in.Blocks, func(tl TicketLine) bool { return tl.Issue.ID == r.ID })
+		})
+	}
 	for _, g := range []struct {
 		title    string
+		tree     []TicketLine
 		items    []bd.Related
 		withType bool
-	}{{"Blocked by", blockedBy, false}, {"Blocks", blocks, false}, {"Related", related, true}} {
-		if len(g.items) == 0 {
+	}{{"Blocked by", nil, blockedBy, false}, {"Blocks", blocksTree, blocks, false}, {"Related", nil, related, true}} {
+		if len(g.tree) == 0 && len(g.items) == 0 {
 			continue
 		}
 		b.section(g.title)
+		for _, tl := range g.tree {
+			b.ticketLine(tl, t)
+		}
 		for _, r := range g.items {
 			b.relatedLine(r, g.withType)
 		}

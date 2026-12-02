@@ -182,6 +182,8 @@ func (m *Model) refreshCard() {
 			Style:    m.o.MarkdownStyle,
 			Text:     m.t,
 		}
+		// Кто ждёт задачу, деревом (tree.BlocksTree): из списка, до загрузки связей.
+		in.Blocks = m.ticketLines(m.forest.BlocksTree(id))
 		if m.tab == tabSpecs {
 			m.specInput(&in)
 		}

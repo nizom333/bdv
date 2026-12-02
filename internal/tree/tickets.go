@@ -48,6 +48,47 @@ func later(a, b *bd.Issue, depthOf func(*bd.Issue) int) bool {
 // Круг зависимостей не зацикливает: тикет выводится один раз.
 func (f *Forest) TicketTree(id string) []TicketRow { return f.ticketTreeOf(f.Tickets(id)) }
 
+// BlocksTree — задачи, которые ждут id по связи blocks прямо или по цепочке, деревом по
+// порядку выполнения (как TicketTree): задача стоит под блокером из дерева, что
+// закончится последним, а те, кого из дерева держит только id, — верхним уровнем. В
+// Waits — чего задача ждёт ещё, кроме него и id. Сама id в дерево не входит: круг через
+// неё разрывается на ней. nil — её нет в лесу или её никто не ждёт.
+func (f *Forest) BlocksTree(id string) []TicketRow {
+	if _, ok := f.byID[id]; !ok {
+		return nil
+	}
+	// waiters — кто ждёт задачу (обратные связи blocks).
+	waiters := map[string][]*bd.Issue{}
+	for _, is := range f.byID {
+		for _, d := range is.Dependencies {
+			if d.Type == "blocks" && d.IssueID == is.ID && d.DependsOnID != is.ID {
+				waiters[d.DependsOnID] = append(waiters[d.DependsOnID], is)
+			}
+		}
+	}
+	var set []*bd.Issue
+	seen := map[string]bool{id: true}
+	for next := []string{id}; len(next) > 0; next = next[1:] {
+		for _, w := range waiters[next[0]] {
+			if !seen[w.ID] {
+				seen[w.ID] = true
+				set = append(set, w)
+				next = append(next, w.ID)
+			}
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	sortIssues(set)
+	// id вне набора: её ждёт всё дерево, в waits она не пишется.
+	rows := f.ticketTreeOf(set)
+	for i := range rows {
+		rows[i].Waits = slices.DeleteFunc(rows[i].Waits, func(w string) bool { return w == id })
+	}
+	return rows
+}
+
 // ticketTreeOf — TicketTree по набору тикетов tickets: блокеры и корни ищутся среди них.
 func (f *Forest) ticketTreeOf(tickets []*bd.Issue) []TicketRow {
 	in := map[string]*bd.Issue{}

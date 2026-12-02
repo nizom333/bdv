@@ -90,3 +90,74 @@ func TestTicketTreePrefersOpenBlocker(t *testing.T) {
 		t.Fatalf("tree:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// BlocksTree — задачи, которые ждут a прямо или по цепочке, деревом по порядку
+// выполнения: прямые — верхним уровнем, дальше — под блокером, который закончится
+// последним; справа — чего задача ждёт ещё, кроме него. Сама a, посторонние и связь
+// parent-child в дерево не попадают.
+func TestBlocksTree(t *testing.T) {
+	f := Build([]bd.Issue{
+		iss("a", "", "open", "task", 1, "01"),
+		iss("x", "", "open", "task", 2, "02"),                    // блокер вне дерева
+		blocked(iss("b", "", "open", "task", 3, "03"), "a"),      // ждёт только a
+		blocked(iss("c", "", "open", "task", 3, "04"), "a", "x"), // ждёт a и x
+		blocked(iss("d", "", "open", "task", 2, "05"), "b", "c"), // ждёт b и c
+		blocked(iss("e", "", "closed", "task", 2, "06"), "a"),    // закрытая — с ✓, без waits
+		iss("k", "a", "open", "task", 1, "07"),                   // ребёнок a — не Blocks
+		iss("z", "", "open", "task", 1, "08"),                    // посторонняя
+	})
+	got := ticketText(f.BlocksTree("a"))
+	// Внутри уровня — по приоритету (e — P2), затем по дате; a в waits не пишется: всё
+	// дерево и так её ждёт.
+	want := strings.Join([]string{
+		"e",
+		"b",
+		"c waits x",
+		"└→ d waits b",
+	}, "\n")
+	if got != want {
+		t.Fatalf("tree:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// Круг через саму задачу разрывается на ней: её нет в дереве, а те, кого из дерева
+// держит только она, — верхним уровнем, даже если она сама их ждёт.
+func TestBlocksTreeCycle(t *testing.T) {
+	f := Build([]bd.Issue{
+		blocked(iss("a", "", "open", "task", 1, "01"), "b1", "b2"),
+		blocked(iss("b1", "", "open", "task", 1, "02"), "a"),
+		blocked(iss("b2", "", "open", "task", 1, "03"), "a"),
+		blocked(iss("d", "", "open", "task", 1, "04"), "b2"),
+	})
+	got := ticketText(f.BlocksTree("a"))
+	want := strings.Join([]string{
+		"b1",
+		"b2",
+		"└→ d",
+	}, "\n")
+	if got != want {
+		t.Fatalf("tree:\n%s\nwant:\n%s", got, want)
+	}
+	if got := f.BlocksTree("nope"); got != nil {
+		t.Fatalf("неизвестная задача: %v", got)
+	}
+	if got := f.BlocksTree("d"); got != nil {
+		t.Fatalf("d никто не ждёт: %v", got)
+	}
+}
+
+// Круг через id, после которого идут другие ветки: каждая задача — под своим блокером.
+func TestBlocksTreeCycleBranches(t *testing.T) {
+	f := Build([]bd.Issue{
+		blocked(iss("a", "", "open", "task", 1, "01"), "b", "c"),
+		blocked(iss("b", "", "open", "task", 1, "02"), "a"),
+		blocked(iss("c", "", "open", "task", 1, "03"), "a"),
+		blocked(iss("d", "", "open", "task", 1, "04"), "c"),
+		blocked(iss("e", "", "open", "task", 1, "05"), "b"),
+	})
+	got := ticketText(f.BlocksTree("a"))
+	want := strings.Join([]string{"b", "└→ e", "c", "└→ d"}, "\n")
+	if got != want {
+		t.Fatalf("tree:\n%s\nwant:\n%s", got, want)
+	}
+}

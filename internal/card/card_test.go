@@ -822,3 +822,33 @@ func TestPipesToListOnlyPlainText(t *testing.T) {
 		t.Errorf("обычная строка → %q", got)
 	}
 }
+
+// BlocksTree — раздел Blocks деревом: линии и «⊘ waits» как у тикетов спеки; связь из
+// bd show, которой нет в дереве (задачи нет в списке), — ниже обычной строкой. Ссылки —
+// по порядку строк.
+func TestBlocksAsTree(t *testing.T) {
+	is := base()
+	in := Input{
+		Issue: is,
+		Blocks: []TicketLine{
+			{Issue: iss("d-1"), Waits: []string{"x"}},
+			{Issue: iss("d-2"), Prefix: "└→ "},
+		},
+		Detail: &bd.Detail{Dependents: []bd.Related{
+			{ID: "d-1", Title: "T d-1", Status: "open", Priority: 2, DependencyType: "blocks"},
+			{ID: "d-9", Title: "Вне списка", Status: "open", Priority: 2, DependencyType: "blocks"},
+		}},
+	}
+	out, links := render(in)
+	if fmt.Sprint(links) != "[d-1 d-2 d-9]" {
+		t.Fatalf("links = %v\n%s", links, out)
+	}
+	for _, s := range []string{"\nBlocks ─", "d-1  T d-1  ⊘ waits x", "└→ ○ P2 d-2", "d-9  Вне списка"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("нет %q:\n%s", s, out)
+		}
+	}
+	if strings.Count(out, "d-1") != 2 { // ID и заголовок «T d-1» — один раз строкой
+		t.Errorf("d-1 дважды:\n%s", out)
+	}
+}
