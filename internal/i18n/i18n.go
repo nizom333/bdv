@@ -112,7 +112,13 @@ type Catalog struct {
 	CardRightLabel, CardBottomLabel string
 	WheelSelectLabel                string
 	WheelScrollLabel                string
-	PickHint                        string // клавиши списка вариантов
+	// Приоритет (ui.priority, card.PrioText): название настройки, подписи видов, слова
+	// P0–P4 полные (поле карточки, заголовок группы) и короткие (строки списков).
+	PrefPriority                                     string
+	PrioCodeWordLabel, PrioWordsLabel, PrioBarsLabel string
+	PrioCodeLabel                                    string
+	PrioNames, PrioShortNames                        [5]string
+	PickHint                                         string // клавиши списка вариантов
 	// Окно «Сначала — обязательные задачи» (a, A на задаче, которая ждёт других).
 	BlockedTitle       string
 	BlockedWaitsFmt    string // «%s «%s» ждёт других задач»: короткий id, заголовок

@@ -5,6 +5,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/nizom333/bdv/internal/card"
 	"github.com/nizom333/bdv/internal/i18n"
 	"github.com/nizom333/bdv/internal/prefs"
 	"github.com/nizom333/bdv/internal/theme"
@@ -26,7 +27,7 @@ type prefItem struct {
 	get      func(p prefs.Prefs) string
 	set      func(p *prefs.Prefs, v string)
 	def      string
-	rowLabel func(v string) string
+	rowLabel func(m Model, v string) string
 	note     func(m Model) string
 }
 
@@ -82,7 +83,7 @@ var prefItems = []prefItem{
 		get:      func(p prefs.Prefs) string { return theme.Lookup(p.Theme).Name },
 		set:      func(p *prefs.Prefs, v string) { p.Theme = v },
 		def:      theme.Terminal,
-		rowLabel: func(v string) string { return theme.Lookup(v).Title }, // образцы — только в списке
+		rowLabel: func(_ Model, v string) string { return theme.Lookup(v).Title }, // образцы — только в списке
 	},
 	{
 		icon: "↕", name: func(t *i18n.Catalog) string { return t.PrefWheel },
@@ -98,6 +99,52 @@ var prefItems = []prefItem{
 		set: func(p *prefs.Prefs, v string) { p.Wheel = v },
 		def: prefs.WheelSelect,
 	},
+	{
+		// Вид подписи приоритета: в списке рядом с названием — как выглядит P1 (строка
+		// списка и поле карточки).
+		icon: "▮", name: func(t *i18n.Catalog) string { return t.PrefPriority },
+		choices: func(m Model) []prefChoice {
+			// Название, образец строки списка и образец карточки — тремя колонками.
+			w, sw := 0, 0
+			for _, f := range prioFormats {
+				w = max(w, ansi.StringWidth(prioFormatName(m.t, f)))
+				sw = max(sw, ansi.StringWidth(card.PrioText(1, f, m.t, true)))
+			}
+			var out []prefChoice
+			for _, f := range prioFormats {
+				short := card.Prio(1, f, m.t, true)
+				out = append(out, prefChoice{f, pad(prioFormatName(m.t, f), w+2) + pad(short, sw) +
+					faintSt.Render("  ·  ") + card.Prio(1, f, m.t, false)})
+			}
+			return out
+		},
+		get: func(p prefs.Prefs) string { return p.Priority },
+		set: func(p *prefs.Prefs, v string) { p.Priority = v },
+		def: card.PrioCodeWord,
+		rowLabel: func(m Model, v string) string { return prioFormatName(m.t, v) }, // образцы — только в списке
+	},
+}
+
+// prioText — подпись приоритета p в виде из настроек (card.PrioText): short — для строк
+// списков, иначе — для заголовка группы и рамки карточки.
+func (m Model) prioText(p int, short bool) string {
+	return card.PrioText(p, m.o.Prefs.Priority, m.t, short)
+}
+
+// prioFormats — виды подписи приоритета в списке настройки, по порядку.
+var prioFormats = []string{card.PrioCodeWord, card.PrioWords, card.PrioBars, card.PrioCode}
+
+// prioFormatName — название вида приоритета f; неизвестный — как по умолчанию.
+func prioFormatName(t *i18n.Catalog, f string) string {
+	switch f {
+	case card.PrioWords:
+		return t.PrioWordsLabel
+	case card.PrioBars:
+		return t.PrioBarsLabel
+	case card.PrioCode:
+		return t.PrioCodeLabel
+	}
+	return t.PrioCodeWordLabel
 }
 
 // label — подпись текущего значения в строке настройки, с пометкой (note) бледно.
@@ -105,7 +152,7 @@ func (it prefItem) label(m Model) string {
 	v := it.get(m.o.Prefs)
 	l := v
 	if it.rowLabel != nil {
-		l = it.rowLabel(v)
+		l = it.rowLabel(m, v)
 	} else {
 		for _, c := range it.choices(m) {
 			if c.value == v {
@@ -162,6 +209,9 @@ func (m *Model) applyPrefs(p prefs.Prefs) tea.Cmd {
 	if theme.Lookup(p.Theme).Name != theme.Lookup(m.o.Prefs.Theme).Name {
 		setTheme(theme.Lookup(p.Theme))
 		clear(m.renders) // карточки отрисованы прежними цветами
+	}
+	if p.Priority != m.o.Prefs.Priority {
+		clear(m.renders) // карточки с прежней подписью приоритета
 	}
 	m.o.Prefs = p
 	var cmd tea.Cmd

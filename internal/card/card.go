@@ -52,6 +52,8 @@ type Input struct {
 	// Blocks — задачи, которые ждут эту, деревом (tree.BlocksTree); если есть, раздел
 	// Blocks рисуется по ним, а связи из Detail, которых в дереве нет, — ниже строками.
 	Blocks []TicketLine
+	// PrioFormat — вид подписи приоритета (PrioText, ui.priority); "" — код со словом.
+	PrioFormat string
 }
 
 // TicketLine — тикет спеки в дереве: линии перед ним, открытые блокеры (короткие id)
@@ -260,7 +262,56 @@ func StatusIcon(status string) string {
 	return "?"
 }
 
-func prio(p int) string { return PrioStyle(p).Render(fmt.Sprintf("P%d", p)) }
+// Виды подписи приоритета (ui.priority): код со словом (по умолчанию), слова, значки
+// или только код. Приоритет bd — число 0–4, 0 — самый важный.
+const (
+	PrioCodeWord = ""
+	PrioWords    = "words"
+	PrioBars     = "bars"
+	PrioCode     = "code"
+)
+
+// PrioText — подпись приоритета p в виде f на языке t: short — для строк списков (у
+// всех приоритетов вида одной ширины, колонка не прыгает), иначе — для заголовка группы
+// и поля карточки, со словом. Значки — как уровень сигнала: P0 ▮▮▮▮, P4 ▯▯▯▯.
+// Неизвестный вид — по умолчанию; приоритет вне 0–4 — кодом в любом виде.
+func PrioText(p int, f string, t *i18n.Catalog, short bool) string {
+	code := fmt.Sprintf("P%d", p)
+	if p < 0 || p > 4 || f == PrioCode {
+		return code
+	}
+	if t == nil {
+		t = i18n.For(i18n.EN)
+	}
+	name := t.PrioNames[p]
+	switch f {
+	case PrioWords:
+		if !short {
+			return name
+		}
+		w := 0
+		for _, s := range t.PrioShortNames {
+			w = max(w, ansi.StringWidth(s))
+		}
+		s := t.PrioShortNames[p]
+		return s + strings.Repeat(" ", w-ansi.StringWidth(s))
+	case PrioBars:
+		bars := strings.Repeat("▮", 4-p) + strings.Repeat("▯", p)
+		if short {
+			return bars
+		}
+		return bars + " " + name
+	}
+	if short {
+		return code
+	}
+	return code + " · " + name
+}
+
+// Prio — PrioText в цвете приоритета.
+func Prio(p int, f string, t *i18n.Catalog, short bool) string {
+	return PrioStyle(p).Render(PrioText(p, f, t, short))
+}
 
 // Кеш рендереров glamour: без переноса — по стилю; для текста с таблицами — по стилю
 // и ширине.
@@ -648,7 +699,13 @@ type builder struct {
 	sb    strings.Builder
 	links []string
 	width int
+	// Подпись приоритета в строках связей и тикетов: вид (ui.priority) и язык.
+	prioFmt string
+	t       *i18n.Catalog
 }
+
+// prio — короткая подпись приоритета p для строки связи или тикета (Prio).
+func (b *builder) prio(p int) string { return Prio(p, b.prioFmt, b.t, true) }
 
 // line пишет строку, обрезая её по ширине панели.
 func (b *builder) line(s string) {
@@ -688,14 +745,14 @@ func (b *builder) section(title string) {
 }
 
 // ref — «иконка P id  Заголовок»: иконка в цвете статуса, ID приглушённый.
-func ref(status string, priority int, id, title string) string {
-	return StatusStyle(status).Render(StatusIcon(status)) + " " + prio(priority) + " " +
+func (b *builder) ref(status string, priority int, id, title string) string {
+	return StatusStyle(status).Render(StatusIcon(status)) + " " + b.prio(priority) + " " +
 		faint.Render(id) + "  " + title
 }
 
 func (b *builder) issueLine(is *bd.Issue) {
 	id := CleanLine(is.ID)
-	b.link(id, ref(is.Status, is.Priority, id, CleanLine(is.Title)))
+	b.link(id, b.ref(is.Status, is.Priority, id, CleanLine(is.Title)))
 }
 
 // waitLine — строка «⊘ text» под полями карточки шириной w: перенос по простому тексту,
@@ -712,7 +769,7 @@ func (b *builder) ticketLine(tl TicketLine, t *i18n.Catalog) {
 	is := tl.Issue
 	id := CleanLine(is.ID)
 	head := faint.Render(tl.Prefix) + StatusStyle(is.Status).Render(StatusIcon(is.Status)) + " " +
-		prio(is.Priority) + " " + faint.Render(id) + "  "
+		b.prio(is.Priority) + " " + faint.Render(id) + "  "
 	tail := ""
 	switch {
 	case len(tl.Waits) > 0:
@@ -730,7 +787,7 @@ func (b *builder) ticketLine(tl TicketLine, t *i18n.Catalog) {
 
 func (b *builder) relatedLine(r bd.Related, withType bool) {
 	id := CleanLine(r.ID)
-	s := ref(r.Status, r.Priority, id, CleanLine(r.Title))
+	s := b.ref(r.Status, r.Priority, id, CleanLine(r.Title))
 	if withType {
 		s += " " + faint.Render("("+CleanLine(r.DependencyType)+")")
 	}
@@ -823,12 +880,12 @@ func TaskList(title string, items []*bd.Issue, waiting func(id string) bool, wid
 }
 
 // TicketList — секция title с задачами деревом по порядку выполнения (карточка своей
-// группы). Ведущей пустой строки нет, как у TaskList.
-func TicketList(title string, items []TicketLine, t *i18n.Catalog, width int) (string, []string) {
+// группы). Ведущей пустой строки нет, как у TaskList. prioFmt — вид приоритета (PrioText).
+func TicketList(title string, items []TicketLine, t *i18n.Catalog, prioFmt string, width int) (string, []string) {
 	if t == nil {
 		t = i18n.For(i18n.EN)
 	}
-	b := &builder{width: width}
+	b := &builder{width: width, prioFmt: prioFmt, t: t}
 	b.section(title)
 	for _, tl := range items {
 		b.ticketLine(tl, t)
@@ -841,11 +898,11 @@ func TicketList(title string, items []TicketLine, t *i18n.Catalog, width int) (s
 func Render(in Input) (string, []string) {
 	is := in.Issue
 	w := in.Width
-	b := &builder{width: w}
 	t := in.Text
 	if t == nil {
 		t = i18n.For(i18n.EN)
 	}
+	b := &builder{width: w, prioFmt: in.PrioFormat, t: t}
 
 	// Шапка: заголовок, линия, поля с подписями, затем ⊘ ждёт, сессия, пометка.
 	b.sb.WriteString(wrap(CleanLine(is.Title), w, &bold) + "\n")
@@ -1034,7 +1091,7 @@ type field struct{ label, value string }
 // Пустые поля не показываются.
 func headerFields(in Input, t *i18n.Catalog) [][]field {
 	is := in.Issue
-	rows := [][]field{{{t.FieldStatus, StatusBadge(is.Status, t)}, {t.FieldPriority, prio(is.Priority)}}}
+	rows := [][]field{{{t.FieldStatus, StatusBadge(is.Status, t)}, {t.FieldPriority, Prio(is.Priority, in.PrioFormat, t, false)}}}
 	var pair []field
 	if typ := CleanLine(is.IssueType); typ != "" {
 		pair = append(pair, field{t.FieldType, typ})

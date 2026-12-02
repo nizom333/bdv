@@ -59,7 +59,7 @@ func TestFramesAndTitles(t *testing.T) {
 	}
 	// Строка дерева во всю внутреннюю ширину, заголовок группы и задача на месте.
 	tl := h.treeLines()
-	if !strings.HasPrefix(tl[0], " ▾ P1 · 2") || !strings.Contains(tl[1], "○ fjpw Первая") {
+	if !strings.HasPrefix(tl[0], " ▾ P1 · high · 2") || !strings.Contains(tl[1], "○ fjpw Первая") {
 		t.Errorf("строки дерева:\n%s", strings.Join(tl, "\n"))
 	}
 	// Карточка: заголовок задачи без ID, линия, затем поля.
@@ -67,11 +67,11 @@ func TestFramesAndTitles(t *testing.T) {
 	if strings.TrimSpace(cl[0]) != "Первая" || !strings.Contains(cl[2], "OPEN") || strings.Contains(cl[0]+cl[2], "acme") {
 		t.Errorf("карточка:\n%s", strings.Join(cl, "\n"))
 	}
-	// Заголовок группы в рамке карточки — P1, сводка в той же рамке.
+	// Заголовок группы в рамке карточки — P1 со словом, сводка в той же рамке.
 	h.keys("k")
 	h.wantSelected("#P1")
 	h.wantFrame(cd)
-	if got := h.cardTitle(); got != "P1" {
+	if got := h.cardTitle(); got != "P1 · high" {
 		t.Errorf("заголовок карточки группы = %q", got)
 	}
 	if got := h.cardLines()[0]; strings.TrimSpace(got) != "2 tasks" {

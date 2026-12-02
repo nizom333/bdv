@@ -544,7 +544,7 @@ func withHint(s, hint string, w int) string {
 func (m Model) queueTicket(r tree.TicketRow, current bool) string {
 	is := r.Issue
 	s := faintSt.Render(r.Prefix) + card.StatusStyle(is.Status).Render(card.StatusIcon(is.Status)) + " " +
-		card.PrioStyle(is.Priority).Render(fmt.Sprintf("P%d", is.Priority)) + " " +
+		card.Prio(is.Priority, m.o.Prefs.Priority, m.t, true) + " " +
 		faintSt.Render(card.CleanLine(strings.TrimPrefix(is.ID, m.prefix))) + "  " + card.CleanLine(is.Title)
 	switch {
 	case current:

@@ -124,3 +124,30 @@ func TestBdvPageLanguageLocked(t *testing.T) {
 		t.Fatalf("saved %+v", saved)
 	}
 }
+
+// Приоритет — выбор вида из списка с образцами P1; выбор сохраняется сразу, и список
+// с карточкой переходят на него. u возвращает код со словом.
+func TestBdvPagePriority(t *testing.T) {
+	var saved []prefs.Prefs
+	h := prefsHarness(t, &saved)
+	h.openSettings()
+	h.keys("tab")
+	h.wantView("Priority", "code and word")
+	h.keys("j", "j", "j", "j", "enter")
+	// Образцы — колонками: короткие подписи разной ширины добиты пробелами.
+	h.wantView("● code and word  P1     ·  P1 · high", "○ words          high   ·  high",
+		"○ bars           ▮▮▮▯   ·  ▮▮▮▯ high", "○ code only      P1     ·  P1")
+	h.keys("j", "enter")
+	if want := []prefs.Prefs{{Priority: "words"}}; !reflect.DeepEqual(saved, want) {
+		t.Fatalf("saved %+v", saved)
+	}
+	h.wantView("Priority", "words")
+	h.keys("esc")
+	h.wantView("▾ critical · 1", "▾ high · ")
+	h.wantNoView("P0 ·", "P1 ·")
+	h.keys("s", "tab", "j", "j", "j", "j", "u", "esc")
+	if len(saved) != 2 || saved[1] != (prefs.Prefs{}) {
+		t.Fatalf("u: saved %+v", saved)
+	}
+	h.wantView("▾ P1 · high · ")
+}

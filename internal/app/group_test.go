@@ -17,7 +17,7 @@ func TestGroupHeadersShown(t *testing.T) {
 	h.wantIDs(groupedMain...)
 	// Курсор стартует на первой задаче, а не на заголовке.
 	h.wantSelected("bl")
-	h.wantView("▾ P0 · 1", "▾ P1 · 2", "▾ P2 · 2", "▾ P3 · 1", "Tasks (6)")
+	h.wantView("▾ P0 · critical · 1", "▾ P1 · high · 2", "▾ P2 · medium · 2", "▾ P3 · low · 1", "Tasks (6)")
 	h.wantNoView("no groups")
 }
 
@@ -72,17 +72,17 @@ func TestCollapseGroup(t *testing.T) {
 	h.wantSelected("#P1")
 	h.keys("h")
 	h.wantIDs("#P0", "bl", "#P1", "#P2", "old", "old.1", "#P3", "lone")
-	h.wantView("▸ P1 · 2")
+	h.wantView("▸ P1 · high · 2")
 	h.keys("h")
 	h.wantSelected("#P1")
 	h.keys("l")
 	h.wantIDs(groupedMain...)
 	h.keys("enter")
-	h.wantView("▸ P1 · 2")
+	h.wantView("▸ P1 · high · 2")
 	h.keys("space")
-	h.wantView("▾ P1 · 2")
+	h.wantView("▾ P1 · high · 2")
 	h.keys("left")
-	h.wantView("▸ P1 · 2")
+	h.wantView("▸ P1 · high · 2")
 	h.keys("right")
 	h.wantIDs(groupedMain...)
 }
@@ -119,7 +119,7 @@ func TestGroupCardSummary(t *testing.T) {
 	ru.keys("k", "k")
 	ru.wantSelected("#P0")
 	ru.wantCardLine0("1 задача")
-	if got := ru.cardTitle(); got != "P0" {
+	if got := ru.cardTitle(); got != "P0 · критичный" {
 		t.Fatalf("заголовок рамки = %q", got)
 	}
 }
@@ -140,7 +140,7 @@ func TestInitialIDOpensGroup(t *testing.T) {
 	h := newHarness(t, fixtureMain, func(o *Options) { o.InitialID = "ep.2" })
 	h.wantSelected("ep.2")
 	h.wantIDs("#P0", "bl", "#P1", "ep", "ep.1", "ep.2", "#P2", "old", "old.1", "#P3", "lone")
-	h.wantView("▾ P1 · 3")
+	h.wantView("▾ P1 · high · 3")
 }
 
 // fixturePrefixed — у всех ID общий префикс acme-shop-.
@@ -194,7 +194,7 @@ func TestGroupCollapseSurvivesRefresh(t *testing.T) {
 	h.wantSelected("#P1")
 	// V2: ep.1 закрыта, new (P1) добавлена — группа свёрнута, счётчик новый.
 	h.wantIDs("#P0", "bl", "#P1", "#P2", "old", "old.1")
-	h.wantView("▸ P1 · 2")
+	h.wantView("▸ P1 · high · 2")
 	// Раскрытые группы остаются раскрытыми.
 	h.keys("l")
 	h.wantIDs("#P0", "bl", "#P1", "ep", "new", "#P2", "old", "old.1")

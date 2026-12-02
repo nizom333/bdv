@@ -184,6 +184,7 @@ func (m *Model) refreshCard() {
 		}
 		// Кто ждёт задачу, деревом (tree.BlocksTree): из списка, до загрузки связей.
 		in.Blocks = m.ticketLines(m.forest.BlocksTree(id))
+		in.PrioFormat = m.o.Prefs.Priority
 		if m.tab == tabSpecs {
 			m.specInput(&in)
 		}

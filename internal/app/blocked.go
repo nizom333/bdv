@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -266,7 +265,7 @@ func (m Model) blockedLine(id, short string) string {
 	if kind == kindReady {
 		mark = accentSt.Render("▶")
 	}
-	s := mark + " " + card.PrioStyle(is.Priority).Render(fmt.Sprintf("P%d", is.Priority)) + " " +
+	s := mark + " " + card.Prio(is.Priority, m.o.Prefs.Priority, m.t, true) + " " +
 		faintSt.Render(short) + "  " + card.CleanLine(is.Title)
 	if kind == kindInWork {
 		s += " · " + card.StatusStyle(is.Status).Render(m.t.BlockedInWork)

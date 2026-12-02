@@ -484,7 +484,7 @@ func (m Model) flatLine(r tree.Row, selected, focused bool, w int, withPrio bool
 	}
 	segs := []seg{m.markedLead(r.Issue.ID), {card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)}, {" ", plain}}
 	if withPrio {
-		segs = append(segs, seg{fmt.Sprintf("P%d", r.Issue.Priority), card.PrioStyle(r.Issue.Priority)}, seg{" ", plain})
+		segs = append(segs, seg{m.prioText(r.Issue.Priority, true), card.PrioStyle(r.Issue.Priority)}, seg{" ", plain})
 	}
 	segs = append(segs, seg{card.CleanLine(strings.TrimPrefix(r.Issue.ID, m.prefix)), idSt})
 	if m.forest.Waiting(r.Issue.ID) {
@@ -617,7 +617,7 @@ func (m *Model) entryCard() {
 // cardTitleOf — заголовок рамки карточки: ID задачи, P<n> группы или имя записи.
 func (m Model) cardTitleOf() string {
 	if p, ok := tree.ParseGroupKey(m.selected); ok && m.tab == tabTasks {
-		return fmt.Sprintf("P%d", p)
+		return m.prioText(p, false)
 	}
 	if name, ok := tree.ParseLabelGroupKey(m.selected); ok && m.tab == tabSpecs {
 		return "# " + card.CleanLine(name)

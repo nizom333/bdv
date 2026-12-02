@@ -408,7 +408,7 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 	if r.IsGroup {
 		return row(base.Bold(true), w,
 			seg{" " + marker + " ", plain},
-			seg{fmt.Sprintf("P%d", r.Group), card.PrioStyle(r.Group)},
+			seg{m.prioText(r.Group, false), card.PrioStyle(r.Group)},
 			seg{fmt.Sprintf(" · %d", r.GroupCount), plain})
 	}
 	if r.Context {
@@ -425,7 +425,7 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 	// При группах приоритет уже в заголовке группы: P<n> только у задач с другим
 	// приоритетом (подзадачи). Без групп — у каждой строки.
 	if !m.opts.GroupByPriority || r.Issue.Priority != r.Group {
-		segs = append(segs, seg{fmt.Sprintf("P%d", r.Issue.Priority), card.PrioStyle(r.Issue.Priority)}, seg{" ", plain})
+		segs = append(segs, seg{m.prioText(r.Issue.Priority, true), card.PrioStyle(r.Issue.Priority)}, seg{" ", plain})
 	}
 	// ID приглушён, кроме выбранной строки: faint на фоне выделения плохо читается.
 	idSt := faintSt

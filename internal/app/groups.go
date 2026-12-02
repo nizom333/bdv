@@ -305,7 +305,7 @@ func (m *Model) labelGroupCard(name string) (string, []string) {
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, w, "…")
 	}
-	list, links := card.TicketList("Tickets", m.ticketLines(set.Rows), m.t, w)
+	list, links := card.TicketList("Tickets", m.ticketLines(set.Rows), m.t, m.o.Prefs.Priority, w)
 	lines = append(lines, "", list, "", faintSt.Render(ansi.Truncate(m.t.GroupCardHint, w, "…")))
 	return strings.Join(lines, "\n"), links
 }

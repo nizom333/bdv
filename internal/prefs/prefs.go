@@ -31,6 +31,9 @@ type Prefs struct {
 	Theme string `json:"theme,omitempty"`
 	// Wheel — WheelSelect, WheelScroll или "" — двигает выбор.
 	Wheel string `json:"wheel,omitempty"`
+	// Priority — вид подписи приоритета (card.PrioText): "words", "bars", "code" или
+	// "" — код со словом.
+	Priority string `json:"priority,omitempty"`
 }
 
 // Language — язык интерфейса: BDV_LANG из окружения главнее всего, затем Lang, затем
