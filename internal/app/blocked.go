@@ -265,7 +265,7 @@ func (m Model) blockedLine(id, short string) string {
 	if kind == kindReady {
 		mark = accentSt.Render("▶")
 	}
-	s := mark + " " + card.Prio(is.Priority, m.o.Prefs.Priority, m.t, true) + " " +
+	s := mark + " " + m.prio(is.Priority, true) + " " +
 		faintSt.Render(short) + "  " + card.CleanLine(is.Title)
 	if kind == kindInWork {
 		s += " · " + card.StatusStyle(is.Status).Render(m.t.BlockedInWork)

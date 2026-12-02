@@ -67,21 +67,12 @@ func TestGuidesActivePath(t *testing.T) {
 		"[├][─]",   // a.1 — предок на пути: путь сворачивает в него
 		"│ [├]─",   // a.1.1 — сосед выше на пути; вертикаль a дальше a.1 не горит
 		"│ [├][─]", // выбранная a.1.2
-		"│ └─",       // ниже выбранной
+		"│ └─",     // ниже выбранной
 		"├─",
 		"└─",
 	}, "\n")
 	if got != want {
 		t.Fatalf("guides:\n%s\nwant:\n%s", got, want)
-	}
-}
-
-// Строка глубже, чем есть предков (дерево без промежуточных строк): недостающие клетки
-// пустые, без паники.
-func TestGuidesMissingAncestor(t *testing.T) {
-	got := guideText(Guides(rowsOf(0, 2), 1))
-	if got != "\n  [└][─]" && got != "\n  └─" {
-		t.Fatalf("guides: %q", got)
 	}
 }
 

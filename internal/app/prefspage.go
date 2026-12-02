@@ -27,7 +27,7 @@ type prefItem struct {
 	get      func(p prefs.Prefs) string
 	set      func(p *prefs.Prefs, v string)
 	def      string
-	rowLabel func(m Model, v string) string
+	rowLabel func(t *i18n.Catalog, v string) string
 	note     func(m Model) string
 }
 
@@ -83,7 +83,7 @@ var prefItems = []prefItem{
 		get:      func(p prefs.Prefs) string { return theme.Lookup(p.Theme).Name },
 		set:      func(p *prefs.Prefs, v string) { p.Theme = v },
 		def:      theme.Terminal,
-		rowLabel: func(_ Model, v string) string { return theme.Lookup(v).Title }, // образцы — только в списке
+		rowLabel: func(_ *i18n.Catalog, v string) string { return theme.Lookup(v).Title }, // образцы — только в списке
 	},
 	{
 		icon: "↕", name: func(t *i18n.Catalog) string { return t.PrefWheel },
@@ -118,10 +118,10 @@ var prefItems = []prefItem{
 			}
 			return out
 		},
-		get: func(p prefs.Prefs) string { return p.Priority },
-		set: func(p *prefs.Prefs, v string) { p.Priority = v },
-		def: card.PrioCodeWord,
-		rowLabel: func(m Model, v string) string { return prioFormatName(m.t, v) }, // образцы — только в списке
+		get:      func(p prefs.Prefs) string { return p.Priority },
+		set:      func(p *prefs.Prefs, v string) { p.Priority = v },
+		def:      card.PrioCodeWord,
+		rowLabel: prioFormatName, // образцы — только в списке
 	},
 }
 
@@ -130,6 +130,9 @@ var prefItems = []prefItem{
 func (m Model) prioText(p int, short bool) string {
 	return card.PrioText(p, m.o.Prefs.Priority, m.t, short)
 }
+
+// prio — prioText в цвете приоритета.
+func (m Model) prio(p int, short bool) string { return card.Prio(p, m.o.Prefs.Priority, m.t, short) }
 
 // prioFormats — виды подписи приоритета в списке настройки, по порядку.
 var prioFormats = []string{card.PrioCodeWord, card.PrioWords, card.PrioBars, card.PrioCode}
@@ -152,7 +155,7 @@ func (it prefItem) label(m Model) string {
 	v := it.get(m.o.Prefs)
 	l := v
 	if it.rowLabel != nil {
-		l = it.rowLabel(m, v)
+		l = it.rowLabel(m.t, v)
 	} else {
 		for _, c := range it.choices(m) {
 			if c.value == v {

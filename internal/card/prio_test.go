@@ -28,9 +28,10 @@ func TestPrioText(t *testing.T) {
 		{3, PrioBars, en, "▮▯▯▯", "▮▯▯▯ low"},
 		{4, PrioBars, ru, "▯▯▯▯", "▯▯▯▯ бэклог"},
 		{2, PrioCode, en, "P2", "P2"},
-		// Вне 0–4 — код в любом виде.
-		{7, PrioWords, en, "P7", "P7"},
-		{-1, PrioBars, en, "P-1", "P-1"},
+		// Вне 0–4 — код в любом виде; короткий — добит до ширины подписей вида.
+		{7, PrioWords, en, "P7   ", "P7"},
+		{-1, PrioBars, en, "P-1 ", "P-1"},
+		{9, PrioCodeWord, en, "P9", "P9"},
 	} {
 		if got := PrioText(c.p, c.f, c.t, true); got != c.short {
 			t.Errorf("short %d %q = %q, want %q", c.p, c.f, got, c.short)
@@ -46,7 +47,7 @@ func TestPrioShortSameWidth(t *testing.T) {
 	for _, cat := range []*i18n.Catalog{i18n.For(i18n.EN), i18n.For(i18n.RU)} {
 		for _, f := range []string{PrioCodeWord, PrioWords, PrioBars, PrioCode} {
 			w := ansi.StringWidth(PrioText(0, f, cat, true))
-			for p := 1; p <= 4; p++ {
+			for _, p := range []int{1, 2, 3, 4, 7} {
 				if got := ansi.StringWidth(PrioText(p, f, cat, true)); got != w {
 					t.Errorf("%q P%d: width %d, want %d", f, p, got, w)
 				}

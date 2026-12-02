@@ -277,11 +277,17 @@ const (
 // Неизвестный вид — по умолчанию; приоритет вне 0–4 — кодом в любом виде.
 func PrioText(p int, f string, t *i18n.Catalog, short bool) string {
 	code := fmt.Sprintf("P%d", p)
-	if p < 0 || p > 4 || f == PrioCode {
+	if f == PrioCode {
 		return code
 	}
 	if t == nil {
 		t = i18n.For(i18n.EN)
+	}
+	if p < 0 || p > 4 {
+		if short { // одной ширины с подписями вида: колонка в списке не съезжает
+			return code + strings.Repeat(" ", max(0, ansi.StringWidth(PrioText(0, f, t, true))-len(code)))
+		}
+		return code
 	}
 	name := t.PrioNames[p]
 	switch f {

@@ -26,8 +26,11 @@ var (
 	boldSt  = lipgloss.NewStyle().Bold(true)
 	// Цветные стили — из текущей темы (setTheme); okSt — удача (цвет закрытой задачи).
 	accentSt, errorSt, warnSt, okSt lipgloss.Style
-	// Линии дерева (tree.Guides): серые, путь к выбранной строке — цветом текста.
-	guideSt, guideOnSt lipgloss.Style
+	// Линии дерева (tree.Guides): серые (из темы, setTheme), путь к выбранной строке —
+	// цветом текста. Faint(false) задан явно: горящий путь не наследует приглушение
+	// строки-контекста.
+	guideSt   lipgloss.Style
+	guideOnSt = lipgloss.NewStyle().Faint(false)
 	// Рамки: активная акцентного цвета, неактивная приглушённая.
 	borderOn, borderOff lipgloss.Style
 	// Выбранная строка дерева: цветной фон в активной панели, серый — в неактивной.
@@ -49,7 +52,6 @@ func setTheme(th theme.Theme) {
 	warnSt = lipgloss.NewStyle().Foreground(th.Warn)
 	okSt = lipgloss.NewStyle().Foreground(th.Status["closed"])
 	guideSt = lipgloss.NewStyle().Foreground(th.Muted)
-	guideOnSt = lipgloss.NewStyle()
 	borderOn = lipgloss.NewStyle().Foreground(th.Accent)
 	borderOff = lipgloss.NewStyle().Foreground(th.Muted)
 	selOn = lipgloss.NewStyle().Background(th.SelBg).Foreground(th.SelFg)
@@ -431,21 +433,26 @@ func (m Model) treeLine(r tree.Row, guides []tree.Guide, selected, focused bool,
 	// Общий префикс проекта в дереве не показывается; карточка, ссылки и y — с полным ID.
 	id, title := card.CleanLine(strings.TrimPrefix(r.Issue.ID, m.prefix)), card.CleanLine(r.Issue.Title)
 	segs := []seg{m.markedLead(r.Issue.ID)}
-	// Отступ — линиями дерева (tree.Guides): по клетке на уровень. У листа место маркера
-	// продолжает его связку: «├── ○».
-	for i, g := range guides {
-		rs := []rune(g.Text)
-		segs = append(segs, seg{string(rs[0]), guideStyle(g.Vert)}, seg{string(rs[1]), guideStyle(g.Tail)})
-		if i == len(guides)-1 && !r.HasChildren {
-			marker = string(rs[1])
+	// Отступ — линиями дерева (tree.Guides): по клетке на уровень. На выбранной строке
+	// все линии цветом её текста: серый Muted на фоне выделения в светлых темах не виден
+	// (у Solarized light это один цвет). У листа место маркера продолжает его связку:
+	// «├── ○».
+	style := func(on bool) lipgloss.Style {
+		if on || selected {
+			return guideOnSt
 		}
+		return guideSt
 	}
-	if len(guides) < r.Depth {
+	for _, g := range guides {
+		rs := []rune(g.Text)
+		segs = append(segs, seg{string(rs[0]), style(g.Vert)}, seg{string(rs[1]), style(g.Tail)})
+	}
+	if len(guides) < r.Depth { // без линий (вызов не из дерева задач) — отступ пробелами
 		segs = append(segs, seg{strings.Repeat("  ", r.Depth-len(guides)), plain})
 	}
 	markerSt := plain
 	if n := len(guides); n > 0 && !r.HasChildren {
-		markerSt = guideStyle(guides[n-1].Tail)
+		marker, markerSt = string([]rune(guides[n-1].Text)[1]), style(guides[n-1].Tail)
 	}
 	segs = append(segs, seg{marker, markerSt}, seg{" ", plain},
 		seg{card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)}, seg{" ", plain})
@@ -466,14 +473,6 @@ func (m Model) treeLine(r tree.Row, guides []tree.Guide, selected, focused bool,
 	}
 	// Справа — процент задачи по плану агента (card.TaskPercent), если план есть.
 	return withRight(base, w, append(segs, seg{" " + title, plain}), card.TaskPercent(r.Issue))
-}
-
-// guideStyle — стиль символа линии дерева: горит (путь к выбранной строке) или серый.
-func guideStyle(on bool) lipgloss.Style {
-	if on {
-		return guideOnSt
-	}
-	return guideSt
 }
 
 // topBar — верхняя строка: имя проекта, вкладки и справа ход очереди. Числа задач по

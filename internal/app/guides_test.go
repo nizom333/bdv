@@ -67,4 +67,31 @@ func TestTreeGuidesActivePath(t *testing.T) {
 	if lit := strings.Join(sgrBefore(t, line("e.1"), "├"), ";"); lit == grey {
 		t.Fatalf("связка предка на пути серая: %q", lit)
 	}
+	// На выбранной строке и вертикаль не на пути — цветом её текста: серый на фоне
+	// выделения в светлых темах не виден.
+	if got := sgrBefore(t, line("e.1.2"), "│"); strings.Contains(strings.Join(got, ";"), grey) {
+		t.Fatalf("вертикаль на выбранной строке серая: %q", got)
+	}
+}
+
+// На строке-контексте (родитель, оставленный R или поиском) строка приглушена, но
+// горящий путь — нет: он ведёт к выбору и должен быть виден.
+func TestTreeGuidesLitOnContextRow(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	h := newFlatHarness(t, fixtureGuides)
+	selectID(h, "e.1.2")
+	gs := tree.Guides(h.m.rows, h.m.cursor)
+	for i, r := range h.m.rows {
+		if r.IsGroup || r.Issue.ID != "e.1" {
+			continue
+		}
+		r.Context = true
+		line := h.m.treeLine(r, gs[i], false, true, 60)
+		if faintSGR(sgrBefore(t, line, "├")) {
+			t.Fatalf("горящая связка приглушена на строке-контексте: %q", line)
+		}
+		return
+	}
+	t.Fatal("нет строки e.1")
 }
