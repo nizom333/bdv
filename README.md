@@ -14,19 +14,19 @@
 demo-app    Tasks   Specs 2
 
 ╭─ ◆ Tasks (10) ─ ◐ 2 ○ 8 ⊘ 2 ──────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
-│ ▾ P0 · 1                              ││ Checkout flow                                               │
+│ ▾ P0 · critical · 1                   ││ Checkout flow                                               │
 │     ○ x2b Prices rounded wrong for JPY││ ─────────────────────────────────────────────────────────── │
-│ ▾ P1 · 7                              ││ Status     IN PROGRESS    Priority  P1                      │
+│ ▾ P1 · high · 7                       ││ Status     IN PROGRESS    Priority  P1 · high               │
 │   ▾ ◐ k3f Checkout flow               ││ Type      epic                                              │
-│       ◐ k3f.2 Payment provider integr…││ Labels    shop · payments                                   │
-│       ○ P2 k3f.3 ⊘ Order confirmation…││ Created   2026-11-18      Updated   2026-11-20              │
-│       ○ P2 k3f.4 ⊘ Retry failed payme…││                                                             │
+│   ├── ◐ k3f.2 Payment provider integr…││ Labels    shop · payments                                   │
+│   ├── ○ P2 k3f.3 ⊘ Order confirmation…││ Created   2026-11-18      Updated   2026-11-20              │
+│   └── ○ P2 k3f.4 ⊘ Retry failed payme…││                                                             │
 │   ▾ ○ p7a Product search              ││ Description ─────────────────────────────────────────────── │
-│       ○ p7a.1 Search index for produc…││ Customers can pay for the cart in one step.                 │
-│       ○ P2 p7a.2 Typo-tolerant queries││                                                             │
-│ ▾ P3 · 1                              ││ • Card payments through the payment provider                │
+│   ├── ○ p7a.1 Search index for produc…││ Customers can pay for the cart in one step.                 │
+│   └── ○ P2 p7a.2 Typo-tolerant queries││                                                             │
+│ ▾ P3 · low · 1                        ││ • Card payments through the payment provider                │
 │     ○ m4e Upgrade Go toolchain        ││ • Order confirmation email                                  │
-│ ▾ P4 · 1                              ││ • Retry on network errors                                   │
+│ ▾ P4 · backlog · 1                    ││ • Retry on network errors                                   │
 │     ○ q8r Dark mode for admin panel   ││                                                             │
 │                                       ││ ## Out of scope                                             │
 │                                       ││                                                             │
@@ -235,7 +235,7 @@ bdv runs the queue, so it has to stay open. The state is kept in `~/.local/state
 │ ○ p7a Product search      ░░░░░░░░ 0/2││  IN PROGRESS   P1  [epic]  ██░░░░░░ 1/4                     │
 ```
 
-- **Tasks** is the tree described above.
+- **Tasks** is the tree described above. Subtasks hang off their parent on tree lines (`├──`, `└──` for the last one, `│` under a parent that has more children below); top-level tasks have no lines. The lines leading to the selected task are drawn in the text color, the rest are grey, so you can see where you are in a deep branch.
 - **Specs** lists epics, except templates (epics labelled `template`): this is how the to-spec skill publishes a spec, with the spec in the epic's description and its tickets as children. Each line has the status icon, ID, title and progress over the direct children, `███░░░░░ 3/8` (closed of all; event records are not counted). The card shows the whole description, the progress among the chips and a `Tickets` section with every ticket in the order they can be done: a ticket sits under the blocker that finishes last, with an arrow (`├→`, `└→`); its other open blockers are listed on the right (`⊘ waits e.3`), and a ticket that is not started and has nothing open blocking it is marked `▶ ready`. `1`–`9` switch to Tasks and select that ticket. Priority groups do not apply here. Your own groups (`#`, see "Your own groups") come before the epics.
 - **Decisions** lists tasks of type `decision` (`bd create -t decision`): why something was done this way. A flat list with the usual card.
 - **Memory** shows the notes bd keeps for agents (`bd remember`, `bd memories`): key on the left, text as markdown on the right.

@@ -515,7 +515,8 @@ func withRight(base lipgloss.Style, w int, segs []seg, right string) string {
 }
 
 // tabLine — строка дерева активной вкладки.
-func (m Model) tabLine(r tree.Row, selected, focused bool, w int) string {
+// guides — линии дерева строки (tree.Guides), только у дерева задач.
+func (m Model) tabLine(r tree.Row, guides []tree.Guide, selected, focused bool, w int) string {
 	switch m.tab {
 	case tabSpecs:
 		if name, ok := tree.ParseLabelGroupKey(r.Issue.ID); ok {
@@ -529,7 +530,7 @@ func (m Model) tabLine(r tree.Row, selected, focused bool, w int) string {
 	case tabSessions:
 		return m.sessTabLine(r.Issue.ID, selected, focused, w)
 	}
-	return m.treeLine(r, selected, focused, w)
+	return m.treeLine(r, guides, selected, focused, w)
 }
 
 // tabEmpty — текст пустой панели вкладки: загрузка, ошибка, нет совпадений, нет записей.

@@ -26,6 +26,8 @@ var (
 	boldSt  = lipgloss.NewStyle().Bold(true)
 	// Цветные стили — из текущей темы (setTheme); okSt — удача (цвет закрытой задачи).
 	accentSt, errorSt, warnSt, okSt lipgloss.Style
+	// Линии дерева (tree.Guides): серые, путь к выбранной строке — цветом текста.
+	guideSt, guideOnSt lipgloss.Style
 	// Рамки: активная акцентного цвета, неактивная приглушённая.
 	borderOn, borderOff lipgloss.Style
 	// Выбранная строка дерева: цветной фон в активной панели, серый — в неактивной.
@@ -46,6 +48,8 @@ func setTheme(th theme.Theme) {
 	errorSt = lipgloss.NewStyle().Foreground(th.Error)
 	warnSt = lipgloss.NewStyle().Foreground(th.Warn)
 	okSt = lipgloss.NewStyle().Foreground(th.Status["closed"])
+	guideSt = lipgloss.NewStyle().Foreground(th.Muted)
+	guideOnSt = lipgloss.NewStyle()
 	borderOn = lipgloss.NewStyle().Foreground(th.Accent)
 	borderOff = lipgloss.NewStyle().Foreground(th.Muted)
 	selOn = lipgloss.NewStyle().Background(th.SelBg).Foreground(th.SelFg)
@@ -292,11 +296,21 @@ func (m Model) treePane(w, h int, focused bool) []string {
 	if len(m.rows) == 0 {
 		empty = strings.Split(ansi.Wrap(m.emptyText(), max(1, inner-1), ""), "\n")
 	}
+	// Линии дерева — только у дерева задач; считаются по всем строкам: вертикаль идёт и
+	// от строк выше окна.
+	var guides [][]tree.Guide
+	if m.tab == tabTasks {
+		guides = tree.Guides(m.rows, m.cursor)
+	}
 	body := make([]string, 0, h)
 	for i := 0; i < h; i++ {
 		line := ""
 		if idx := m.offset + i; idx < len(m.rows) {
-			line = m.tabLine(m.rows[idx], idx == m.cursor, focused, inner)
+			var g []tree.Guide
+			if guides != nil {
+				g = guides[idx]
+			}
+			line = m.tabLine(m.rows[idx], g, idx == m.cursor, focused, inner)
 		} else if i < len(empty) {
 			line = " " + empty[i]
 		}
@@ -395,7 +409,7 @@ func row(base lipgloss.Style, w int, segs ...seg) string {
 // у ждущей задачи (tree.Forest.Waiting) красный blockedMark, заголовок и справа процент
 // плана агента. Заголовок группы жирный: маркер, P<n> в цвете приоритета и число
 // видимых задач группы. Выбранная строка — на фоне во всю ширину, контекст приглушён.
-func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
+func (m Model) treeLine(r tree.Row, guides []tree.Guide, selected, focused bool, w int) string {
 	base := rowBase(selected, focused)
 	marker := " "
 	if r.HasChildren {
@@ -416,12 +430,25 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 	}
 	// Общий префикс проекта в дереве не показывается; карточка, ссылки и y — с полным ID.
 	id, title := card.CleanLine(strings.TrimPrefix(r.Issue.ID, m.prefix)), card.CleanLine(r.Issue.Title)
-	segs := []seg{
-		m.markedLead(r.Issue.ID),
-		{strings.Repeat("  ", r.Depth) + marker + " ", plain},
-		{card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)},
-		{" ", plain},
+	segs := []seg{m.markedLead(r.Issue.ID)}
+	// Отступ — линиями дерева (tree.Guides): по клетке на уровень. У листа место маркера
+	// продолжает его связку: «├── ○».
+	for i, g := range guides {
+		rs := []rune(g.Text)
+		segs = append(segs, seg{string(rs[0]), guideStyle(g.Vert)}, seg{string(rs[1]), guideStyle(g.Tail)})
+		if i == len(guides)-1 && !r.HasChildren {
+			marker = string(rs[1])
+		}
 	}
+	if len(guides) < r.Depth {
+		segs = append(segs, seg{strings.Repeat("  ", r.Depth-len(guides)), plain})
+	}
+	markerSt := plain
+	if n := len(guides); n > 0 && !r.HasChildren {
+		markerSt = guideStyle(guides[n-1].Tail)
+	}
+	segs = append(segs, seg{marker, markerSt}, seg{" ", plain},
+		seg{card.StatusIcon(r.Issue.Status), card.StatusStyle(r.Issue.Status)}, seg{" ", plain})
 	// При группах приоритет уже в заголовке группы: P<n> только у задач с другим
 	// приоритетом (подзадачи). Без групп — у каждой строки.
 	if !m.opts.GroupByPriority || r.Issue.Priority != r.Group {
@@ -439,6 +466,14 @@ func (m Model) treeLine(r tree.Row, selected, focused bool, w int) string {
 	}
 	// Справа — процент задачи по плану агента (card.TaskPercent), если план есть.
 	return withRight(base, w, append(segs, seg{" " + title, plain}), card.TaskPercent(r.Issue))
+}
+
+// guideStyle — стиль символа линии дерева: горит (путь к выбранной строке) или серый.
+func guideStyle(on bool) lipgloss.Style {
+	if on {
+		return guideOnSt
+	}
+	return guideSt
 }
 
 // topBar — верхняя строка: имя проекта, вкладки и справа ход очереди. Числа задач по

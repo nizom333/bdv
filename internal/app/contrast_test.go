@@ -95,7 +95,7 @@ func TestSelectedIDNotFaint(t *testing.T) {
 		if r.IsGroup || r.Context {
 			continue
 		}
-		line := h.m.treeLine(r, i == h.m.cursor, true, 60)
+		line := h.m.treeLine(r, nil, i == h.m.cursor, true, 60)
 		if got := faintSGR(sgrBefore(t, line, r.Issue.ID)); got != (i != h.m.cursor) {
 			t.Errorf("%s: faint = %v, selected = %v: %q", r.Issue.ID, got, i == h.m.cursor, line)
 		}

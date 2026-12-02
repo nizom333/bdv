@@ -14,19 +14,19 @@
 demo-app    Tasks   Specs 2
 
 ╭─ ◆ Tasks (10) ─ ◐ 2 ○ 8 ⊘ 2 ──────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
-│ ▾ P0 · 1                              ││ Checkout flow                                               │
+│ ▾ P0 · critical · 1                   ││ Checkout flow                                               │
 │     ○ x2b Prices rounded wrong for JPY││ ─────────────────────────────────────────────────────────── │
-│ ▾ P1 · 7                              ││ Status     IN PROGRESS    Priority  P1                      │
+│ ▾ P1 · high · 7                       ││ Status     IN PROGRESS    Priority  P1 · high               │
 │   ▾ ◐ k3f Checkout flow               ││ Type      epic                                              │
-│       ◐ k3f.2 Payment provider integr…││ Labels    shop · payments                                   │
-│       ○ P2 k3f.3 ⊘ Order confirmation…││ Created   2026-11-18      Updated   2026-11-20              │
-│       ○ P2 k3f.4 ⊘ Retry failed payme…││                                                             │
+│   ├── ◐ k3f.2 Payment provider integr…││ Labels    shop · payments                                   │
+│   ├── ○ P2 k3f.3 ⊘ Order confirmation…││ Created   2026-11-18      Updated   2026-11-20              │
+│   └── ○ P2 k3f.4 ⊘ Retry failed payme…││                                                             │
 │   ▾ ○ p7a Product search              ││ Description ─────────────────────────────────────────────── │
-│       ○ p7a.1 Search index for produc…││ Customers can pay for the cart in one step.                 │
-│       ○ P2 p7a.2 Typo-tolerant queries││                                                             │
-│ ▾ P3 · 1                              ││ • Card payments through the payment provider                │
+│   ├── ○ p7a.1 Search index for produc…││ Customers can pay for the cart in one step.                 │
+│   └── ○ P2 p7a.2 Typo-tolerant queries││                                                             │
+│ ▾ P3 · low · 1                        ││ • Card payments through the payment provider                │
 │     ○ m4e Upgrade Go toolchain        ││ • Order confirmation email                                  │
-│ ▾ P4 · 1                              ││ • Retry on network errors                                   │
+│ ▾ P4 · backlog · 1                    ││ • Retry on network errors                                   │
 │     ○ q8r Dark mode for admin panel   ││                                                             │
 │                                       ││ ## Out of scope                                             │
 │                                       ││                                                             │
@@ -235,7 +235,7 @@ bdv берёт первую готовую задачу и запускает `c
 │ ○ p7a Product search      ░░░░░░░░ 0/2││  IN PROGRESS   P1  [epic]  ██░░░░░░ 1/4                     │
 ```
 
-- **Tasks** — дерево, описанное выше.
+- **Tasks** — дерево, описанное выше. Подзадачи висят на линиях дерева от родителя (`├──`, у последней — `└──`, `│` под родителем, у которого ниже есть ещё дети); у задач верхнего уровня линий нет. Линии, ведущие к выбранной задаче, рисуются цветом текста, остальные — серым: в глубокой ветке видно, где вы.
 - **Specs** — эпики, кроме шаблонов (эпиков с меткой `template`): так публикует спеку навык to-spec — спека в описании эпика, тикеты — его дети. В строке иконка статуса, ID, заголовок и прогресс по прямым детям, `███░░░░░ 3/8` (закрытые из всех; события не считаются). Карточка показывает описание целиком, прогресс среди чипов и секцию `Tickets` со всеми тикетами в порядке выполнения: тикет стоит под блокером, который закончится последним, со стрелкой (`├→`, `└→`); прочие его открытые блокеры — справа (`⊘ ждёт e.3`), а не начатый тикет без открытых блокеров помечен `▶ готова`. `1`–`9` переключают на Tasks и выбирают тикет. Группы по приоритету здесь не действуют. Над эпиками — свои группы (`#`, см. «Свои группы»).
 - **Decisions** — задачи типа `decision` (`bd create -t decision`): почему сделали так, а не иначе. Плоский список с обычной карточкой.
 - **Memory** — заметки, которые bd хранит для агентов (`bd remember`, `bd memories`): ключ слева, текст справа в markdown.

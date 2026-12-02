@@ -14,19 +14,19 @@
 demo-app    Tasks   Specs 2
 
 ╭─ ◆ Tasks (10) ─ ◐ 2 ○ 8 ⊘ 2 ──────────╮╭─ demo-app-k3f ──────────────────────────────────────────────╮
-│ ▾ P0 · 1                              ││ Checkout flow                                               │
+│ ▾ P0 · critical · 1                   ││ Checkout flow                                               │
 │     ○ x2b Prices rounded wrong for JPY││ ─────────────────────────────────────────────────────────── │
-│ ▾ P1 · 7                              ││ Status     IN PROGRESS    Priority  P1                      │
+│ ▾ P1 · high · 7                       ││ Status     IN PROGRESS    Priority  P1 · high               │
 │   ▾ ◐ k3f Checkout flow               ││ Type      epic                                              │
-│       ◐ k3f.2 Payment provider integr…││ Labels    shop · payments                                   │
-│       ○ P2 k3f.3 ⊘ Order confirmation…││ Created   2026-11-18      Updated   2026-11-20              │
-│       ○ P2 k3f.4 ⊘ Retry failed payme…││                                                             │
+│   ├── ◐ k3f.2 Payment provider integr…││ Labels    shop · payments                                   │
+│   ├── ○ P2 k3f.3 ⊘ Order confirmation…││ Created   2026-11-18      Updated   2026-11-20              │
+│   └── ○ P2 k3f.4 ⊘ Retry failed payme…││                                                             │
 │   ▾ ○ p7a Product search              ││ Description ─────────────────────────────────────────────── │
-│       ○ p7a.1 Search index for produc…││ Customers can pay for the cart in one step.                 │
-│       ○ P2 p7a.2 Typo-tolerant queries││                                                             │
-│ ▾ P3 · 1                              ││ • Card payments through the payment provider                │
+│   ├── ○ p7a.1 Search index for produc…││ Customers can pay for the cart in one step.                 │
+│   └── ○ P2 p7a.2 Typo-tolerant queries││                                                             │
+│ ▾ P3 · low · 1                        ││ • Card payments through the payment provider                │
 │     ○ m4e Upgrade Go toolchain        ││ • Order confirmation email                                  │
-│ ▾ P4 · 1                              ││ • Retry on network errors                                   │
+│ ▾ P4 · backlog · 1                    ││ • Retry on network errors                                   │
 │     ○ q8r Dark mode for admin panel   ││                                                             │
 │                                       ││ ## Out of scope                                             │
 │                                       ││                                                             │
@@ -235,7 +235,7 @@ Navbatni bdv boshqaradi, shuning uchun u ochiq turishi kerak. Holati `~/.local/s
 │ ○ p7a Product search      ░░░░░░░░ 0/2││  IN PROGRESS   P1  [epic]  ██░░░░░░ 1/4                     │
 ```
 
-- **Tasks** — yuqorida tasvirlangan daraxt.
+- **Tasks** — yuqorida tasvirlangan daraxt. Ichki vazifalar ota vazifadan daraxt chiziqlarida osilib turadi (`├──`, oxirgisida `└──`, pastda yana bolalari bor ota ostida `│`); yuqori darajadagi vazifalarda chiziq yoʻq. Tanlangan vazifaga olib boruvchi chiziqlar matn rangida, qolganlari kulrang: chuqur shoxda qayerdaligingiz koʻrinadi.
 - **Specs** — shablonlardan (`template` belgili epiklardan) tashqari epiklar: to-spec koʻnikmasi spetsifikatsiyani shunday eʼlon qiladi — spetsifikatsiya epik tavsifida, tiketlar uning bolalari. Har bir qatorda status belgisi, ID, sarlavha va bevosita bolalar boʻyicha progress bor, `███░░░░░ 3/8` (hammasidan yopilganlari; hodisa yozuvlari hisobga olinmaydi). Kartochka tavsifni toʻliq, chiplar orasida progressni va bajarilish tartibidagi barcha tiketlar bilan `Tickets` boʻlimini koʻrsatadi: tiket oxirgi tugaydigan blokeri ostida, strelka bilan (`├→`, `└→`) turadi; uning boshqa ochiq blokerlari oʻngda (`⊘ waits e.3`), boshlanmagan va ochiq blokeri yoʻq tiket `▶ ready` bilan belgilanadi. `1`–`9` Tasks ga oʻtib, oʻsha tiketni tanlaydi. Ustuvorlik guruhlari bu yerda ishlamaydi.
 - **Decisions** — `decision` turidagi vazifalar (`bd create -t decision`): nega aynan shunday qilingani. Oddiy kartochka bilan tekis roʻyxat.
 - **Memory** — bd agentlar uchun saqlaydigan eslatmalar (`bd remember`, `bd memories`): chapda kalit, oʻngda markdown matn.
