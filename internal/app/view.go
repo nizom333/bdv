@@ -120,6 +120,9 @@ func (m Model) View() string {
 		if v, ok := m.initView(); ok {
 			return v
 		}
+		if m.dolt.down {
+			return m.doltView()
+		}
 		if m.loadErr != nil {
 			return m.errorView()
 		}
@@ -533,6 +536,8 @@ func (m Model) statusLine() string {
 		parts = append(parts, m.toast) // удачное копирование — в окошке (copiedBox)
 	}
 	switch {
+	case m.forest != nil && m.doltStatus() != "":
+		parts = append(parts, m.doltStatus())
 	case m.refreshErr != "":
 		parts = append(parts, errorSt.Render("⚠ "+m.t.RefreshFailed(m.refreshErr)))
 	case !m.lastOK.IsZero():

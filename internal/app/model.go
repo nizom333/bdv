@@ -58,6 +58,9 @@ type Source interface {
 	// AddLabel и RemoveLabel — пятая запись: bd label add|remove, свои группы (groups.go).
 	AddLabel(ctx context.Context, ids []string, label string) error
 	RemoveLabel(ctx context.Context, ids []string, label string) error
+	// DoltStart — bd --readonly dolt start, когда сервер базы остановлен (dolt.go): не
+	// запись, данные не меняются.
+	DoltStart(ctx context.Context) (string, error)
 }
 
 // Options — зависимости и настройки модели; нулевые поля получают значения по умолчанию.
@@ -201,6 +204,8 @@ type Model struct {
 	// Первая строка ошибки фонового обновления при имеющихся данных.
 	// Живёт до следующего успешного списка; смена выбора её не снимает.
 	refreshErr string
+	// dolt — сервер базы остановлен: автозапуск и причина из лога (dolt.go).
+	dolt doltState
 
 	// Тост — короткое сообщение в строке статуса; снимается toastClearMsg с тем же seq.
 	// toastCopied — это удачное копирование: оно не в строке статуса, а в зелёном окошке
@@ -481,6 +486,10 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.onAgentLive(msg)
 	case initMsg:
 		return m.onInit(msg)
+	case doltStartMsg:
+		return m.onDoltStart(msg)
+	case doltRetryMsg:
+		return m.onDoltRetry()
 	case settingsMsg:
 		return m.onSettings(msg)
 	case settingSavedMsg:
@@ -623,6 +632,7 @@ func (m *Model) onList(msg listMsg) tea.Cmd {
 
 func (m *Model) applyList(msg listMsg) tea.Cmd {
 	if msg.err != nil {
+		cmd := m.noteListError(msg.err)
 		if m.forest == nil {
 			m.loadErr = msg.err
 			// «no beads database found» при разрешённом bd init — экран без базы.
@@ -632,8 +642,9 @@ func (m *Model) applyList(msg listMsg) tea.Cmd {
 			// Данные остаются прежними; первая строка stderr идёт в статус-строку очищенной.
 			m.refreshErr = card.CleanLine(firstLine(msg.err))
 		}
-		return nil
+		return cmd
 	}
+	m.dolt = doltState{}
 	if msg.same && m.forest != nil {
 		// Список тот же байт в байт: ни дерево, ни карточки не меняются.
 		m.loadErr, m.refreshErr = nil, ""

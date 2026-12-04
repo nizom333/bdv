@@ -7,6 +7,18 @@ var en = &Catalog{
 	LoadError: "bd exited with an error",
 	ErrorHint: "r — retry · q — quit",
 
+	DoltDown:           "The Dolt database server is not responding",
+	DoltWhy:            "bd does not start it again after repeated failures (circuit breaker)",
+	DoltStoppedFmt:     "the server stopped %s (%s)",
+	DoltLastErrorFmt:   "last error in the log, %s: %s",
+	DoltStarting:       "starting the server: bd dolt start…",
+	DoltWaiting:        "server started, waiting for bd to see it…",
+	DoltNotSeen:        "bd still cannot reach the server after bd dolt start",
+	DoltStartFailedFmt: "bd dolt start failed: %s",
+	DoltStarted:        "database server started",
+	DoltHint:           "d — start the server (bd dolt start) · r — retry · q — quit",
+	DoltRetryHint:      "r — try again",
+
 	NoDB:             "No beads database in this project.",
 	InitHint:         "i — bd init · s — bdv settings · r — retry · q — quit",
 	InitConfirmFmt:   "Initialize beads in %s?",
@@ -558,6 +570,7 @@ Mouse:       wheel moves the selection, over the card scrolls it (settings: or s
 Card hidden: {k:z} hide or show the card (also below 80 columns) · Enter open card · Esc back to tree
 Settings:    s open settings (Tab: bd / bdv: interface and keys) · j k move · Enter change · u reset to default · y confirm · Esc back
 No database: i offers bd init in the current directory, c switches IDs (hash or sequential 1, 2, 3), y runs it
+Server down: bdv runs bd dolt start itself once, d (r with the tree open) runs it again
 `,
 	ErrDBValue:        "--db needs a value",
 	ErrFlagValueFmt:   "%s needs a value",

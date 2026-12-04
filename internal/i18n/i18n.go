@@ -67,6 +67,19 @@ type Catalog struct {
 	LoadError string
 	ErrorHint string
 
+	// Сервер базы Dolt остановлен (app/dolt.go): bdv запускает bd dolt start.
+	DoltDown           string // заголовок экрана вместо LoadError
+	DoltWhy            string // почему bd не поднимает сервер сам
+	DoltStoppedFmt     string // когда сервер остановился: время и путь к логу
+	DoltLastErrorFmt   string // последняя ошибка лога: время и текст
+	DoltStarting       string // идёт bd dolt start
+	DoltWaiting        string // сервер запущен, bd ещё держит circuit breaker
+	DoltNotSeen        string // ожидание кончилось: bd так и не увидел сервер
+	DoltStartFailedFmt string // bd dolt start не помог: первая строка ошибки
+	DoltStarted        string // тост: сервер запущен
+	DoltHint           string // клавиши экрана
+	DoltRetryHint      string // при дереве: r пробует починку снова
+
 	// Проект без базы beads: предложение bd init, подтверждение, запуск.
 	NoDB             string // заголовок экрана вместо LoadError
 	InitHint         string // подсказка клавиш экрана без базы
@@ -920,3 +933,14 @@ func mapStrings(v reflect.Value, f func(string) string) reflect.Value {
 	}
 	return v
 }
+
+// DoltStopped — сервер остановился в at (по логу log).
+func (c *Catalog) DoltStopped(at, log string) string { return fmt.Sprintf(c.DoltStoppedFmt, at, log) }
+
+// DoltLastError — последняя ошибка лога сервера: время at и текст msg.
+func (c *Catalog) DoltLastError(at, msg string) string {
+	return fmt.Sprintf(c.DoltLastErrorFmt, at, msg)
+}
+
+// DoltStartFailed — bd dolt start завершился ошибкой msg.
+func (c *Catalog) DoltStartFailed(msg string) string { return fmt.Sprintf(c.DoltStartFailedFmt, msg) }

@@ -202,6 +202,9 @@
 
 - [ ] В проекте, где `bd` падает с ошибкой Dolt (например «database not found»), показан экран ошибки: `bd exited with an error`, полный текст `bd`, подсказка `r — retry · q — quit`.
 - [ ] `r` повторяет запрос; после починки базы дерево появляется.
+- [ ] Остановленный сервер в тестовом проекте (не в рабочем: `bd dolt stop` в чужом проекте мешает другим bdv). Узнайте порт (`bd dolt status`), выполните `bd dolt stop` и включите предохранитель bd: `printf '{"state":"open","failures":5,"tripped_at":"%s"}' "$(date +%Y-%m-%dT%H:%M:%S%z | sed 's/\(..\)$/:\1/')" > /tmp/beads-dolt-circuit-<порт>.json`; `bd list` теперь падает с `dolt circuit breaker is open`. Запуск bdv: `The Dolt database server is not responding`, `the server stopped <время> (.beads/dolt-server.log)`, `starting the server: bd dolt start…`, `server started, waiting for bd to see it…`, через ~5 секунд — дерево.
+- [ ] То же при открытом bdv: в строке статуса `starting the server: bd dolt start…`, затем `database server started`; дерево не пропадает. С фейковым `bd`, у которого `dolt start` падает: в статусе `⚠ The Dolt database server is not responding · bd dolt start failed: … · r — try again`, опрос сервер больше не запускает, `r` — запускает.
+- [ ] `bd dolt start` падает (подложите фейковый `bd`, отвечающий на `dolt start` ошибкой): экран с `⚠ bd dolt start failed: …` и `d — start the server (bd dolt start) · r — retry · q — quit`; `r` не запускает сервер, `d` — запускает. После опыта удалите `/tmp/beads-dolt-circuit-<порт>.json` и остановите сервер тестового проекта.
 
 ## Окружение
 

@@ -44,6 +44,7 @@ while [ $# -gt 0 ]; do
       if [ "$2" != get ]; then id=""; fi
       break;;
     types) cmd="types"; break;;
+    dolt) cmd="dolt-$2"; break;;
     label) cmd="label-$2"; break;;
     memories) cmd="memories"; break;;
     formula) cmd="formula-$2"; break;;
@@ -67,6 +68,10 @@ if [ "$cmd" = comments-add ]; then
   n=$(( $(cat "$d/comment-adds" 2>/dev/null | wc -l) + 1 ))
   cp "$src" "$d/comment-add-$n.txt" 2>/dev/null || : > "$d/comment-add-$n.txt"
   printf '%s\n' "$id" >> "$d/comment-adds"
+fi
+if [ "$cmd" = dolt-start ] && [ -f "$d/heal-on-dolt-start" ]; then
+  # Сервер поднялся: list больше не падает (HealOnDoltStart).
+  rm -f "$d/fail-list" "$d/fail-list.code"
 fi
 if [ "$cmd" = init ]; then
   # stdin bd init: bdv не должен ничего туда отдавать (пустой stdin).
@@ -95,6 +100,9 @@ case "$cmd" in
   init)
     if [ -f "$d/init.err" ]; then cat "$d/init.err" >&2; fi
     f="$d/init.out"; def='bd initialized';;
+  dolt-start)
+    if [ -f "$d/dolt-start.err" ]; then cat "$d/dolt-start.err" >&2; fi
+    f="$d/dolt-start.out"; def='Dolt server started';;
   config-set|config-unset) f="$d/config.out"; def='Set issue_id_mode = counter';;
   config-list) f="$d/config-list.json"; def='{}';;
   config-get) f="$d/config-get-$id.json"; def="{\"key\":\"$id\",\"value\":\"\"}";;
@@ -198,6 +206,16 @@ func (f *Fake) SetFormulas(json string) { f.write("formulas.json", json) }
 // SetTemplates задаёт ответ на bd list --include-templates; без него — [].
 func (f *Fake) SetTemplates(json string) { f.write("templates.json", json) }
 
+// SetDoltStartOutput задаёт stdout и stderr bd dolt start (код выхода 0).
+func (f *Fake) SetDoltStartOutput(stdout, stderr string) {
+	f.t.Helper()
+	f.write("dolt-start.out", stdout)
+	f.write("dolt-start.err", stderr)
+}
+
+// HealOnDoltStart — bd dolt start «поднимает сервер»: снимает сбой list (Fail("list", …)).
+func (f *Fake) HealOnDoltStart() { f.write("heal-on-dolt-start", "") }
+
 // Calls возвращает аргументы каждого вызова bd по порядку.
 func (f *Fake) Calls() [][]string {
 	data, err := os.ReadFile(filepath.Join(f.Dir, "calls"))
@@ -225,7 +243,7 @@ func (f *Fake) Count(cmd string) int {
 
 // Subcommand — подкоманда вызова: list, list-templates (list --include-templates), show,
 // comments, comments-add, init, config-set, config-unset, config-list, config-get, types,
-// memories, formula-list, label-add или label-remove; "" — другое.
+// memories, formula-list, label-add, label-remove или dolt-start; "" — другое.
 func Subcommand(call []string) string {
 	for i, a := range call {
 		switch a {
@@ -244,6 +262,11 @@ func Subcommand(call []string) string {
 			}
 			return a
 		case "show", "init", "types":
+			return a
+		case "dolt":
+			if i+1 < len(call) {
+				return "dolt-" + call[i+1]
+			}
 			return a
 		case "label":
 			if i+1 < len(call) {

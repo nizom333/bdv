@@ -947,3 +947,53 @@ func TestLabelRejectsFlagsAndReportsErrors(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// DoltStart — «bd --readonly [--db P] dolt start»: не запись; вывод stdout и stderr вместе.
+func TestDoltStartArgs(t *testing.T) {
+	f := testbd.New(t)
+	f.SetDoltStartOutput("Dolt server started on port 14074\n", "")
+	out, err := bd.NewClient("", "/x/.beads").DoltStart(context.Background())
+	if err != nil || out != "Dolt server started on port 14074\n" {
+		t.Fatalf("out = %q, err = %v", out, err)
+	}
+	if _, err := (bd.Client{}).DoltStart(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{"--readonly", "--db", "/x/.beads", "dolt", "start"}, {"--readonly", "dolt", "start"}}
+	if got := f.Calls(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("calls = %q, want %q", got, want)
+	}
+	if f.Count("dolt-start") != 2 {
+		t.Errorf("Count(dolt-start) = %d", f.Count("dolt-start"))
+	}
+}
+
+// Ошибка bd dolt start — *Error, вывод возвращается и при ошибке.
+func TestDoltStartError(t *testing.T) {
+	f := testbd.New(t)
+	f.Fail("dolt-start", "Error: port 14074 already in use\n", 1)
+	out, err := bd.Client{}.DoltStart(context.Background())
+	var be *bd.Error
+	if !errors.As(err, &be) || be.FirstLine() != "Error: port 14074 already in use" {
+		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(out, "already in use") {
+		t.Errorf("out = %q", out)
+	}
+}
+
+// После bd dolt start фейк с HealOnDoltStart снимает сбой list: сервер поднялся.
+func TestFakeHealOnDoltStart(t *testing.T) {
+	f := testbd.New(t)
+	f.Fail("list", "Error: dolt circuit breaker is open", 1)
+	f.HealOnDoltStart()
+	if _, err := (bd.Client{}).List(context.Background()); err == nil {
+		t.Fatal("list до dolt start должен падать")
+	}
+	if _, err := (bd.Client{}).DoltStart(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (bd.Client{}).List(context.Background()); err != nil {
+		t.Fatalf("list после dolt start: %v", err)
+	}
+}

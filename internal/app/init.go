@@ -105,8 +105,14 @@ func (m *Model) startKey(k string) tea.Cmd {
 	switch k {
 	case "q":
 		return m.quit()
+	case "d":
+		// Сервер базы остановлен: запустить его вручную (после неудачного автозапуска).
+		if m.dolt.down && !m.dolt.busy() {
+			return m.startDolt()
+		}
 	case "r":
-		if m.loadErr != nil || m.noDB {
+		// Пока идёт починка сервера, list повторяет она сама.
+		if (m.loadErr != nil || m.noDB) && !m.dolt.busy() {
 			m.initFail, m.initFailMsg = nil, ""
 			return m.reload()
 		}

@@ -126,6 +126,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return m.loadTab(m.tab)
 		}
 		m.forgetDetailErrors()
+		m.retryDolt()
 		// Заодно Память и Шаблоны: появившиеся записи открывают их вкладки.
 		return tea.Batch(m.reload(), m.ensureDetail(), m.ensureSessionLive(m.selected), m.loadExtras())
 	case "y", "Y", "D", "M", "C":

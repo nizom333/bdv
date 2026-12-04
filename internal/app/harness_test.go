@@ -92,6 +92,7 @@ type harness struct {
 	holdSave bool // ответы bd config set/unset с экрана настроек задерживаются в held
 	holdTab  bool // ответы чтений вкладок Memory и Templates задерживаются в held
 	holdAg   bool // ответы списков сессий Claude Code (окно и карточка) задерживаются в held
+	holdDolt bool // ответы bd dolt start задерживаются в held
 	quit     bool
 	copied   []string     // что модель отдала в Options.Copy (подмена по умолчанию)
 	term     bytes.Buffer // что модель написала в терминал мимо Bubble Tea (Options.Term)
@@ -213,6 +214,12 @@ func (h *harness) run(cmd tea.Cmd) {
 			return
 		}
 		h.send(msg)
+	case doltStartMsg:
+		if h.holdDolt {
+			h.held = append(h.held, msg)
+			return
+		}
+		h.send(msg)
 	case addCommentMsg:
 		if h.holdAdd {
 			h.held = append(h.held, msg)
@@ -257,6 +264,17 @@ func (h *harness) tick() {
 	h.timers = nil
 	for _, m := range ts {
 		h.send(m)
+	}
+}
+
+// retry отправляет накопленные таймеры повтора list (doltRetryMsg), остальные отбрасывает.
+func (h *harness) retry() {
+	ts := h.timers
+	h.timers = nil
+	for _, m := range ts {
+		if _, ok := m.(doltRetryMsg); ok {
+			h.send(m)
+		}
 	}
 }
 

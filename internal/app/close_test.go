@@ -19,6 +19,7 @@ func (s ctxSource) List(ctx context.Context) ([]bd.Issue, error) {
 func (ctxSource) Show(context.Context, string) (bd.Detail, error)        { return bd.Detail{}, nil }
 func (ctxSource) Comments(context.Context, string) ([]bd.Comment, error) { return nil, nil }
 func (ctxSource) AddComment(context.Context, string, string) error       { return nil }
+func (ctxSource) DoltStart(context.Context) (string, error)              { return "", nil }
 func (ctxSource) Init(context.Context) (string, error)                   { return "", nil }
 func (ctxSource) SetConfig(context.Context, string, string) error        { return nil }
 func (ctxSource) ConfigUnset(context.Context, string) error              { return nil }

@@ -7,6 +7,18 @@ var ru = &Catalog{
 	LoadError: "bd завершился с ошибкой",
 	ErrorHint: "r — повторить · q — выход",
 
+	DoltDown:           "Сервер базы Dolt не отвечает",
+	DoltWhy:            "после серии сбоев bd сам его не запускает (circuit breaker)",
+	DoltStoppedFmt:     "сервер остановился %s (%s)",
+	DoltLastErrorFmt:   "последняя ошибка в логе, %s: %s",
+	DoltStarting:       "запускаю сервер: bd dolt start…",
+	DoltWaiting:        "сервер запущен, жду, пока bd его увидит…",
+	DoltNotSeen:        "после bd dolt start bd так и не достучался до сервера",
+	DoltStartFailedFmt: "bd dolt start не помог: %s",
+	DoltStarted:        "сервер базы запущен",
+	DoltHint:           "d — запустить сервер (bd dolt start) · r — повторить · q — выход",
+	DoltRetryHint:      "r — ещё раз",
+
 	NoDB:             "В этом проекте нет базы beads.",
 	InitHint:         "i — bd init · s — настройки bdv · r — повторить · q — выход",
 	InitConfirmFmt:   "Инициализировать beads в %s?",
@@ -559,6 +571,7 @@ ID можно писать коротко: 12 вместо bdv-12.
 Без карточки: {k:z} скрыть или показать карточку (и уже 80 колонок) · Enter открыть карточку · Esc назад к дереву
 Настройки:  s открыть настройки (Tab: bd / bdv: интерфейс и клавиши) · j k выбор · Enter изменить · u сброс к умолчанию · y подтвердить · Esc назад
 Нет базы:   i предлагает bd init в текущей папке, c переключает ID (хеш или последовательные 1, 2, 3), y запускает
+Сервер лёг: bdv сам один раз запускает bd dolt start, d (при дереве — r) запускает снова
 `,
 	ErrDBValue:        "флагу --db нужно значение",
 	ErrFlagValueFmt:   "флагу %s нужно значение",

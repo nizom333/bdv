@@ -478,3 +478,17 @@ func (c Client) Init(ctx context.Context) (string, error) {
 	err := c.start(ctx, sub, sub, &out, &out, true)
 	return out.String(), err
 }
+
+// DoltStart запускает сервер базы: «bd --readonly [--db P] dolt start». Это не запись:
+// данные не меняются, сервер так же поднимает любое чтение bd, пока его не остановил
+// circuit breaker после серии сбоев. Возвращает stdout и stderr вместе — и при ошибке
+// тоже. Отмена контекста шлёт bd SIGINT: он успевает прибраться.
+func (c Client) DoltStart(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("bd dolt start: %w", err)
+	}
+	sub := []string{"dolt", "start"}
+	var out lockedBuffer
+	err := c.start(ctx, c.args(sub...), sub, &out, &out, true)
+	return out.String(), err
+}
